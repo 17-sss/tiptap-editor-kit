@@ -1,0 +1,163 @@
+import fs from 'node:fs';
+import http from 'node:http';
+import path from 'node:path';
+import process from 'node:process';
+import { spawn, spawnSync } from 'node:child_process';
+
+const repoRoot = process.cwd();
+const sampleRoot = path.join(repoRoot, '.tmp', 'smoke-vite');
+const bin = path.join(repoRoot, 'bin', 'tiptap-editor.js');
+const targetPath = 'src/components/TiptapEditor';
+const dependencies = JSON.parse(fs.readFileSync(path.join(repoRoot, 'templates', 'tiptap-editor', 'dependencies.json'), 'utf8')).dependencies;
+const packageJson = {
+  private: true,
+  type: 'module',
+  scripts: {
+    build: 'tsc -b && vite build',
+    dev: 'vite --host 127.0.0.1',
+  },
+  dependencies: {
+    '@vitejs/plugin-react': '^4.5.0',
+    vite: '^6.3.5',
+    typescript: '~5.8.3',
+    react: '^19.2.0',
+    'react-dom': '^19.2.0',
+    '@types/react': '^19.2.14',
+    '@types/react-dom': '^19.2.3',
+    ...dependencies,
+  },
+  devDependencies: {},
+};
+
+function run(command, args, options = {}) {
+  const result = spawnSync(command, args, {
+    cwd: options.cwd ?? sampleRoot,
+    encoding: 'utf8',
+    stdio: options.stdio ?? 'pipe',
+    shell: false,
+    ...options,
+  });
+  if (result.status !== 0) {
+    throw new Error(`${command} ${args.join(' ')} failed\nstdout:\n${result.stdout}\nstderr:\n${result.stderr}`);
+  }
+  return result;
+}
+
+function waitForHttp(url, timeoutMs = 20000) {
+  const deadline = Date.now() + timeoutMs;
+  return new Promise((resolve, reject) => {
+    const attempt = () => {
+      http.get(url, (response) => {
+        response.resume();
+        if (response.statusCode && response.statusCode < 500) {
+          resolve(undefined);
+          return;
+        }
+        retry();
+      }).on('error', retry);
+    };
+    const retry = () => {
+      if (Date.now() >= deadline) {
+        reject(new Error(`Timed out waiting for ${url}`));
+        return;
+      }
+      setTimeout(attempt, 350);
+    };
+    attempt();
+  });
+}
+
+function smokeWithPlaywright(url) {
+  const script = `
+    import { chromium } from 'playwright';
+    const browser = await chromium.launch({ headless: true });
+    const page = await browser.newPage();
+    await page.goto(${JSON.stringify(url)}, { waitUntil: 'networkidle' });
+    const editor = page.locator('.ProseMirror');
+    await editor.click();
+    await page.keyboard.type(' standalone smoke');
+    await page.getByText('standalone smoke').waitFor({ timeout: 5000 });
+    await browser.close();
+  `;
+  const result = spawnSync(process.execPath, ['--input-type=module', '-e', script], {
+    cwd: sampleRoot,
+    encoding: 'utf8',
+  });
+  if (result.status !== 0) {
+    throw new Error(`browser smoke failed\nstdout:\n${result.stdout}\nstderr:\n${result.stderr}`);
+  }
+}
+
+fs.rmSync(sampleRoot, { recursive: true, force: true });
+fs.mkdirSync(path.join(sampleRoot, 'src'), { recursive: true });
+fs.writeFileSync(path.join(sampleRoot, 'package.json'), JSON.stringify(packageJson, null, 2));
+fs.writeFileSync(path.join(sampleRoot, 'index.html'), '<div id="root"></div><script type="module" src="/src/main.tsx"></script>\n');
+fs.writeFileSync(path.join(sampleRoot, 'tsconfig.json'), JSON.stringify({
+  compilerOptions: {
+    target: 'ES2022',
+    useDefineForClassFields: true,
+    lib: ['ES2022', 'DOM', 'DOM.Iterable'],
+    allowJs: false,
+    skipLibCheck: true,
+    esModuleInterop: true,
+    allowSyntheticDefaultImports: true,
+    strict: true,
+    forceConsistentCasingInFileNames: true,
+    module: 'ESNext',
+    moduleResolution: 'Bundler',
+    resolveJsonModule: true,
+    isolatedModules: true,
+    noEmit: true,
+    jsx: 'react-jsx',
+  },
+  include: ['src'],
+  references: [],
+}, null, 2));
+fs.writeFileSync(path.join(sampleRoot, 'vite.config.ts'), `import { defineConfig } from 'vite';\nimport react from '@vitejs/plugin-react';\n\nexport default defineConfig({ plugins: [react()] });\n`);
+
+run(process.execPath, [bin, 'add', '--cwd', sampleRoot, '--path', targetPath, '--overwrite'], { cwd: repoRoot });
+fs.writeFileSync(path.join(sampleRoot, 'src', 'main.tsx'), `import React from 'react';\nimport { createRoot } from 'react-dom/client';\nimport { TiptapEditor } from './components/TiptapEditor/TiptapEditor';\nimport './components/TiptapEditor/TiptapEditor.css';\n\nfunction App() {\n  return (\n    <main style={{ padding: 24 }}>\n      <h1>tiptap-editor smoke</h1>\n      <TiptapEditor content=\"<p>Hello editor editor</p>\" />\n    </main>\n  );\n}\n\ncreateRoot(document.getElementById('root')!).render(<App />);\n`);
+
+run('npm', ['install', '--silent']);
+run('npm', ['run', 'build']);
+run('npm', ['install', '-D', 'playwright@^1.56.0', '--silent']);
+run('npx', ['playwright', 'install', 'chromium']);
+
+const server = spawn('npx', ['vite', '--host', '127.0.0.1', '--port', '6197', '--strictPort'], {
+  cwd: sampleRoot,
+  stdio: ['ignore', 'pipe', 'pipe'],
+  detached: true,
+});
+let serverOutput = '';
+server.stdout.on('data', (chunk) => { serverOutput += chunk.toString(); });
+server.stderr.on('data', (chunk) => { serverOutput += chunk.toString(); });
+
+try {
+  await waitForHttp('http://127.0.0.1:6197/');
+  smokeWithPlaywright('http://127.0.0.1:6197/');
+  console.log('[smoke-vite] sample install, build, and browser input smoke passed.');
+} catch (error) {
+  throw new Error(`${error instanceof Error ? error.message : String(error)}\nVite output:\n${serverOutput}`);
+} finally {
+  if (server.pid) {
+    try {
+      process.kill(-server.pid, 'SIGTERM');
+    } catch {
+      server.kill('SIGTERM');
+    }
+    await new Promise((resolve) => {
+      const forceKill = setTimeout(() => {
+        try {
+          process.kill(-server.pid, 'SIGKILL');
+        } catch {
+          server.kill('SIGKILL');
+        }
+        resolve(undefined);
+      }, 2000);
+      server.once('exit', () => {
+        clearTimeout(forceKill);
+        resolve(undefined);
+      });
+    });
+  }
+}

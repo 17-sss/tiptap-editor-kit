@@ -1,0 +1,188 @@
+# tiptap-editor
+
+Private source-copy CLI for installing a standalone React + Tiptap editor into another project.
+
+The command copies editable editor source into the consumer project, adds missing runtime dependencies to the applicable `package.json`, and leaves the generated code under consumer ownership. It is not a published component package and does not run dependency installation automatically.
+
+## Design goals
+
+- **Source ownership**: generated files live in the target repository and can be modified directly.
+- **Private-first distribution**: designed for private Git SSH usage through `npx --package`.
+- **Standalone runtime**: generated code uses explicit public dependencies and local utilities.
+- **Local icons and labels**: toolbar icons, Korean labels, and English labels are copied with the editor.
+- **Scoped styling**: native CSS is scoped under `.tiptap-editor-root` with local CSS variables.
+- **Explicit installation**: the CLI updates package metadata and prints the install command without executing it.
+
+## Usage
+
+From a consumer React project:
+
+```sh
+npx --package git+ssh://git@github.com:<owner>/tiptap-editor.git tiptap-editor add
+```
+
+Local development usage:
+
+```sh
+node ./bin/tiptap-editor.js add \
+  --cwd ../consumer-app \
+  --path src/components/TiptapEditor
+```
+
+Options:
+
+```sh
+tiptap-editor add --dry-run
+tiptap-editor add --overwrite
+tiptap-editor add --cwd ./apps/admin --path src/shared/TiptapEditor
+tiptap-editor add --cwd . --path apps/admin/src/components/TiptapEditor
+tiptap-editor add --cwd . --path apps/admin/src/components/TiptapEditor --package-json apps/admin/package.json
+```
+
+The CLI copies the full template folder, updates missing dependencies in the target `package.json`, and prints the detected follow-up command (`pnpm install`, `yarn install`, `bun install`, or `npm install`).
+
+### Monorepo package.json selection
+
+By default, dependency metadata is written to the closest `package.json` found by walking upward from the destination folder until `--cwd`:
+
+```sh
+tiptap-editor add \
+  --cwd . \
+  --path apps/admin/src/components/TiptapEditor
+```
+
+When `apps/admin/package.json` exists, that file is updated instead of the workspace root manifest. Use `--package-json <path>` when the destination does not provide enough information to select the intended manifest.
+
+After copying and installing dependencies, import the editor and CSS from the generated folder:
+
+```tsx
+import {TiptapEditor} from './components/TiptapEditor';
+import './components/TiptapEditor/TiptapEditor.css';
+
+export function Example() {
+  return <TiptapEditor content="<p>Hello</p>" />;
+}
+```
+
+### Locale labels
+
+The generated editor includes local `ko` and `en` label dictionaries:
+
+```tsx
+<TiptapEditor locale="ko" />
+<TiptapEditor locale="en" />
+```
+
+Use `labels` to override selected strings for the active locale.
+
+### Density scaling
+
+Use the `density` prop to scale the editor's scoped CSS variables:
+
+```tsx
+<TiptapEditor density={0.9} />
+
+<TiptapEditor
+  density={{
+    fontScale: 0.9,
+    spacingScale: 0.8,
+    componentScale: 0.8,
+  }}
+/>
+```
+
+A numeric value applies to all three scale families. Object form allows font, spacing, and component sizing to be configured independently. Missing, zero, negative, or non-finite values fall back to `1`.
+
+## Generated files
+
+`tiptap-editor add` writes a component tree similar to:
+
+```txt
+src/components/TiptapEditor/
+  TiptapEditor.tsx
+  TiptapEditor.css
+  components/
+  extensions/
+  constants.ts
+  functions.ts
+  icons/
+    IconBase.tsx
+    index.ts
+    ...
+  index.hooks.ts
+  index.ts
+  json.d.ts
+  labels.json
+  labels.ts
+  lowlight.ts
+  palette.ts
+  styles.ts
+  types.ts
+  utils.ts
+```
+
+`templates/tiptap-editor/dependencies.json` is CLI metadata and is not copied into the consumer project.
+
+## Generated dependencies
+
+The dependency list is stored in `templates/tiptap-editor/dependencies.json` and includes:
+
+- Tiptap core and runtime packages.
+- Extensions for code blocks, highlights, horizontal rules, images, links, lists, tables, text alignment, typography, and Markdown.
+- `radix-ui`, `lowlight`, `highlight.js`, and `mermaid` for editor controls and rich content rendering.
+
+When a dependency already exists in `dependencies`, `devDependencies`, `peerDependencies`, or `optionalDependencies`, the CLI preserves the declared version.
+
+## Feature set
+
+- Light and dark themes with cookie persistence.
+- Toolbar controls for history, headings, lists, blockquotes, code blocks, marks, colors, links, alignment, tables, images, callouts, and themes.
+- Runtime `ko` and `en` locale switching with partial label overrides.
+- Text color and highlight controls.
+- Link editing without browser prompts.
+- Image upload callbacks with file validation and base64 fallback.
+- Markdown paste handling.
+- Alignable images and tables.
+- Table actions and active-table decoration.
+- Code blocks with lowlight languages, copy action, language selection, and Mermaid preview.
+- Callout blocks with border, background, width, and unwrap controls.
+- Content styling for editor nodes, density scaling, and readonly or view-only states.
+
+## Local verification
+
+```sh
+pnpm check
+pnpm smoke:copy
+pnpm smoke:vite
+pnpm test
+```
+
+- `check` validates CLI syntax, the template import graph, dependency metadata, and disallowed runtime icon imports.
+- `smoke:copy` validates dry-run behavior, recursive copy, nested package selection, dependency mutation, conflicts, overwrite handling, and symlink safety.
+- `smoke:vite` creates a temporary Vite React app, copies the editor, installs dependencies, builds the app, and runs browser checks for rendering and interactions.
+
+## Visual regression workflow
+
+Store generated screenshots and diffs under:
+
+```txt
+.artifacts/visual-regression/tiptap-editor/
+```
+
+Capture the editor at a fixed viewport and compare it with a versioned baseline before accepting visual changes.
+
+## Boundaries
+
+- No npm or GitHub Packages publishing.
+- No public registry hosting.
+- No automatic install or lockfile mutation from the CLI.
+- No runtime icon package dependency; icons are local generated source.
+- No framework-specific adapters in this iteration.
+- No automatic updates after source copy; consumers own the generated files.
+
+## Maintenance
+
+1. Update editor behavior and local extensions.
+2. Keep styles scoped to `.tiptap-editor-root`.
+3. Update dependency metadata and smoke coverage together.
+4. Run `pnpm test` and review visual regression artifacts before merging.

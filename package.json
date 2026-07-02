@@ -1,0 +1,19 @@
+{
+  "name": "tiptap-editor",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Private shadcn-style source-copy CLI for a standalone React Tiptap editor.",
+  "bin": {
+    "tiptap-editor": "./bin/tiptap-editor.js"
+  },
+  "scripts": {
+    "check": "node --check bin/tiptap-editor.js && node scripts/check-template.mjs",
+    "smoke:copy": "node scripts/smoke-copy.mjs",
+    "smoke:vite": "node scripts/smoke-vite.mjs",
+    "test": "pnpm check && pnpm smoke:copy && pnpm smoke:vite"
+  },
+  "engines": {
+    "node": ">=20.0.0"
+  }
+}
