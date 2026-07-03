@@ -10,12 +10,12 @@ const packageRoot = path.resolve(__dirname, '..');
 const templateRoot = path.join(packageRoot, 'templates', 'tiptap-editor');
 const dependencyFile = path.join(templateRoot, 'dependencies.json');
 const defaultTargetPath = path.join('src', 'components', 'TiptapEditor');
-const templateFileAllowlist = [
-  'TiptapEditor.tsx',
-  'TiptapEditor.css',
-  'types.ts',
-  'extensions.ts',
-  'index.ts',
+const metadataFileNames = new Set(['dependencies.json']);
+const packageDependencyFields = [
+  'dependencies',
+  'devDependencies',
+  'peerDependencies',
+  'optionalDependencies',
 ];
 
 function printHelp() {
@@ -27,7 +27,7 @@ Usage:
 Options:
   --cwd <path>       Target project root. Defaults to current working directory.
   --path <path>      Destination folder relative to cwd. Defaults to ${defaultTargetPath}.
-  --dry-run          Print files that would be copied without writing them.
+  --dry-run          Print files/package.json changes that would be made without writing them.
   --overwrite        Replace existing files.
   -h, --help         Show this help.
 
@@ -84,19 +84,20 @@ function parseArgs(argv) {
 
 function readDependencyMetadata() {
   const raw = fs.readFileSync(dependencyFile, 'utf8');
-  return JSON.parse(raw);
+  const metadata = JSON.parse(raw);
+  return {
+    dependencies: metadata.dependencies ?? {},
+    devDependencies: metadata.devDependencies ?? {},
+  };
 }
 
-function getPackageManagerCommand(cwd, dependencies) {
-  const names = Object.entries(dependencies).map(([name, version]) => `${name}@${version}`);
-  const command = fs.existsSync(path.join(cwd, 'pnpm-lock.yaml'))
-    ? 'pnpm add'
-    : fs.existsSync(path.join(cwd, 'yarn.lock'))
-      ? 'yarn add'
-      : fs.existsSync(path.join(cwd, 'bun.lockb'))
-        ? 'bun add'
-        : 'npm install';
-  return `${command} ${names.join(' ')}`;
+function getInstallCommand(cwd) {
+  if (fs.existsSync(path.join(cwd, 'pnpm-lock.yaml'))) return 'pnpm install';
+  if (fs.existsSync(path.join(cwd, 'yarn.lock'))) return 'yarn install';
+  if (fs.existsSync(path.join(cwd, 'bun.lockb')) || fs.existsSync(path.join(cwd, 'bun.lock'))) {
+    return 'bun install';
+  }
+  return 'npm install';
 }
 
 function isInsidePath(parent, child) {
@@ -132,6 +133,106 @@ function assertSafeDestination(cwd, destination) {
   }
 }
 
+function walkTemplateFiles(root) {
+  return fs
+    .readdirSync(root, {withFileTypes: true})
+    .flatMap((entry) => {
+      const current = path.join(root, entry.name);
+      if (entry.isDirectory()) return walkTemplateFiles(current);
+      if (!entry.isFile()) return [];
+      if (metadataFileNames.has(entry.name)) return [];
+      return [current];
+    })
+    .sort((a, b) => a.localeCompare(b));
+}
+
+function createPlannedFiles(targetRoot) {
+  return walkTemplateFiles(templateRoot).map((source) => {
+    const relative = path.relative(templateRoot, source).split(path.sep).join('/');
+    return {source, relative, destination: path.join(targetRoot, relative)};
+  });
+}
+
+function readPackageJson(cwd) {
+  const packageJsonPath = path.join(cwd, 'package.json');
+  if (!fs.existsSync(packageJsonPath)) {
+    throw new Error(`Target package.json is missing: ${packageJsonPath}`);
+  }
+  assertSafeDestination(cwd, packageJsonPath);
+  const raw = fs.readFileSync(packageJsonPath, 'utf8');
+  return {path: packageJsonPath, raw, json: JSON.parse(raw)};
+}
+
+function dependencyExists(packageJson, dependencyName) {
+  return packageDependencyFields.some((field) => {
+    const dependencies = packageJson[field];
+    return dependencies && Object.prototype.hasOwnProperty.call(dependencies, dependencyName);
+  });
+}
+
+function sortObjectKeys(value) {
+  return Object.fromEntries(Object.entries(value).sort(([left], [right]) => left.localeCompare(right)));
+}
+
+function planPackageJsonMutation(packageJson, metadata) {
+  const additions = {
+    dependencies: {},
+    devDependencies: {},
+  };
+
+  for (const [name, version] of Object.entries(metadata.dependencies)) {
+    if (dependencyExists(packageJson, name)) continue;
+    additions.dependencies[name] = version;
+  }
+
+  for (const [name, version] of Object.entries(metadata.devDependencies)) {
+    if (dependencyExists(packageJson, name)) continue;
+    additions.devDependencies[name] = version;
+  }
+
+  return additions;
+}
+
+function applyPackageJsonMutation(packageJson, additions) {
+  const next = {...packageJson};
+
+  for (const field of ['dependencies', 'devDependencies']) {
+    const fieldAdditions = additions[field];
+    if (Object.keys(fieldAdditions).length === 0) continue;
+    next[field] = sortObjectKeys({...(next[field] ?? {}), ...fieldAdditions});
+  }
+
+  return next;
+}
+
+function formatPackageJson(packageJson) {
+  return `${JSON.stringify(packageJson, null, 2)}\n`;
+}
+
+function formatDependencyList(additions) {
+  const lines = [];
+  for (const field of ['dependencies', 'devDependencies']) {
+    for (const [name, version] of Object.entries(additions[field])) {
+      lines.push(`  - ${field}.${name}: ${version}`);
+    }
+  }
+  return lines.length > 0 ? lines.join('\n') : '  - none; package.json already satisfies template dependencies';
+}
+
+function copyPlannedFiles(cwd, plannedFiles, dryRun) {
+  for (const file of plannedFiles) {
+    console.log(`  ${file.relative} -> ${path.relative(cwd, file.destination)}`);
+    if (dryRun) continue;
+    fs.mkdirSync(path.dirname(file.destination), {recursive: true});
+    assertSafeDestination(cwd, file.destination);
+    const realParent = fs.realpathSync.native(path.dirname(file.destination));
+    if (!isInsidePath(fs.realpathSync.native(cwd), realParent)) {
+      throw new Error(`Refusing to write outside real cwd: ${path.relative(cwd, file.destination)}`);
+    }
+    fs.copyFileSync(file.source, file.destination);
+  }
+}
+
 function add(options) {
   if (!fs.existsSync(templateRoot)) throw new Error(`Template is missing: ${templateRoot}`);
 
@@ -139,11 +240,9 @@ function add(options) {
   const targetRoot = path.resolve(cwd, options.targetPath);
   ensureInsideCwd(cwd, targetRoot);
 
-  const plannedFiles = templateFileAllowlist.map((relative) => {
-    const source = path.join(templateRoot, relative);
-    if (!fs.existsSync(source)) throw new Error(`Template allowlist file is missing: ${relative}`);
-    return {source, relative, destination: path.join(targetRoot, relative)};
-  });
+  const plannedFiles = createPlannedFiles(targetRoot);
+  if (plannedFiles.length === 0) throw new Error(`Template has no source files: ${templateRoot}`);
+
   for (const {destination} of plannedFiles) assertSafeDestination(cwd, destination);
   const existing = plannedFiles.filter(({destination}) => fs.existsSync(destination));
 
@@ -153,29 +252,31 @@ function add(options) {
   }
 
   const metadata = readDependencyMetadata();
+  const packageJson = readPackageJson(cwd);
+  const additions = planPackageJsonMutation(packageJson.json, metadata);
+  const nextPackageJson = applyPackageJsonMutation(packageJson.json, additions);
 
-  console.log(options.dryRun ? 'Dry run: planned file copy' : 'Copying TiptapEditor source files');
-  for (const file of plannedFiles) {
-    console.log(`  ${file.relative} -> ${path.relative(cwd, file.destination)}`);
-    if (options.dryRun) continue;
-    fs.mkdirSync(path.dirname(file.destination), {recursive: true});
-    assertSafeDestination(cwd, file.destination);
-    const realParent = fs.realpathSync.native(path.dirname(file.destination));
-    if (!isInsidePath(fs.realpathSync.native(cwd), realParent)) {
-      throw new Error(`Refusing to write outside real cwd: ${path.relative(cwd, file.destination)}`);
-    }
-    fs.copyFileSync(file.source, file.destination);
+  console.log(options.dryRun ? 'Dry run: planned TiptapEditor source copy' : 'Copying TiptapEditor source files');
+  copyPlannedFiles(cwd, plannedFiles, options.dryRun);
+
+  console.log('\npackage.json dependency changes:');
+  console.log(formatDependencyList(additions));
+
+  if (!options.dryRun) {
+    const formatted = formatPackageJson(nextPackageJson);
+    if (formatted !== packageJson.raw) fs.writeFileSync(packageJson.path, formatted);
   }
 
-  console.log('\nInstall required dependencies:');
-  console.log(`  ${getPackageManagerCommand(cwd, metadata.dependencies)}`);
+  console.log('\nInstall dependencies after this command:');
+  console.log(`  ${getInstallCommand(cwd)}`);
   console.log('\nUse it in React:');
   const importPath = options.targetPath.replace(/\\/g, '/');
-  console.log(`  import { TiptapEditor } from './${importPath}/TiptapEditor';`);
+  console.log(`  import { TiptapEditor } from './${importPath}';`);
   console.log(`  import './${importPath}/TiptapEditor.css';`);
   console.log('\nNotes:');
   console.log('  - Generated files are consumer-owned source. Edit them in your project.');
-  console.log('  - CSS is scoped under .tiptap-editor to avoid global style leakage.');
+  console.log('  - package.json was updated only; install was not run automatically.');
+  console.log('  - CSS is scoped under .tiptap-editor-root to avoid global style leakage.');
 }
 
 function main() {
