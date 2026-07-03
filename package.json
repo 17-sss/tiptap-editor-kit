@@ -11,7 +11,9 @@
     "check": "node --check bin/tiptap-editor.js && node scripts/check-template.mjs",
     "smoke:copy": "node scripts/smoke-copy.mjs",
     "smoke:vite": "node scripts/smoke-vite.mjs",
-    "test": "pnpm check && pnpm smoke:copy && pnpm smoke:vite"
+    "test": "pnpm check && pnpm smoke:copy && pnpm smoke:vite",
+    "dev": "cd .tmp/smoke-vite && npm run dev -- --host 0.0.0.0 --port 6197",
+    "dev:test": "pnpm test && pnpm dev"
   },
   "engines": {
     "node": ">=20.0.0"
