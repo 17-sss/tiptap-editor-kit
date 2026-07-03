@@ -154,7 +154,8 @@ export const TiptapEditor = forwardRef<HTMLDivElement, TiptapEditorProps>(functi
     errorMessages: editorErrorMessages,
   });
 
-  const isDisabled = !editor || !editorEditable || !editorState.canEdit;
+  const editorCanEdit = Boolean(editor && editorEditable && editor.isEditable);
+  const isDisabled = !editorCanEdit;
   const shouldRenderToolbar = !viewOnly;
   const themeToggleLabel = t(
     resolvedTheme === 'dark' ? 'theme.switchToLight' : 'theme.switchToDark',
@@ -698,7 +699,7 @@ export const TiptapEditor = forwardRef<HTMLDivElement, TiptapEditorProps>(functi
           )}
           style={{...contentStyle, ...editorContentStyle}}
           {...resolvedEditorContentProps}
-          data-tiptap-editable={editorState.canEdit ? 'true' : 'false'}
+          data-tiptap-editable={editorCanEdit ? 'true' : 'false'}
         />
         {!editorState.isLoading && editorState.isEmpty ? (
           <div className={placeholderCn}>{resolvedPlaceholder}</div>

@@ -94,6 +94,35 @@ function smokeWithPlaywright(url) {
       throw new Error('density variables were not applied: ' + JSON.stringify(densityVars));
     }
 
+    const firstClickToolbarState = await page.locator('.tiptap-editor-toolbar [title]').evaluateAll((elements) =>
+      elements
+        .filter((element) => ['제목', '목록', '콜아웃', '코드 블록', '링크', '표'].includes(element.getAttribute('title') ?? ''))
+        .map((element) => ({ title: element.getAttribute('title'), disabled: element.hasAttribute('disabled') })),
+    );
+    const firstClickDisabledControls = firstClickToolbarState.filter((state) => state.disabled);
+    if (firstClickDisabledControls.length > 0) {
+      throw new Error('toolbar controls are disabled before editor focus: ' + JSON.stringify(firstClickDisabledControls));
+    }
+
+    async function assertVisibleOverlay(name, openAction, selector) {
+      await openAction();
+      const overlay = page.locator(selector).first();
+      await overlay.waitFor({ state: 'visible', timeout: 5000 });
+      const box = await overlay.boundingBox();
+      if (!box || box.width <= 0 || box.height <= 0) {
+        throw new Error(name + ' overlay is not visible: ' + JSON.stringify(box));
+      }
+      await page.keyboard.press('Escape');
+      await page.waitForTimeout(100);
+    }
+
+    await assertVisibleOverlay('heading dropdown', () => page.getByTitle('제목').click(), '.tiptap-editor-dropdown-content');
+    await assertVisibleOverlay('list dropdown', () => page.getByTitle('목록').click(), '.tiptap-editor-dropdown-content');
+    await assertVisibleOverlay('code block dropdown', () => page.getByTitle('코드 블록').nth(1).click(), '.tiptap-editor-dropdown-content');
+    await assertVisibleOverlay('table dropdown', () => page.getByTitle('표').nth(1).click(), '.tiptap-editor-dropdown-content');
+    await assertVisibleOverlay('link popover', () => page.getByTitle('링크').click(), '.tiptap-editor-popover-content');
+    await assertVisibleOverlay('callout popover', () => page.getByTitle('콜아웃').click(), '.tiptap-editor-callout-control-panel');
+
     const editor = page.locator('.ProseMirror');
     await editor.click();
     await page.keyboard.press(process.platform === 'darwin' ? 'Meta+End' : 'Control+End');
@@ -218,7 +247,7 @@ server.stderr.on('data', (chunk) => {
 try {
   await waitForHttp('http://127.0.0.1:6197/');
   smokeWithPlaywright('http://127.0.0.1:6197/');
-  console.log('[smoke-vite] CLI package mutation, Vite build, render, toolbar, table, code block, and theme smoke passed.');
+  console.log('[smoke-vite] CLI package mutation, Vite build, render, toolbar overlays, table, code block, and theme smoke passed.');
 } catch (error) {
   throw new Error(`${error instanceof Error ? error.message : String(error)}\nVite output:\n${serverOutput}`);
 } finally {
