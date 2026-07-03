@@ -1,0 +1,261 @@
+import {MouseEvent, useEffect, useRef, useState} from 'react';
+
+import {CheckIcon, ChevronDownIcon} from '../icons';
+import {NodeViewContent, NodeViewProps, NodeViewWrapper} from '@tiptap/react';
+import {DropdownMenu} from 'radix-ui';
+
+import {useTiptapTranslation} from '../labels';
+import {TIPTAP_CODE_BLOCK_LANGUAGE_OPTIONS} from '../constants';
+import {copyTextToClipboard, toTiptapCodeBlockLanguage} from '../functions';
+import {getTiptapCodeControlDynamicValues} from '../palette';
+import {TiptapCodeBlockLanguage} from '../types';
+import {MermaidPreview} from './MermaidPreview';
+
+type CopyState = 'idle' | 'success' | 'failure';
+
+const COPY_RESET_DELAY_MS = 2000;
+
+const codeBlockLanguageSelectOptions = TIPTAP_CODE_BLOCK_LANGUAGE_OPTIONS.map(({value}) => ({
+  value,
+}));
+
+export function CodeBlockNodeView({node, updateAttributes}: NodeViewProps) {
+  const {t} = useTiptapTranslation();
+  const [copyState, setCopyState] = useState<CopyState>('idle');
+  const [portalContainer, setPortalContainer] = useState<HTMLElement | null>(null);
+  const resetTimerRef = useRef<number | null>(null);
+  const languageControlRef = useRef<HTMLDivElement | null>(null);
+
+  const clearResetTimer = () => {
+    if (resetTimerRef.current === null) return;
+    window.clearTimeout(resetTimerRef.current);
+    resetTimerRef.current = null;
+  };
+
+  const scheduleReset = () => {
+    clearResetTimer();
+    resetTimerRef.current = window.setTimeout(() => setCopyState('idle'), COPY_RESET_DELAY_MS);
+  };
+
+  const handleCopyMouseDown = (event: MouseEvent<HTMLButtonElement>) => {
+    event.preventDefault();
+    event.stopPropagation();
+  };
+
+  const handleCopyClick = async (event: MouseEvent<HTMLButtonElement>) => {
+    event.preventDefault();
+    event.stopPropagation();
+
+    const copied = await copyTextToClipboard(node.textContent);
+    setCopyState(copied ? 'success' : 'failure');
+    scheduleReset();
+  };
+
+  const handleLanguageChange = (value: string) => {
+    const nextLanguage = fromCodeBlockLanguageSelectValue(value);
+    updateAttributes({language: nextLanguage});
+  };
+
+  useEffect(function resolvePortalContainer() {
+    const rootElement = languageControlRef.current?.closest<HTMLElement>('.tiptap-editor-root');
+    setPortalContainer(rootElement ?? null);
+  }, []);
+
+  useEffect(function clearTimerOnUnmount() {
+    return clearResetTimer;
+  }, []);
+
+  const language = typeof node.attrs.language === 'string' ? node.attrs.language : '';
+  const normalizedLanguage = language.trim().toLowerCase();
+  const selectedLanguage = toTiptapCodeBlockLanguage(normalizedLanguage || 'plaintext');
+  const selectedLanguageValue = selectedLanguage;
+  const codeClassName = selectedLanguage ? `language-${selectedLanguage}` : undefined;
+  const isMermaid = normalizedLanguage === 'mermaid';
+
+  if (isMermaid) {
+    return (
+      <NodeViewWrapper as="div" className="tiptap-mermaid-block" data-language="mermaid">
+        <div className="tiptap-mermaid-header" contentEditable={false}>
+          <div
+            ref={languageControlRef}
+            className={mermaidLanguageSelectBoxCn}
+            data-tiptap-code-control="true"
+          >
+            <CodeBlockLanguageDropdown
+              t={t}
+              value={selectedLanguageValue}
+              portalContainer={portalContainer}
+              onValueChange={handleLanguageChange}
+            />
+          </div>
+
+          <button
+            className="tiptap-mermaid-copy-button"
+            type="button"
+            data-tiptap-code-control="true"
+            data-copy-state={copyState}
+            aria-label={t('codeBlock.copyMermaid')}
+            onMouseDown={handleCopyMouseDown}
+            onClick={handleCopyClick}
+          >
+            {getCopyButtonLabel(t, copyState)}
+          </button>
+        </div>
+
+        <div contentEditable={false}>
+          <MermaidPreview code={node.textContent} />
+        </div>
+
+        <pre className="tiptap-mermaid-source">
+          <NodeViewContent<'code'> as="code" className={codeClassName} spellCheck={false} />
+        </pre>
+      </NodeViewWrapper>
+    );
+  }
+
+  return (
+    <NodeViewWrapper
+      as="pre"
+      data-copy-enabled="true"
+      data-language={selectedLanguage || undefined}
+    >
+      <div
+        ref={languageControlRef}
+        className={codeBlockLanguageSelectBoxCn}
+        contentEditable={false}
+        data-tiptap-code-control="true"
+      >
+        <CodeBlockLanguageDropdown
+          t={t}
+          value={selectedLanguageValue}
+          portalContainer={portalContainer}
+          onValueChange={handleLanguageChange}
+        />
+      </div>
+
+      <button
+        className="tiptap-code-copy-button"
+        type="button"
+        contentEditable={false}
+        data-tiptap-code-control="true"
+        data-copy-state={copyState}
+        aria-label={t('codeBlock.copy')}
+        onMouseDown={handleCopyMouseDown}
+        onClick={handleCopyClick}
+      >
+        {getCopyButtonLabel(t, copyState)}
+      </button>
+
+      <NodeViewContent<'code'> as="code" className={codeClassName} spellCheck={false} />
+    </NodeViewWrapper>
+  );
+}
+
+interface CodeBlockLanguageDropdownProps {
+  t: (key: string) => string;
+  value: string;
+  portalContainer: HTMLElement | null;
+  onValueChange: (value: string) => void;
+}
+
+function CodeBlockLanguageDropdown({
+  t,
+  value,
+  portalContainer,
+  onValueChange,
+}: CodeBlockLanguageDropdownProps) {
+  const selectedOption = getCodeBlockLanguageSelectOption(value);
+
+  const handleTriggerMouseDown = (event: MouseEvent<HTMLButtonElement>) => {
+    event.preventDefault();
+    event.stopPropagation();
+  };
+
+  const handleItemMouseDown = (event: MouseEvent<HTMLDivElement>) => {
+    event.preventDefault();
+    event.stopPropagation();
+  };
+
+  return (
+    <DropdownMenu.Root>
+      <DropdownMenu.Trigger
+        className={codeBlockLanguageTriggerCn}
+        aria-label={t('blocks.codeLanguage')}
+        data-tiptap-code-control="true"
+        onMouseDown={handleTriggerMouseDown}
+      >
+        <span className={codeBlockLanguageTriggerLabelCn}>
+          {selectedOption
+            ? getCodeBlockLanguageLabel(t, selectedOption.value)
+            : t('codeLanguages.plaintext')}
+        </span>
+        <ChevronDownIcon aria-hidden="true" />
+      </DropdownMenu.Trigger>
+
+      <DropdownMenu.Portal container={portalContainer ?? undefined}>
+        <DropdownMenu.Content
+          className={codeBlockLanguageContentCn}
+          style={getTiptapCodeControlDynamicValues()}
+          data-tiptap-code-control="true"
+          sideOffset={4}
+          align="start"
+          onCloseAutoFocus={(event) => event.preventDefault()}
+        >
+          {codeBlockLanguageSelectOptions.map((option) => {
+            const isSelected = option.value === value;
+
+            return (
+              <DropdownMenu.Item
+                key={option.value}
+                className={codeBlockLanguageItemCn}
+                data-selected={isSelected ? 'true' : undefined}
+                data-tiptap-code-control="true"
+                onMouseDown={handleItemMouseDown}
+                onSelect={() => onValueChange(option.value)}
+              >
+                <span>{getCodeBlockLanguageLabel(t, option.value)}</span>
+                {isSelected ? (
+                  <span className={codeBlockLanguageItemIndicatorCn}>
+                    <CheckIcon aria-hidden="true" />
+                  </span>
+                ) : null}
+              </DropdownMenu.Item>
+            );
+          })}
+        </DropdownMenu.Content>
+      </DropdownMenu.Portal>
+    </DropdownMenu.Root>
+  );
+}
+
+function getCodeBlockLanguageSelectOption(value: string) {
+  return codeBlockLanguageSelectOptions.find((option) => option.value === value);
+}
+
+function fromCodeBlockLanguageSelectValue(value: string): TiptapCodeBlockLanguage {
+  return toTiptapCodeBlockLanguage(value);
+}
+
+function getCodeBlockLanguageLabel(t: (key: string) => string, value: string) {
+  return t(`codeLanguages.${value || 'plaintext'}`);
+}
+
+function getCopyButtonLabel(t: (key: string) => string, copyState: CopyState) {
+  if (copyState === 'success') return t('codeBlock.copied');
+  if (copyState === 'failure') return t('codeBlock.failed');
+  return t('codeBlock.copy');
+}
+
+const codeBlockLanguageSelectBoxCn = 'tiptap-editor-code-block-language-select-box';
+
+const mermaidLanguageSelectBoxCn = 'tiptap-editor-mermaid-language-select-box';
+
+const codeBlockLanguageTriggerCn = 'tiptap-editor-code-block-language-trigger';
+
+const codeBlockLanguageTriggerLabelCn = 'tiptap-editor-code-block-language-trigger-label';
+
+const codeBlockLanguageContentCn = 'tiptap-editor-code-block-language-content';
+
+const codeBlockLanguageItemCn = 'tiptap-editor-code-block-language-item';
+
+const codeBlockLanguageItemIndicatorCn = 'tiptap-editor-code-block-language-item-indicator';

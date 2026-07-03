@@ -1,4 +1,4 @@
-export { TiptapEditor, default } from './TiptapEditor';
+export {TiptapEditor, default} from './TiptapEditor';
 export type {
   TiptapEditorChangePayload,
   TiptapEditorLabels,

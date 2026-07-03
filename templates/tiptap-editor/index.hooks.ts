@@ -1,0 +1,978 @@
+import {useCallback, useEffect, useMemo, useRef, useState} from 'react';
+import type {CSSProperties} from 'react';
+
+import {Highlight} from '@tiptap/extension-highlight';
+import {HorizontalRule} from '@tiptap/extension-horizontal-rule';
+import {Link} from '@tiptap/extension-link';
+import {TaskItem, TaskList} from '@tiptap/extension-list';
+import {Subscript} from '@tiptap/extension-subscript';
+import {Superscript} from '@tiptap/extension-superscript';
+import {TableKit} from '@tiptap/extension-table';
+import {TextAlign} from '@tiptap/extension-text-align';
+import {Color, TextStyle} from '@tiptap/extension-text-style';
+import {Typography} from '@tiptap/extension-typography';
+import {Selection} from '@tiptap/extensions';
+import {Markdown} from '@tiptap/markdown';
+import {NodeSelection} from '@tiptap/pm/state';
+import {liftTarget} from '@tiptap/pm/transform';
+import {Editor, useEditor, useEditorState} from '@tiptap/react';
+import {StarterKit} from '@tiptap/starter-kit';
+
+import {emptyTiptapEditorState, TIPTAP_UPLOAD_LIMIT} from './constants';
+import {ActiveTableDecoration} from './extensions/ActiveTableDecoration';
+import {AlignableImage} from './extensions/AlignableImage';
+import {AlignableTableView} from './extensions/AlignableTableView';
+import {Callout, TIPTAP_CALLOUT_NODE_NAME} from './extensions/Callout';
+import {CodeBlockWithCopy} from './extensions/CodeBlockWithCopy';
+import {PasteMarkdown} from './extensions/PasteMarkdown';
+import {
+  deriveTiptapEditorState,
+  fileToDataUrl,
+  getImageUploadValidationError,
+  getStoredTiptapEditorTheme,
+  getSystemEditorTheme,
+  isSafeHref,
+  isTiptapTableActive,
+  normalizeTiptapContent,
+  setStoredTiptapEditorTheme,
+  toTiptapCodeBlockLanguage,
+} from './functions';
+import {tiptapEditorLowlight} from './lowlight';
+import {
+  TiptapCalloutBorderWidth,
+  TiptapCodeBlockLanguage,
+  TiptapCustomBlockType,
+  TiptapEditorMobileView,
+  TiptapEditorProps,
+  TiptapEditorState,
+  TiptapEditorTheme,
+  TiptapHeadingLevel,
+  TiptapListType,
+  TiptapMarkType,
+  TiptapTableAction,
+  TiptapTextAlign,
+} from './types';
+
+const FLOATING_THEME_BUTTON_OFFSET = 8;
+const FALLBACK_FLOATING_THEME_BUTTON_SIZE = 32;
+
+export function useFixedInEditorArea(enabled: boolean) {
+  const rootRef = useRef<HTMLDivElement>(null);
+  const floatingElementRef = useRef<HTMLDivElement>(null);
+  const [floatingStyle, setFloatingStyle] = useState<CSSProperties>({visibility: 'hidden'});
+
+  useEffect(() => {
+    if (!enabled) {
+      setFloatingStyle({visibility: 'hidden'});
+      return;
+    }
+    if (typeof window === 'undefined') return;
+
+    let animationFrame = 0;
+
+    const updateFloatingStyle = () => {
+      const rootElement = rootRef.current;
+      const floatingElement = floatingElementRef.current;
+      if (!rootElement || !floatingElement) return;
+
+      const rootRect = rootElement.getBoundingClientRect();
+      const floatingRect = floatingElement.getBoundingClientRect();
+      const floatingHeight = floatingRect.height || FALLBACK_FLOATING_THEME_BUTTON_SIZE;
+      const floatingWidth = floatingRect.width || FALLBACK_FLOATING_THEME_BUTTON_SIZE;
+      const maxTop = Math.max(
+        rootRect.bottom - floatingHeight - FLOATING_THEME_BUTTON_OFFSET,
+        FLOATING_THEME_BUTTON_OFFSET,
+      );
+      const top = Math.min(
+        Math.max(rootRect.top + FLOATING_THEME_BUTTON_OFFSET, FLOATING_THEME_BUTTON_OFFSET),
+        maxTop,
+      );
+      const maxRight = Math.max(
+        window.innerWidth - rootRect.left - floatingWidth - FLOATING_THEME_BUTTON_OFFSET,
+        FLOATING_THEME_BUTTON_OFFSET,
+      );
+      const right = Math.min(
+        Math.max(
+          window.innerWidth - rootRect.right + FLOATING_THEME_BUTTON_OFFSET,
+          FLOATING_THEME_BUTTON_OFFSET,
+        ),
+        maxRight,
+      );
+      const isVisible = rootRect.bottom > 0 && rootRect.top < window.innerHeight;
+
+      setFloatingStyle((prevStyle) => {
+        if (
+          prevStyle.top === top &&
+          prevStyle.right === right &&
+          prevStyle.visibility === (isVisible ? 'visible' : 'hidden')
+        ) {
+          return prevStyle;
+        }
+
+        return {top, right, visibility: isVisible ? 'visible' : 'hidden'};
+      });
+    };
+
+    const requestFloatingStyleUpdate = () => {
+      if (animationFrame) return;
+      animationFrame = window.requestAnimationFrame(() => {
+        animationFrame = 0;
+        updateFloatingStyle();
+      });
+    };
+
+    updateFloatingStyle();
+    window.addEventListener('scroll', requestFloatingStyleUpdate, true);
+    window.addEventListener('resize', requestFloatingStyleUpdate);
+
+    const resizeObserver =
+      typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(requestFloatingStyleUpdate);
+    if (resizeObserver) {
+      if (rootRef.current) resizeObserver.observe(rootRef.current);
+      if (floatingElementRef.current) resizeObserver.observe(floatingElementRef.current);
+    }
+
+    return () => {
+      window.removeEventListener('scroll', requestFloatingStyleUpdate, true);
+      window.removeEventListener('resize', requestFloatingStyleUpdate);
+      resizeObserver?.disconnect();
+      if (animationFrame) window.cancelAnimationFrame(animationFrame);
+    };
+  }, [enabled]);
+
+  return {rootRef, floatingElementRef, floatingStyle};
+}
+
+interface TiptapSelectionRange {
+  from: number;
+  to: number;
+  type: 'node' | 'text';
+  nodeType?: string;
+}
+
+interface TiptapEditorErrorMessages {
+  imageUploadMaxCount: string;
+  imageFileOnly: string;
+  imageMaxFileSize: string;
+  imageReadFailed: string;
+  imageUploadFailed: string;
+}
+
+function getCurrentSelectionRange(editor: Editor): TiptapSelectionRange {
+  const {selection} = editor.state;
+  const {from, to} = selection;
+
+  if (selection instanceof NodeSelection) {
+    return {from, to, type: 'node', nodeType: selection.node.type.name};
+  }
+
+  return {from, to, type: 'text'};
+}
+
+function isSelectionRangeInDocument(
+  editor: Editor,
+  selection: TiptapSelectionRange | null,
+): selection is TiptapSelectionRange {
+  if (!selection) return false;
+
+  const maxPosition = editor.state.doc.content.size;
+  return selection.from >= 0 && selection.to >= selection.from && selection.to <= maxPosition;
+}
+
+function restoreEditorSelection(editor: Editor, selection: TiptapSelectionRange | null) {
+  const command = editor.chain().focus();
+  if (!isSelectionRangeInDocument(editor, selection)) return command;
+
+  if (selection.type === 'node') return command.setNodeSelection(selection.from);
+
+  return command.setTextSelection({from: selection.from, to: selection.to});
+}
+
+function getActiveNodeContentRange(editor: Editor, nodeName: string) {
+  const {selection} = editor.state;
+
+  if (selection instanceof NodeSelection && selection.node.type.name === nodeName) {
+    return {from: selection.from + 1, to: selection.to - 1};
+  }
+
+  const {$from} = selection;
+  for (let depth = $from.depth; depth > 0; depth -= 1) {
+    if ($from.node(depth).type.name !== nodeName) continue;
+
+    return {from: $from.start(depth), to: $from.end(depth)};
+  }
+
+  return null;
+}
+
+function liftActiveNode(editor: Editor, nodeName: string) {
+  const contentRange = getActiveNodeContentRange(editor, nodeName);
+  if (!contentRange) return false;
+
+  const {$from, $to} = {
+    $from: editor.state.doc.resolve(contentRange.from),
+    $to: editor.state.doc.resolve(contentRange.to),
+  };
+  const nodeRange = $from.blockRange($to);
+  const targetDepth = nodeRange ? liftTarget(nodeRange) : null;
+
+  if (!nodeRange || targetDepth === null) return false;
+
+  editor.view.dispatch(editor.state.tr.lift(nodeRange, targetDepth).scrollIntoView());
+  return true;
+}
+
+function getContentSyncKey(content: TiptapEditorProps['content']) {
+  return JSON.stringify(normalizeTiptapContent(content));
+}
+
+function getEditorContentSyncKeys(editor: Editor) {
+  return new Set([getContentSyncKey(editor.getHTML()), getContentSyncKey(editor.getJSON())]);
+}
+
+function getEditorChangeKey(editor: Editor) {
+  return JSON.stringify(editor.getJSON());
+}
+
+function requestEditorFrame(callback: () => void) {
+  if (typeof window === 'undefined') {
+    setTimeout(callback, 0);
+    return;
+  }
+  window.requestAnimationFrame(callback);
+}
+
+const tiptapEditorExtensions = [
+  StarterKit.configure({
+    codeBlock: false,
+    horizontalRule: false,
+    link: false,
+  }),
+
+  CodeBlockWithCopy.configure({
+    lowlight: tiptapEditorLowlight,
+    defaultLanguage: 'plaintext',
+    enableTabIndentation: true,
+    tabSize: 2,
+  }),
+
+  Link.configure({
+    openOnClick: true,
+    autolink: true,
+    linkOnPaste: true,
+    HTMLAttributes: {
+      target: '_blank',
+      rel: 'noopener noreferrer nofollow',
+    },
+  }),
+
+  TextStyle,
+  Color.configure({types: [TextStyle.name]}),
+  HorizontalRule,
+  TextAlign.configure({types: ['heading', 'paragraph', 'image', 'table']}),
+  TaskList,
+  TaskItem.configure({nested: true}),
+  Highlight.configure({multicolor: true}),
+  AlignableImage.configure({
+    allowBase64: true,
+    resize: {
+      enabled: true,
+      directions: ['top-left', 'top-right', 'bottom-left', 'bottom-right'],
+      minWidth: 48,
+      minHeight: 48,
+      alwaysPreserveAspectRatio: true,
+    },
+  }),
+  Typography,
+  Superscript,
+  Subscript,
+  Selection,
+
+  TableKit.configure({
+    table: {
+      resizable: true,
+      View: AlignableTableView,
+    },
+  }),
+
+  ActiveTableDecoration,
+  Callout,
+  Markdown,
+  PasteMarkdown,
+];
+
+const tiptapEditorAttributes = {
+  autocomplete: 'off',
+  autocorrect: 'off',
+  autocapitalize: 'off',
+  'aria-label': 'Rich text editor content area',
+};
+
+interface UseTiptapEditorProps extends Pick<
+  TiptapEditorProps,
+  | 'content'
+  | 'editor'
+  | 'editable'
+  | 'autofocus'
+  | 'theme'
+  | 'defaultTheme'
+  | 'onThemeChange'
+  | 'onChange'
+  | 'onImageUpload'
+> {
+  errorMessages: TiptapEditorErrorMessages;
+}
+
+export function useTiptapEditor({
+  content,
+  editor: externalEditor,
+  editable = true,
+  autofocus = false,
+  theme,
+  defaultTheme,
+  onThemeChange,
+  onChange,
+  onImageUpload,
+  errorMessages,
+}: UseTiptapEditorProps) {
+  const fileInputRef = useRef<HTMLInputElement>(null);
+  const lastSelectionRef = useRef<TiptapSelectionRange | null>(null);
+  const lastExternalContentKeyRef = useRef(getContentSyncKey(content));
+  const onChangeRef = useRef(onChange);
+  const isComposingRef = useRef(false);
+  const pendingCompositionEditorRef = useRef<Editor | null>(null);
+  const lastEmittedChangeKeyRef = useRef<string | null>(null);
+  const emitEditorChangeRef = useRef<(editor: Editor) => void>(() => undefined);
+
+  onChangeRef.current = onChange;
+
+  const emitEditorChange = (editor: Editor) => {
+    const changeKey = getEditorChangeKey(editor);
+    if (lastEmittedChangeKeyRef.current === changeKey) return;
+
+    lastEmittedChangeKeyRef.current = changeKey;
+    onChangeRef.current?.({
+      editor,
+      html: editor.getHTML(),
+      json: editor.getJSON(),
+    });
+  };
+  emitEditorChangeRef.current = emitEditorChange;
+
+  const editorProps = useMemo(
+    () => ({
+      attributes: tiptapEditorAttributes,
+      handleDOMEvents: {
+        compositionstart: () => {
+          isComposingRef.current = true;
+          return false;
+        },
+        compositionend: () => {
+          isComposingRef.current = false;
+          const editor = pendingCompositionEditorRef.current;
+          if (!editor) return false;
+
+          requestEditorFrame(() => {
+            if (pendingCompositionEditorRef.current !== editor) return;
+            pendingCompositionEditorRef.current = null;
+            emitEditorChangeRef.current(editor);
+          });
+          return false;
+        },
+      },
+    }),
+    [],
+  );
+
+  const internalEditor = useEditor({
+    immediatelyRender: false,
+    shouldRerenderOnTransaction: false,
+    autofocus,
+    editable,
+    extensions: tiptapEditorExtensions,
+    content: normalizeTiptapContent(content),
+    editorProps,
+    onUpdate: ({editor}) => {
+      if (isComposingRef.current) {
+        pendingCompositionEditorRef.current = editor;
+        return;
+      }
+      emitEditorChangeRef.current(editor);
+    },
+  });
+
+  const editor = externalEditor ?? internalEditor;
+
+  const editorState = useEditorState({
+    editor,
+    selector: ({editor: currentEditor}): TiptapEditorState =>
+      deriveTiptapEditorState(currentEditor ?? null),
+  });
+
+  const [mobileView, setMobileView] = useState<TiptapEditorMobileView>('main');
+  const [isMobile, setIsMobile] = useState(false);
+  const [linkInputValue, setLinkInputValue] = useState('');
+  const [uploading, setUploading] = useState(false);
+  const [uploadError, setUploadError] = useState('');
+  const [portalContainer, setPortalContainer] = useState<HTMLDivElement | null>(null);
+  const [linkSelection, setLinkSelection] = useState<TiptapSelectionRange | null>(null);
+  const [uncontrolledTheme, setUncontrolledTheme] = useState<TiptapEditorTheme>(
+    () => theme ?? getStoredTiptapEditorTheme() ?? defaultTheme ?? getSystemEditorTheme(),
+  );
+
+  const resolvedTheme = theme ?? uncontrolledTheme;
+  const resolvedEditorState = editorState ?? emptyTiptapEditorState;
+
+  const runCommand = useCallback(
+    (command: (editor: Editor) => void) => {
+      if (!editor || !editor.isEditable) return;
+      command(editor);
+      lastSelectionRef.current = getCurrentSelectionRange(editor);
+    },
+    [editor],
+  );
+
+  const rememberSelection = useCallback(() => {
+    if (!editor) return;
+    lastSelectionRef.current = getCurrentSelectionRange(editor);
+  }, [editor]);
+
+  const focusEditor = useCallback(() => {
+    editor?.chain().focus().run();
+  }, [editor]);
+
+  const undo = useCallback(() => {
+    runCommand((editor) => editor.chain().focus().undo().run());
+  }, [runCommand]);
+
+  const redo = useCallback(() => {
+    runCommand((editor) => editor.chain().focus().redo().run());
+  }, [runCommand]);
+
+  const setParagraph = useCallback(() => {
+    runCommand((editor) =>
+      restoreEditorSelection(editor, lastSelectionRef.current).setParagraph().run(),
+    );
+  }, [runCommand]);
+
+  const toggleHeading = useCallback(
+    (level: TiptapHeadingLevel) => {
+      runCommand((editor) =>
+        restoreEditorSelection(editor, lastSelectionRef.current).setHeading({level}).run(),
+      );
+    },
+    [runCommand],
+  );
+
+  const toggleList = useCallback(
+    (type: TiptapListType) => {
+      runCommand((editor) => {
+        if (type === 'bullet') {
+          restoreEditorSelection(editor, lastSelectionRef.current).toggleBulletList().run();
+          return;
+        }
+        if (type === 'ordered') {
+          restoreEditorSelection(editor, lastSelectionRef.current).toggleOrderedList().run();
+          return;
+        }
+        restoreEditorSelection(editor, lastSelectionRef.current).toggleTaskList().run();
+      });
+    },
+    [runCommand],
+  );
+
+  const toggleBlockquote = useCallback(() => {
+    runCommand((editor) =>
+      restoreEditorSelection(editor, lastSelectionRef.current).toggleBlockquote().run(),
+    );
+  }, [runCommand]);
+
+  const toggleCodeBlock = useCallback(() => {
+    runCommand((editor) =>
+      restoreEditorSelection(editor, lastSelectionRef.current).toggleCodeBlock().run(),
+    );
+  }, [runCommand]);
+
+  const setCodeBlockLanguage = useCallback(
+    (language: TiptapCodeBlockLanguage) => {
+      runCommand((editor) => {
+        const normalizedLanguage = toTiptapCodeBlockLanguage(language);
+        const attributes = {language: normalizedLanguage};
+        const command = restoreEditorSelection(editor, lastSelectionRef.current);
+
+        if (editor.isActive('codeBlock')) {
+          command.updateAttributes('codeBlock', attributes).run();
+          return;
+        }
+
+        command.setCodeBlock(attributes).run();
+      });
+    },
+    [runCommand],
+  );
+
+  const insertHorizontalRule = useCallback(() => {
+    runCommand((editor) =>
+      restoreEditorSelection(editor, lastSelectionRef.current).setHorizontalRule().run(),
+    );
+  }, [runCommand]);
+
+  const toggleCustomBlock = useCallback(
+    (type: TiptapCustomBlockType) => {
+      runCommand((editor) => {
+        const command = restoreEditorSelection(editor, lastSelectionRef.current);
+
+        if (editor.isActive(type)) {
+          command.lift(type).run();
+          return;
+        }
+
+        command.wrapIn(type).run();
+      });
+    },
+    [runCommand],
+  );
+
+  const setCalloutBorderColor = useCallback(
+    (borderColor: string) => {
+      runCommand((editor) => {
+        const command = restoreEditorSelection(editor, lastSelectionRef.current);
+
+        if (editor.isActive('callout')) {
+          command.updateAttributes('callout', {borderColor}).run();
+          return;
+        }
+
+        command.wrapIn('callout', {borderColor}).run();
+      });
+    },
+    [runCommand],
+  );
+
+  const setCalloutBorderWidth = useCallback(
+    (borderWidth: TiptapCalloutBorderWidth) => {
+      runCommand((editor) => {
+        const command = restoreEditorSelection(editor, lastSelectionRef.current);
+
+        if (editor.isActive('callout')) {
+          command.updateAttributes('callout', {borderWidth}).run();
+          return;
+        }
+
+        command.wrapIn('callout', {borderWidth}).run();
+      });
+    },
+    [runCommand],
+  );
+
+  const setCalloutBackgroundColor = useCallback(
+    (backgroundColor: string) => {
+      runCommand((editor) => {
+        const command = restoreEditorSelection(editor, lastSelectionRef.current);
+
+        if (editor.isActive('callout')) {
+          command.updateAttributes('callout', {backgroundColor}).run();
+          return;
+        }
+
+        command.wrapIn('callout', {backgroundColor}).run();
+      });
+    },
+    [runCommand],
+  );
+
+  const unsetCallout = useCallback(() => {
+    runCommand((editor) => {
+      restoreEditorSelection(editor, lastSelectionRef.current).run();
+      if (!editor.isActive(TIPTAP_CALLOUT_NODE_NAME)) return;
+
+      liftActiveNode(editor, TIPTAP_CALLOUT_NODE_NAME);
+    });
+  }, [runCommand]);
+
+  const runTableAction = useCallback(
+    (action: TiptapTableAction) => {
+      runCommand((editor) => {
+        const command = restoreEditorSelection(editor, lastSelectionRef.current);
+
+        if (action !== 'insertTable' && !isTiptapTableActive(editor)) return;
+
+        if (action === 'insertTable') {
+          command.insertTable({rows: 3, cols: 3, withHeaderRow: true}).run();
+          return;
+        }
+
+        if (action === 'addColumnBefore') {
+          command.addColumnBefore().run();
+          return;
+        }
+
+        if (action === 'addColumnAfter') {
+          command.addColumnAfter().run();
+          return;
+        }
+
+        if (action === 'deleteColumn') {
+          command.deleteColumn().run();
+          return;
+        }
+
+        if (action === 'addRowBefore') {
+          command.addRowBefore().run();
+          return;
+        }
+
+        if (action === 'addRowAfter') {
+          command.addRowAfter().run();
+          return;
+        }
+
+        if (action === 'deleteRow') {
+          command.deleteRow().run();
+          return;
+        }
+
+        if (action === 'toggleHeaderRow') {
+          command.toggleHeaderRow().run();
+          return;
+        }
+
+        if (action === 'toggleHeaderColumn') {
+          command.toggleHeaderColumn().run();
+          return;
+        }
+
+        if (action === 'mergeOrSplit') {
+          command.mergeOrSplit().run();
+          return;
+        }
+
+        command.deleteTable().run();
+      });
+    },
+    [runCommand],
+  );
+
+  const toggleMark = useCallback(
+    (type: TiptapMarkType) => {
+      runCommand((editor) => {
+        if (type === 'bold')
+          restoreEditorSelection(editor, lastSelectionRef.current).toggleBold().run();
+        if (type === 'italic')
+          restoreEditorSelection(editor, lastSelectionRef.current).toggleItalic().run();
+        if (type === 'strike')
+          restoreEditorSelection(editor, lastSelectionRef.current).toggleStrike().run();
+        if (type === 'code')
+          restoreEditorSelection(editor, lastSelectionRef.current).toggleCode().run();
+        if (type === 'underline')
+          restoreEditorSelection(editor, lastSelectionRef.current).toggleUnderline().run();
+        if (type === 'superscript')
+          restoreEditorSelection(editor, lastSelectionRef.current).toggleSuperscript().run();
+        if (type === 'subscript')
+          restoreEditorSelection(editor, lastSelectionRef.current).toggleSubscript().run();
+      });
+    },
+    [runCommand],
+  );
+
+  const setHighlight = useCallback(
+    (color: string) => {
+      runCommand((editor) =>
+        restoreEditorSelection(editor, lastSelectionRef.current).setHighlight({color}).run(),
+      );
+    },
+    [runCommand],
+  );
+
+  const unsetHighlight = useCallback(() => {
+    runCommand((editor) =>
+      restoreEditorSelection(editor, lastSelectionRef.current).unsetHighlight().run(),
+    );
+  }, [runCommand]);
+
+  const setTextColor = useCallback(
+    (color: string) => {
+      runCommand((editor) =>
+        restoreEditorSelection(editor, lastSelectionRef.current).setColor(color).run(),
+      );
+    },
+    [runCommand],
+  );
+
+  const unsetTextColor = useCallback(() => {
+    runCommand((editor) =>
+      restoreEditorSelection(editor, lastSelectionRef.current).unsetColor().run(),
+    );
+  }, [runCommand]);
+
+  const setTextAlign = useCallback(
+    (align: TiptapTextAlign) => {
+      runCommand((editor) => {
+        const selection = lastSelectionRef.current;
+        const command = restoreEditorSelection(editor, selection);
+        const isImageSelection = selection?.type === 'node' && selection.nodeType === 'image';
+        const isTableSelection = selection?.type === 'node' && selection.nodeType === 'table';
+
+        if (isImageSelection || editor.isActive('image')) {
+          command.updateAttributes('image', {textAlign: align});
+          if (isImageSelection) command.setNodeSelection(selection.from);
+          command.run();
+          return;
+        }
+
+        if (isTableSelection || editor.isActive('table')) {
+          command.updateAttributes('table', {textAlign: align});
+          if (isTableSelection) command.setNodeSelection(selection.from);
+          command.run();
+          return;
+        }
+
+        command.setTextAlign(align).run();
+      });
+    },
+    [runCommand],
+  );
+
+  const openLinkEditor = useCallback(() => {
+    if (editor) {
+      setLinkSelection(getCurrentSelectionRange(editor));
+    }
+    setLinkInputValue(resolvedEditorState.linkHref);
+    setMobileView('link');
+  }, [editor, resolvedEditorState.linkHref]);
+
+  const applyLink = useCallback(() => {
+    runCommand((editor) => {
+      const href = linkInputValue.trim();
+      const command = restoreEditorSelection(editor, linkSelection);
+      if (!href) {
+        command.extendMarkRange('link').unsetLink().run();
+        setLinkSelection(null);
+        return;
+      }
+      if (!isSafeHref(href)) return;
+      command.extendMarkRange('link').setLink({href}).run();
+      setLinkSelection(null);
+      setMobileView('main');
+    });
+  }, [linkInputValue, linkSelection, runCommand]);
+
+  const unsetLink = useCallback(() => {
+    runCommand((editor) => {
+      restoreEditorSelection(editor, linkSelection).extendMarkRange('link').unsetLink().run();
+    });
+    setLinkSelection(null);
+    setLinkInputValue('');
+    setMobileView('main');
+  }, [linkSelection, runCommand]);
+
+  const setTheme = useCallback(
+    (nextTheme: TiptapEditorTheme) => {
+      if (!theme) setUncontrolledTheme(nextTheme);
+      setStoredTiptapEditorTheme(nextTheme);
+      onThemeChange?.(nextTheme);
+    },
+    [onThemeChange, theme],
+  );
+
+  const toggleTheme = useCallback(() => {
+    setTheme(resolvedTheme === 'dark' ? 'light' : 'dark');
+  }, [resolvedTheme, setTheme]);
+
+  const openImagePicker = useCallback(() => {
+    fileInputRef.current?.click();
+  }, []);
+
+  const uploadImages = useCallback(
+    async (files: FileList | File[]) => {
+      if (!editor || !editor.isEditable) return;
+      const selectedFiles = Array.from(files);
+      if (selectedFiles.length === 0) return;
+      if (selectedFiles.length > TIPTAP_UPLOAD_LIMIT) {
+        setUploadError(errorMessages.imageUploadMaxCount);
+        return;
+      }
+
+      const validationError = selectedFiles
+        .map((file) =>
+          getImageUploadValidationError(file, {
+            invalidType: errorMessages.imageFileOnly,
+            maxSize: errorMessages.imageMaxFileSize,
+          }),
+        )
+        .find(Boolean);
+      if (validationError) {
+        setUploadError(validationError);
+        return;
+      }
+
+      setUploading(true);
+      setUploadError('');
+      try {
+        for (const file of selectedFiles) {
+          const abortController = new AbortController();
+          const reportUploadProgress = () => undefined;
+          const src = onImageUpload
+            ? await onImageUpload(file, reportUploadProgress, abortController.signal)
+            : await fileToDataUrl(file, errorMessages.imageReadFailed);
+          if (src) {
+            editor.chain().focus().setImage({src, alt: file.name}).run();
+          }
+        }
+      } catch (error) {
+        setUploadError(error instanceof Error ? error.message : errorMessages.imageUploadFailed);
+      } finally {
+        setUploading(false);
+      }
+    },
+    [
+      editor,
+      errorMessages.imageFileOnly,
+      errorMessages.imageMaxFileSize,
+      errorMessages.imageReadFailed,
+      errorMessages.imageUploadFailed,
+      errorMessages.imageUploadMaxCount,
+      onImageUpload,
+    ],
+  );
+
+  const handleImageFiles = useCallback(
+    (files: FileList | File[] | null) => {
+      const selectedFiles = Array.from(files ?? []);
+      if (selectedFiles.length === 0) return false;
+      void uploadImages(selectedFiles);
+      return true;
+    },
+    [uploadImages],
+  );
+
+  const handleImageInputChange = useCallback(
+    (event: React.ChangeEvent<HTMLInputElement>) => {
+      handleImageFiles(event.currentTarget.files);
+      event.currentTarget.value = '';
+    },
+    [handleImageFiles],
+  );
+
+  useEffect(
+    function watchEditorSelection() {
+      if (!editor) return;
+
+      const updateSelection = () => {
+        lastSelectionRef.current = getCurrentSelectionRange(editor);
+      };
+
+      updateSelection();
+      editor.on('selectionUpdate', updateSelection);
+      editor.on('transaction', updateSelection);
+
+      return () => {
+        editor.off('selectionUpdate', updateSelection);
+        editor.off('transaction', updateSelection);
+      };
+    },
+    [editor],
+  );
+
+  useEffect(
+    function syncEditable() {
+      editor?.setEditable(editable);
+    },
+    [editable, editor],
+  );
+
+  useEffect(
+    function syncControlledTheme() {
+      if (theme) setUncontrolledTheme(theme);
+    },
+    [theme],
+  );
+
+  useEffect(
+    function syncInternalContent() {
+      if (!internalEditor || externalEditor || content === undefined) return;
+
+      const nextContentKey = getContentSyncKey(content);
+      if (lastExternalContentKeyRef.current === nextContentKey) return;
+
+      lastExternalContentKeyRef.current = nextContentKey;
+      if (getEditorContentSyncKeys(internalEditor).has(nextContentKey)) return;
+
+      const nextContent = normalizeTiptapContent(content);
+      internalEditor.commands.setContent(nextContent, {emitUpdate: false});
+    },
+    [content, externalEditor, internalEditor],
+  );
+
+  useEffect(function watchMobileViewport() {
+    if (typeof window === 'undefined') return;
+    const mediaQuery = window.matchMedia('(max-width: 48rem)');
+    const updateMobileState = () => setIsMobile(mediaQuery.matches);
+    updateMobileState();
+    mediaQuery.addEventListener('change', updateMobileState);
+    return () => mediaQuery.removeEventListener('change', updateMobileState);
+  }, []);
+
+  useEffect(
+    function resetMobileSubviewOnDesktop() {
+      if (!isMobile && mobileView !== 'main') setMobileView('main');
+    },
+    [isMobile, mobileView],
+  );
+
+  useEffect(
+    function syncLinkInputFromSelection() {
+      if (mobileView !== 'link') return;
+      setLinkInputValue(resolvedEditorState.linkHref);
+    },
+    [mobileView, resolvedEditorState.linkHref],
+  );
+
+  return {
+    editor,
+    editorState: resolvedEditorState,
+    fileInputRef,
+    portalContainer,
+    setPortalContainer,
+    isMobile,
+    mobileView,
+    setMobileView,
+    linkInputValue,
+    setLinkInputValue,
+    uploading,
+    uploadError,
+    resolvedTheme,
+    commands: {
+      focusEditor,
+      rememberSelection,
+      undo,
+      redo,
+      setParagraph,
+      toggleHeading,
+      toggleList,
+      toggleBlockquote,
+      toggleCodeBlock,
+      setCodeBlockLanguage,
+      insertHorizontalRule,
+      toggleCustomBlock,
+      setCalloutBorderColor,
+      setCalloutBorderWidth,
+      setCalloutBackgroundColor,
+      unsetCallout,
+      runTableAction,
+      toggleMark,
+      setTextColor,
+      unsetTextColor,
+      setHighlight,
+      unsetHighlight,
+      setTextAlign,
+      openLinkEditor,
+      applyLink,
+      unsetLink,
+      toggleTheme,
+      openImagePicker,
+      handleImageFiles,
+      handleImageInputChange,
+    },
+  };
+}

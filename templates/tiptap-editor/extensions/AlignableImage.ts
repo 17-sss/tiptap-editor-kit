@@ -1,0 +1,133 @@
+import {mergeAttributes, ResizableNodeView} from '@tiptap/core';
+import {Image} from '@tiptap/extension-image';
+import type {Node as ProseMirrorNode} from '@tiptap/pm/model';
+
+const objectTextAligns = ['left', 'center', 'right', 'justify'] as const;
+type ObjectTextAlign = (typeof objectTextAligns)[number];
+
+function getObjectTextAlign(node: ProseMirrorNode): ObjectTextAlign | null {
+  const textAlign = node.attrs.textAlign;
+  if (objectTextAligns.includes(textAlign)) return textAlign;
+  return null;
+}
+
+function syncImageElementAttributes(element: HTMLImageElement, node: ProseMirrorNode) {
+  const {src, alt, title, width, height} = node.attrs;
+
+  if (src) element.src = String(src);
+  else element.removeAttribute('src');
+
+  if (alt) element.alt = String(alt);
+  else element.removeAttribute('alt');
+
+  if (title) element.title = String(title);
+  else element.removeAttribute('title');
+
+  if (width) element.style.width = `${width}px`;
+  else element.style.removeProperty('width');
+
+  if (height) element.style.height = `${height}px`;
+  else element.style.removeProperty('height');
+
+  const textAlign = getObjectTextAlign(node);
+  if (textAlign) element.style.textAlign = textAlign;
+  else element.style.removeProperty('text-align');
+}
+
+function syncImageObjectAlignment(container: HTMLElement, node: ProseMirrorNode) {
+  const textAlign = getObjectTextAlign(node);
+  if (!textAlign) {
+    delete container.dataset.tiptapTextAlign;
+    return;
+  }
+
+  container.dataset.tiptapTextAlign = textAlign;
+}
+
+/**
+ * Keeps the resize node-view DOM in sync with object-level attrs such as textAlign.
+ * Tiptap's default resizable image node-view only reads HTMLAttributes on creation,
+ * so toolbar alignment changes need an explicit node-view update hook.
+ */
+export const AlignableImage = Image.extend({
+  addNodeView() {
+    if (!this.options.resize || !this.options.resize.enabled || typeof document === 'undefined') {
+      return null;
+    }
+
+    const {directions, minWidth, minHeight, alwaysPreserveAspectRatio} = this.options.resize;
+
+    return ({node, getPos, HTMLAttributes, editor}) => {
+      const element = document.createElement('img');
+      element.draggable = false;
+
+      const mergedAttributes = mergeAttributes(this.options.HTMLAttributes, HTMLAttributes);
+
+      Object.entries(mergedAttributes).forEach(([key, value]) => {
+        if (value == null) return;
+
+        switch (key) {
+          case 'width':
+          case 'height':
+            return;
+          default:
+            element.setAttribute(key, String(value));
+        }
+      });
+
+      syncImageElementAttributes(element, node);
+
+      const nodeView = new ResizableNodeView({
+        element,
+        editor,
+        node,
+        getPos,
+        onResize: (width, height) => {
+          element.style.width = `${width}px`;
+          element.style.height = `${height}px`;
+        },
+        onCommit: (width, height) => {
+          const position = getPos();
+          if (position === undefined) return;
+
+          this.editor
+            .chain()
+            .setNodeSelection(position)
+            .updateAttributes(this.name, {width, height})
+            .run();
+        },
+        onUpdate: (updatedNode) => {
+          if (updatedNode.type !== node.type) return false;
+
+          syncImageElementAttributes(element, updatedNode);
+          syncImageObjectAlignment(nodeView.dom as HTMLElement, updatedNode);
+          return true;
+        },
+        options: {
+          directions,
+          min: {
+            width: minWidth,
+            height: minHeight,
+          },
+          preserveAspectRatio: alwaysPreserveAspectRatio === true,
+        },
+      });
+
+      const dom = nodeView.dom as HTMLElement;
+      syncImageObjectAlignment(dom, node);
+
+      const revealImageNode = () => {
+        dom.style.visibility = '';
+        dom.style.pointerEvents = '';
+      };
+
+      dom.style.visibility = 'hidden';
+      dom.style.pointerEvents = 'none';
+      element.onload = revealImageNode;
+      element.onerror = revealImageNode;
+      if (element.complete) revealImageNode();
+
+      return nodeView;
+    };
+  },
+});

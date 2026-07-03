@@ -1,7 +1,177 @@
-import type { HTMLAttributes } from 'react';
-import type { Editor, JSONContent } from '@tiptap/react';
+import {ComponentPropsWithRef, CSSProperties, ReactNode} from 'react';
+
+import {Editor, EditorContentProps, JSONContent} from '@tiptap/react';
 
 export type TiptapEditorTheme = 'light' | 'dark';
+export type TiptapEditorMobileView = 'main' | 'link';
+export type TiptapHeadingLevel = 1 | 2 | 3 | 4;
+export type TiptapListType = 'bullet' | 'ordered' | 'task';
+export type TiptapTextAlign = 'left' | 'center' | 'right' | 'justify';
+export type TiptapCustomBlockType = 'callout';
+export type TiptapCalloutBorderWidth = '1px' | '2px' | '3px' | '4px';
+export type TiptapTableAction =
+  | 'insertTable'
+  | 'addColumnBefore'
+  | 'addColumnAfter'
+  | 'deleteColumn'
+  | 'addRowBefore'
+  | 'addRowAfter'
+  | 'deleteRow'
+  | 'toggleHeaderRow'
+  | 'toggleHeaderColumn'
+  | 'mergeOrSplit'
+  | 'deleteTable';
+export type TiptapCodeBlockLanguage =
+  | ''
+  | 'plaintext'
+  | 'bash'
+  | 'cpp'
+  | 'css'
+  | 'html'
+  | 'java'
+  | 'javascript'
+  | 'json'
+  | 'markdown'
+  | 'mermaid'
+  | 'python'
+  | 'sql'
+  | 'typescript';
+export type TiptapMarkType =
+  | 'bold'
+  | 'italic'
+  | 'strike'
+  | 'code'
+  | 'underline'
+  | 'highlight'
+  | 'superscript'
+  | 'subscript';
+
+export interface TiptapImageUploadProgressEvent {
+  progress: number;
+}
+
+export type TiptapImageUploadHandler = (
+  file: File,
+  onProgress?: (event: TiptapImageUploadProgressEvent) => void,
+  abortSignal?: AbortSignal,
+) => string | Promise<string>;
+
+
+export interface TiptapEditorLabels {
+  placeholder: string;
+  toolbar: {
+    ariaLabel: string;
+  };
+  groups: {
+    history: string;
+    blockFormatting: string;
+    marks: string;
+    scriptMarks: string;
+    alignment: string;
+    insert: string;
+    theme: string;
+  };
+  history: {
+    undo: string;
+    redo: string;
+  };
+  theme: {
+    switchToLight: string;
+    switchToDark: string;
+  };
+  blocks: {
+    paragraph: string;
+    heading: string;
+    list: string;
+    headingLevel: string;
+    blockquote: string;
+    codeBlock: string;
+    codeLanguage: string;
+    horizontalRule: string;
+  };
+  lists: {
+    bullet: string;
+    ordered: string;
+    task: string;
+  };
+  marks: {
+    bold: string;
+    italic: string;
+    strike: string;
+    code: string;
+    inlineCode: string;
+    underline: string;
+    textColor: string;
+    textColorInput: string;
+    clearTextColor: string;
+    unsetTextColor: string;
+    highlight: string;
+    highlightInput: string;
+    clearHighlight: string;
+    unsetHighlight: string;
+    superscript: string;
+    subscript: string;
+    link: string;
+  };
+  link: {
+    label: string;
+    url: string;
+    apply: string;
+    remove: string;
+    back: string;
+  };
+  align: {
+    left: string;
+    center: string;
+    right: string;
+    justify: string;
+  };
+  table: Record<Exclude<TiptapTableAction, 'insertTable'> | 'insertTable' | 'insert' | 'label', string>;
+  image: {label: string};
+  insert: {
+    addImage: string;
+    uploadingImage: string;
+    horizontalRule: string;
+  };
+  customBlocks: {
+    callout: string;
+    calloutBorderColor: string;
+    calloutBorderColorShort: string;
+    calloutBackgroundColor: string;
+    calloutBackgroundColorShort: string;
+    calloutBorderWidth: string;
+    calloutBorderWidthShort: string;
+    unsetCallout: string;
+  };
+  callout: {
+    label: string;
+    borderColor: string;
+    borderColorCompact: string;
+    backgroundColor: string;
+    backgroundColorCompact: string;
+    borderWidth: string;
+    borderWidthCompact: string;
+    unset: string;
+  };
+  codeBlock: {
+    copy: string;
+    copied: string;
+    failed: string;
+    copyMermaid: string;
+  };
+  codeLanguages: Record<Exclude<TiptapCodeBlockLanguage, ''>, string>;
+  mermaid: {
+    errorTitle: string;
+    emptyPreview: string;
+  };
+  errors: {
+    imageUploadMaxCount: string;
+    imageFileOnly: string;
+    imageMaxFileSize: string;
+    imageReadFailed: string;
+    imageUploadFailed: string;
+  };
+}
 
 export interface TiptapEditorChangePayload {
   editor: Editor;
@@ -9,48 +179,14 @@ export interface TiptapEditorChangePayload {
   json: JSONContent;
 }
 
-export type TiptapImageUploadHandler = (file: File) => string | Promise<string>;
-
-export interface TiptapEditorLabels {
-  placeholder: string;
-  undo: string;
-  redo: string;
-  paragraph: string;
-  heading: string;
-  bold: string;
-  italic: string;
-  strike: string;
-  code: string;
-  blockquote: string;
-  bulletList: string;
-  orderedList: string;
-  taskList: string;
-  textColor: string;
-  clearTextColor: string;
-  highlight: string;
-  clearHighlight: string;
-  link: string;
-  linkUrl: string;
-  applyLink: string;
-  removeLink: string;
-  image: string;
-  table: string;
-  callout: string;
-  horizontalRule: string;
-  alignLeft: string;
-  alignCenter: string;
-  alignRight: string;
-  alignJustify: string;
-  subscript: string;
-  superscript: string;
-  themeLight: string;
-  themeDark: string;
-  imageUploadFailed: string;
-}
-
-export interface TiptapEditorProps extends Omit<HTMLAttributes<HTMLDivElement>, 'content' | 'onChange'> {
+export interface TiptapEditorProps extends Omit<
+  ComponentPropsWithRef<'div'>,
+  'content' | 'onChange'
+> {
   content?: string | JSONContent;
+  editor?: Editor | null;
   editable?: boolean;
+  viewOnly?: boolean;
   autofocus?: boolean | 'start' | 'end' | 'all' | number;
   placeholder?: string;
   minHeight?: string;
@@ -59,5 +195,52 @@ export interface TiptapEditorProps extends Omit<HTMLAttributes<HTMLDivElement>, 
   onThemeChange?: (theme: TiptapEditorTheme) => void;
   onChange?: (payload: TiptapEditorChangePayload) => void;
   onImageUpload?: TiptapImageUploadHandler;
+  editorContentProps?: Omit<EditorContentProps, 'editor'>;
+  contentClassName?: string;
+  contentStyle?: CSSProperties;
+  disableDefaultMargin?: boolean;
+  experimentalStyle?: boolean;
+  applyDensity?: boolean;
   labels?: Partial<TiptapEditorLabels>;
+}
+
+export interface TiptapEditorMarkState extends Record<TiptapMarkType, boolean> {}
+
+export interface TiptapEditorState {
+  headingLevel: TiptapHeadingLevel | null;
+  listType: TiptapListType | null;
+  marks: TiptapEditorMarkState;
+  textColor: string;
+  highlightColor: string;
+  codeBlockLanguage: TiptapCodeBlockLanguage;
+  customBlockType: TiptapCustomBlockType | null;
+  calloutBorderColor: string;
+  calloutBorderWidth: TiptapCalloutBorderWidth | '';
+  calloutBackgroundColor: string;
+  alignment: TiptapTextAlign | null;
+  linkHref: string;
+  isTableActive: boolean;
+  canUndo: boolean;
+  canRedo: boolean;
+  canEdit: boolean;
+  isLoading: boolean;
+  isEmpty: boolean;
+}
+
+export interface ToolbarButtonItem {
+  key: string;
+  label: string;
+  icon: ReactNode;
+  active?: boolean;
+  disabled?: boolean;
+  onClick: () => void;
+}
+
+export interface ToolbarMenuItem {
+  key: string;
+  label: string;
+  icon?: ReactNode;
+  active?: boolean;
+  disabled?: boolean;
+  onSelect: () => void;
 }
