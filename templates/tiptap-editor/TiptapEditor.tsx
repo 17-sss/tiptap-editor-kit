@@ -82,7 +82,7 @@ import {
 import {tiptapEditorContentRecipe} from './styles';
 import type {TiptapDensity, TiptapEditorProps, ToolbarMenuItem} from './types';
 import {cx, mergeStyles} from './utils';
-import {useTiptapTranslation} from './labels';
+import {TiptapTranslationProvider, useTiptapTranslation} from './labels';
 
 export const TiptapEditor = forwardRef<HTMLDivElement, TiptapEditorProps>(function TiptapEditor({
   content = DEFAULT_TIPTAP_CONTENT,
@@ -91,6 +91,7 @@ export const TiptapEditor = forwardRef<HTMLDivElement, TiptapEditorProps>(functi
   autofocus = false,
   placeholder,
   minHeight,
+  locale,
   theme,
   defaultTheme,
   onThemeChange,
@@ -108,7 +109,7 @@ export const TiptapEditor = forwardRef<HTMLDivElement, TiptapEditorProps>(functi
   style,
   ...props
 }: TiptapEditorProps, forwardedRef) {
-  const {t} = useTiptapTranslation(labelOverrides);
+  const {t} = useTiptapTranslation(locale, labelOverrides);
   const densityVariables = getTiptapDensityVariables(density);
   const editorErrorMessages = {
     imageUploadMaxCount: t('errors.imageUploadMaxCount', {max: TIPTAP_UPLOAD_LIMIT}),
@@ -344,6 +345,7 @@ export const TiptapEditor = forwardRef<HTMLDivElement, TiptapEditorProps>(functi
   };
 
   return (
+    <TiptapTranslationProvider locale={locale} labels={labelOverrides}>
     <div
       ref={handleRootRef}
       className={cx(rootCn, className)}
@@ -718,6 +720,7 @@ export const TiptapEditor = forwardRef<HTMLDivElement, TiptapEditorProps>(functi
       />
       <div ref={setPortalContainer} className={portalHostCn} />
     </div>
+    </TiptapTranslationProvider>
   );
 });
 

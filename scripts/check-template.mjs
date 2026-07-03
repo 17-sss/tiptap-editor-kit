@@ -10,6 +10,7 @@ const requiredFiles = [
   'TiptapEditor.css',
   'index.ts',
   'index.hooks.ts',
+  'json.d.ts',
   'types.ts',
   'constants.ts',
   'functions.ts',
@@ -20,6 +21,7 @@ const requiredFiles = [
   'icons/IconBase.tsx',
   'icons/BoldIcon.tsx',
   'labels.ts',
+  'labels.json',
   'lowlight.ts',
   'components/ToolbarButton.tsx',
   'components/ToolbarDropdown.tsx',
@@ -34,7 +36,7 @@ const forbiddenPatterns = [
   '@radix-ui/react-icons',
 ];
 const importPattern = /import(?:\s+type)?(?:[\s\S]*?)from\s+['"]([^'"]+)['"]|import\s+['"]([^'"]+)['"]|import\(\s*['"]([^'"]+)['"]\s*\)/g;
-const sourceExtensions = ['.ts', '.tsx', '.js', '.jsx', '.css'];
+const sourceExtensions = ['.ts', '.tsx', '.js', '.jsx', '.css', '.json'];
 
 function getPackageName(specifier) {
   if (specifier.startsWith('@')) {

@@ -3,6 +3,7 @@ import {ComponentPropsWithRef, CSSProperties, ReactNode} from 'react';
 import {Editor, EditorContentProps, JSONContent} from '@tiptap/react';
 
 export type TiptapEditorTheme = 'light' | 'dark';
+export type TiptapEditorLocale = 'ko' | 'en';
 export type TiptapEditorMobileView = 'main' | 'link';
 
 export interface TiptapDensityScale {
@@ -181,6 +182,12 @@ export interface TiptapEditorLabels {
   };
 }
 
+type DeepPartial<T> = {
+  [K in keyof T]?: T[K] extends Record<string, unknown> ? DeepPartial<T[K]> : T[K];
+};
+
+export type TiptapEditorLabelOverrides = DeepPartial<TiptapEditorLabels>;
+
 export interface TiptapEditorChangePayload {
   editor: Editor;
   html: string;
@@ -198,6 +205,7 @@ export interface TiptapEditorProps extends Omit<
   autofocus?: boolean | 'start' | 'end' | 'all' | number;
   placeholder?: string;
   minHeight?: string;
+  locale?: TiptapEditorLocale;
   theme?: TiptapEditorTheme;
   defaultTheme?: TiptapEditorTheme;
   onThemeChange?: (theme: TiptapEditorTheme) => void;
@@ -209,7 +217,7 @@ export interface TiptapEditorProps extends Omit<
   disableDefaultMargin?: boolean;
   experimentalStyle?: boolean;
   density?: TiptapDensity;
-  labels?: Partial<TiptapEditorLabels>;
+  labels?: TiptapEditorLabelOverrides;
 }
 
 export interface TiptapEditorMarkState extends Record<TiptapMarkType, boolean> {}

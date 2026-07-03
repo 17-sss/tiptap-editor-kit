@@ -1,5 +1,6 @@
 import fs from 'node:fs';
 import http from 'node:http';
+import net from 'node:net';
 import path from 'node:path';
 import process from 'node:process';
 import {spawn, spawnSync} from 'node:child_process';
@@ -64,6 +65,25 @@ function waitForHttp(url, timeoutMs = 20000) {
       setTimeout(attempt, 350);
     };
     attempt();
+  });
+}
+
+function getFreePort() {
+  return new Promise((resolve, reject) => {
+    const server = net.createServer();
+    server.unref();
+    server.on('error', reject);
+    server.listen(0, '127.0.0.1', () => {
+      const address = server.address();
+      const port = typeof address === 'object' && address ? address.port : null;
+      server.close(() => {
+        if (port === null) {
+          reject(new Error('Could not allocate a free TCP port.'));
+          return;
+        }
+        resolve(port);
+      });
+    });
   });
 }
 
@@ -134,6 +154,13 @@ function smokeWithPlaywright(url) {
     if (firstClickDisabledControls.length > 0) {
       throw new Error('toolbar controls are disabled before editor focus: ' + JSON.stringify(firstClickDisabledControls));
     }
+
+    await page.getByTestId('locale-toggle').click();
+    await page.getByRole('toolbar', { name: 'Text editing tools' }).waitFor({ timeout: 5000 });
+    await page.locator('.tiptap-editor-toolbar [title="Heading"]').waitFor({ timeout: 5000 });
+    await page.getByTestId('locale-toggle').click();
+    await page.getByRole('toolbar', { name: '텍스트 편집 도구' }).waitFor({ timeout: 5000 });
+    await page.locator('.tiptap-editor-toolbar [title="제목"]').waitFor({ timeout: 5000 });
 
     async function assertVisibleOverlay(name, openAction, selector) {
       await openAction();
@@ -215,7 +242,6 @@ fs.writeFileSync(
         forceConsistentCasingInFileNames: true,
         module: 'ESNext',
         moduleResolution: 'Bundler',
-        resolveJsonModule: true,
         isolatedModules: true,
         noEmit: true,
         jsx: 'react-jsx',
@@ -255,7 +281,7 @@ const initialContent = `
 const escapedContent = JSON.stringify(initialContent);
 fs.writeFileSync(
   path.join(sampleRoot, 'src', 'main.tsx'),
-  `import React, { useState } from 'react';\nimport { createRoot } from 'react-dom/client';\nimport { TiptapEditor } from './components/TiptapEditor';\nimport './components/TiptapEditor/TiptapEditor.css';\n\nfunction App() {\n  const [html, setHtml] = useState(${escapedContent});\n  return (\n    <main style={{ padding: 24, background: '#101217', minHeight: '100vh' }}>\n      <TiptapEditor\n        content={${escapedContent}}\n        defaultTheme=\"dark\"\n        density={{ fontScale: 0.9, spacingScale: 0.8, componentScale: 0.8 }}\n        experimentalStyle\n        onChange={(payload) => setHtml(payload.html)}\n      />\n      <output data-testid=\"html-output\" style={{ display: 'block', whiteSpace: 'pre-wrap', marginTop: 24 }}>\n        {html}\n      </output>\n    </main>\n  );\n}\n\ncreateRoot(document.getElementById('root')!).render(<App />);\n`,
+  `import React, { useState } from 'react';\nimport { createRoot } from 'react-dom/client';\nimport { TiptapEditor } from './components/TiptapEditor';\nimport './components/TiptapEditor/TiptapEditor.css';\n\nfunction App() {\n  const [html, setHtml] = useState(${escapedContent});\n  const [locale, setLocale] = useState<'ko' | 'en'>('ko');\n  return (\n    <main style={{ padding: 24, background: '#101217', minHeight: '100vh' }}>\n      <button type=\"button\" data-testid=\"locale-toggle\" onClick={() => setLocale((current) => (current === 'ko' ? 'en' : 'ko'))}>\n        Toggle locale\n      </button>\n      <TiptapEditor\n        content={${escapedContent}}\n        locale={locale}\n        defaultTheme=\"dark\"\n        density={{ fontScale: 0.9, spacingScale: 0.8, componentScale: 0.8 }}\n        experimentalStyle\n        onChange={(payload) => setHtml(payload.html)}\n      />\n      <output data-testid=\"html-output\" style={{ display: 'block', whiteSpace: 'pre-wrap', marginTop: 24 }}>\n        {html}\n      </output>\n    </main>\n  );\n}\n\ncreateRoot(document.getElementById('root')!).render(<App />);\n`,
 );
 
 run('npm', ['install', '--silent']);
@@ -263,7 +289,9 @@ run('npm', ['run', 'build']);
 run('npm', ['install', '-D', 'playwright@^1.56.0', '--silent']);
 run('npx', ['playwright', 'install', 'chromium']);
 
-const server = spawn('npx', ['vite', '--host', '127.0.0.1', '--port', '6197', '--strictPort'], {
+const vitePort = await getFreePort();
+const viteUrl = `http://127.0.0.1:${vitePort}/`;
+const server = spawn('npx', ['vite', '--host', '127.0.0.1', '--port', String(vitePort), '--strictPort'], {
   cwd: sampleRoot,
   stdio: ['ignore', 'pipe', 'pipe'],
   detached: true,
@@ -277,8 +305,8 @@ server.stderr.on('data', (chunk) => {
 });
 
 try {
-  await waitForHttp('http://127.0.0.1:6197/');
-  smokeWithPlaywright('http://127.0.0.1:6197/');
+  await waitForHttp(viteUrl);
+  smokeWithPlaywright(viteUrl);
   console.log('[smoke-vite] CLI package mutation, Vite build, render, toolbar overlays, table, code block, and theme smoke passed.');
 } catch (error) {
   throw new Error(`${error instanceof Error ? error.message : String(error)}\nVite output:\n${serverOutput}`);
