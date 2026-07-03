@@ -57,25 +57,27 @@ export function ColorToolbarButton({
   };
 
   return (
-    <div
-      className={colorToolbarButtonRecipe({})}
-      data-active={active ? 'true' : undefined}
-      data-disabled={disabled ? 'true' : 'false'}
-      title={label}
-    >
-      <span className={colorToolbarButtonIconCn} aria-hidden="true">
-        {icon}
-      </span>
-      <input
-        type="color"
-        className={colorToolbarInputCn}
-        value={inputColorValue}
-        disabled={disabled}
-        aria-label={colorInputLabel ?? label}
-        title={colorInputLabel ?? label}
-        onPointerDown={handleColorPointerDown}
-        onInput={handleColorInput}
-      />
+    <div className={colorToolbarButtonWrapCn}>
+      <div
+        className={colorToolbarButtonRecipe({})}
+        data-active={active ? 'true' : undefined}
+        data-disabled={disabled ? 'true' : 'false'}
+        title={label}
+      >
+        <span className={colorToolbarButtonIconCn} aria-hidden="true">
+          {icon}
+        </span>
+        <input
+          type="color"
+          className={colorToolbarInputCn}
+          value={inputColorValue}
+          disabled={disabled}
+          aria-label={colorInputLabel ?? label}
+          title={colorInputLabel ?? label}
+          onPointerDown={handleColorPointerDown}
+          onInput={handleColorInput}
+        />
+      </div>
       {unsetVisible ? (
         <button
           type="button"
@@ -137,6 +139,8 @@ export function HighlightColorIcon({color}: HighlightColorIconProps) {
 function getColorInputValue(color: string, fallbackColor: string) {
   return /^#[0-9a-f]{6}$/i.test(color) ? color : fallbackColor;
 }
+
+const colorToolbarButtonWrapCn = 'tiptap-editor-color-toolbar-button-wrap';
 
 const colorToolbarButtonRecipe = makeRecipe('tiptap-editor-color-toolbar-button');
 

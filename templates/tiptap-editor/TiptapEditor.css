@@ -7,7 +7,7 @@
   --tiptap-editor-font-scale: 1;
   --tiptap-editor-spacing-scale: 1;
   --tiptap-editor-component-scale: 1;
-  --tiptap-editor-control-size: calc(2.25rem * var(--tiptap-editor-component-scale));
+  --tiptap-editor-control-size: calc(2rem * var(--tiptap-editor-component-scale));
   --tiptap-editor-control-gap: calc(0.25rem * var(--tiptap-editor-spacing-scale));
   --tiptap-editor-control-radius: calc(0.375rem * var(--tiptap-editor-component-scale));
   --tiptap-editor-panel-radius: calc(0.5rem * var(--tiptap-editor-component-scale));
@@ -192,13 +192,29 @@
 }
 
 .tiptap-editor-dropdown-trigger {
+  min-width: calc(2.5rem * var(--tiptap-editor-component-scale));
+  height: var(--tiptap-editor-control-size);
   gap: calc(0.25rem * var(--tiptap-editor-spacing-scale));
-  padding: 0 calc(0.5rem * var(--tiptap-editor-spacing-scale));
+  padding: 0;
+}
+
+.tiptap-editor-dropdown-trigger svg {
+  width: calc(1rem * var(--tiptap-editor-component-scale));
+  height: calc(1rem * var(--tiptap-editor-component-scale));
+}
+
+.tiptap-editor-dropdown-trigger svg:last-child {
+  width: calc(0.75rem * var(--tiptap-editor-component-scale));
+  height: calc(0.75rem * var(--tiptap-editor-component-scale));
 }
 
 .tiptap-editor-dropdown-split-trigger {
   display: inline-flex;
+  min-width: calc(2.5rem * var(--tiptap-editor-component-scale));
+  height: var(--tiptap-editor-control-size);
   align-items: center;
+  flex-shrink: 0;
+  overflow: hidden;
   border-radius: var(--tiptap-editor-control-radius);
 }
 
@@ -208,12 +224,27 @@
 }
 
 .tiptap-editor-dropdown-split-primary-button {
+  min-width: calc(1.75rem * var(--tiptap-editor-component-scale));
+  width: calc(1.75rem * var(--tiptap-editor-component-scale));
+  height: 100%;
   border-radius: var(--tiptap-editor-control-radius) 0 0 var(--tiptap-editor-control-radius);
 }
 
+.tiptap-editor-dropdown-split-primary-button svg {
+  width: calc(1rem * var(--tiptap-editor-component-scale));
+  height: calc(1rem * var(--tiptap-editor-component-scale));
+}
+
 .tiptap-editor-dropdown-split-chevron-button {
-  min-width: calc(1.375rem * var(--tiptap-editor-component-scale));
+  min-width: calc(1.25rem * var(--tiptap-editor-component-scale));
+  width: calc(1.25rem * var(--tiptap-editor-component-scale));
+  height: 100%;
   border-radius: 0 var(--tiptap-editor-control-radius) var(--tiptap-editor-control-radius) 0;
+}
+
+.tiptap-editor-dropdown-split-chevron-button svg {
+  width: calc(0.75rem * var(--tiptap-editor-component-scale));
+  height: calc(0.75rem * var(--tiptap-editor-component-scale));
 }
 
 .tiptap-editor-dropdown-content,
@@ -315,9 +346,24 @@
   }
 }
 
+.tiptap-editor-color-toolbar-button-wrap,
 .tiptap-editor-color-toolbar-button,
 .tiptap-editor-callout-toolbar-button-wrap {
   position: relative;
+}
+
+.tiptap-editor-color-toolbar-button-wrap,
+.tiptap-editor-callout-toolbar-button-wrap {
+  display: inline-flex;
+  align-items: center;
+  flex-shrink: 0;
+}
+
+.tiptap-editor-color-toolbar-button,
+.tiptap-editor-callout-toolbar-button {
+  min-width: var(--tiptap-editor-control-size);
+  width: var(--tiptap-editor-control-size);
+  height: var(--tiptap-editor-control-size);
 }
 
 .tiptap-editor-color-toolbar-button {
@@ -333,23 +379,24 @@
 
 .tiptap-editor-color-indicator-icon {
   position: relative;
-  width: calc(1.375rem * var(--tiptap-editor-component-scale));
-  height: calc(1.375rem * var(--tiptap-editor-component-scale));
+  width: calc(1rem * var(--tiptap-editor-component-scale));
+  height: calc(1rem * var(--tiptap-editor-component-scale));
+  color: inherit;
 }
 
 .tiptap-editor-color-indicator-icon::after {
   content: "";
   position: absolute;
-  right: calc(0.125rem * var(--tiptap-editor-spacing-scale));
-  bottom: calc(0.0625rem * var(--tiptap-editor-spacing-scale));
-  left: calc(0.125rem * var(--tiptap-editor-spacing-scale));
-  height: calc(0.1875rem * var(--tiptap-editor-component-scale));
+  right: 0;
+  bottom: calc(-0.1875rem * var(--tiptap-editor-spacing-scale));
+  left: 0;
+  height: calc(2px * var(--tiptap-editor-component-scale));
   border-radius: calc(9999px * var(--tiptap-editor-component-scale));
   background: var(--tiptap-current-color, currentColor);
 }
 
 .tiptap-editor-text-color-letter {
-  font-size: calc(1rem * var(--tiptap-editor-font-scale));
+  font-size: calc(0.875rem * var(--tiptap-editor-font-scale));
   font-weight: 800;
   line-height: 1;
 }
@@ -357,6 +404,7 @@
 .tiptap-editor-color-toolbar-input {
   position: absolute;
   inset: 0;
+  z-index: 1;
   width: 100%;
   height: 100%;
   opacity: 0;
@@ -369,15 +417,24 @@
 
 .tiptap-editor-color-toolbar-unset-button,
 .tiptap-editor-callout-unset-button {
-  min-width: calc(1.25rem * var(--tiptap-editor-component-scale));
-  width: calc(1.25rem * var(--tiptap-editor-component-scale));
-  height: calc(1.25rem * var(--tiptap-editor-component-scale));
-  margin-left: calc(-0.375rem * var(--tiptap-editor-spacing-scale));
+  position: absolute;
+  top: 0;
+  right: 0;
+  z-index: 2;
+  min-width: calc(1rem * var(--tiptap-editor-component-scale));
+  width: calc(1rem * var(--tiptap-editor-component-scale));
+  height: calc(1rem * var(--tiptap-editor-component-scale));
+  padding: 0;
+  border-radius: calc(9999px * var(--tiptap-editor-component-scale));
+  background: var(--tiptap-panel-bg, #2a2a2a);
+  color: var(--tiptap-muted-fg, #b0b0b0);
+  box-shadow: 0 0 0 calc(1px * var(--tiptap-editor-component-scale)) var(--tiptap-border, #404040);
 }
 
-.tiptap-editor-callout-toolbar-button-wrap {
-  display: inline-flex;
-  align-items: center;
+.tiptap-editor-color-toolbar-unset-button svg,
+.tiptap-editor-callout-unset-button svg {
+  width: calc(0.625rem * var(--tiptap-editor-component-scale));
+  height: calc(0.625rem * var(--tiptap-editor-component-scale));
 }
 
 .tiptap-editor-callout-control-panel {
