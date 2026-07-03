@@ -1232,9 +1232,13 @@
 .tiptap-editor-callout-node {
   margin: calc(0.5rem * var(--tiptap-editor-spacing-scale)) 0;
   padding: calc(0.5rem * var(--tiptap-editor-spacing-scale)) calc(1rem * var(--tiptap-editor-spacing-scale));
-  border-left: var(--tiptap-callout-border-width, calc(3px * var(--tiptap-editor-component-scale))) solid var(--tiptap-callout-border-color, #60a5fa);
-  border-radius: calc(0.375rem * var(--tiptap-editor-component-scale));
-  background: var(--tiptap-callout-background-color, rgba(96, 165, 250, 0.12));
+  display: block;
+  border: var(--tiptap-callout-border-width, 1px) solid var(--tiptap-callout-border-color, var(--tiptap-blockquote-border, #60a5fa));
+  border-radius: 0.5rem;
+  background: var(--tiptap-callout-background-color, var(--tiptap-control-active-bg, #2a2a2a));
+  color: var(--tiptap-fg, #e0e0e0);
+  font-size: calc(0.9375rem * var(--tiptap-editor-font-scale));
+  line-height: 1.3;
 }
 
 .tiptap-editor-callout-node + .tiptap-editor-callout-node {

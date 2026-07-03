@@ -80,6 +80,7 @@ function smokeWithPlaywright(url) {
     await page.locator('.tiptap-editor-content h1', { hasText: 'Editor smoke' }).waitFor({ timeout: 5000 });
     await page.locator('.tiptap-editor-content table').waitFor({ timeout: 5000 });
     await page.locator('.tiptap-editor-content pre code.language-python').waitFor({ timeout: 5000 });
+    await page.locator('.tiptap-editor-callout-node', { hasText: 'Callout smoke' }).waitFor({ timeout: 5000 });
     await page.locator('.tiptap-code-copy-button').first().click();
 
     const densityVars = await root.evaluate((element) => {
@@ -92,6 +93,36 @@ function smokeWithPlaywright(url) {
     });
     if (densityVars.fontScale !== '0.9' || densityVars.spacingScale !== '0.8' || densityVars.componentScale !== '0.8') {
       throw new Error('density variables were not applied: ' + JSON.stringify(densityVars));
+    }
+
+    const calloutStyle = await page.locator('.tiptap-editor-callout-node', { hasText: 'Callout smoke' }).evaluate((element) => {
+      const style = getComputedStyle(element);
+      return {
+        borderTopWidth: style.borderTopWidth,
+        borderLeftWidth: style.borderLeftWidth,
+        borderTopStyle: style.borderTopStyle,
+        borderLeftStyle: style.borderLeftStyle,
+        borderRadius: style.borderRadius,
+        backgroundColor: style.backgroundColor,
+      };
+    });
+    if (calloutStyle.borderTopWidth !== calloutStyle.borderLeftWidth || calloutStyle.borderTopStyle !== 'solid' || calloutStyle.borderLeftStyle !== 'solid') {
+      throw new Error('callout should use a full border, not a blockquote-like left border: ' + JSON.stringify(calloutStyle));
+    }
+    if (calloutStyle.borderTopWidth !== '1px' || calloutStyle.backgroundColor !== 'rgb(42, 42, 42)') {
+      throw new Error('callout default style drifted from the expected values: ' + JSON.stringify(calloutStyle));
+    }
+
+    const blockquoteStyle = await page.locator('.tiptap-editor-content blockquote', { hasText: 'Quote smoke' }).evaluate((element) => {
+      const style = getComputedStyle(element);
+      return {
+        borderTopWidth: style.borderTopWidth,
+        borderLeftWidth: style.borderLeftWidth,
+        fontStyle: style.fontStyle,
+      };
+    });
+    if (blockquoteStyle.borderLeftWidth === calloutStyle.borderLeftWidth || blockquoteStyle.fontStyle !== 'italic') {
+      throw new Error('blockquote and callout styles should remain visually distinct: ' + JSON.stringify({blockquoteStyle, calloutStyle}));
     }
 
     const firstClickToolbarState = await page.locator('.tiptap-editor-toolbar [title]').evaluateAll((elements) =>
@@ -219,6 +250,7 @@ const initialContent = `
 <table><tbody><tr><th><p>Concept</p></th><th><p>Description</p></th></tr><tr><td><p><strong>Table</strong></p></td><td><p>Rich node</p></td></tr></tbody></table>
 <pre><code class="language-python">print('hello')</code></pre>
 <blockquote><p>Quote smoke</p></blockquote>
+<callout><p>Callout smoke</p></callout>
 `;
 const escapedContent = JSON.stringify(initialContent);
 fs.writeFileSync(
