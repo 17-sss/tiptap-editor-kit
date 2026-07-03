@@ -1,4 +1,6 @@
 export * from './IconBase';
+export * from './RadixChevronDownIcon';
+export * from './RadixIconBase';
 export * from './AlignCenterIcon';
 export * from './AlignJustifyIcon';
 export * from './AlignLeftIcon';

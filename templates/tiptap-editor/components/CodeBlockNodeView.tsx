@@ -1,6 +1,6 @@
 import {MouseEvent, useEffect, useRef, useState} from 'react';
 
-import {CheckIcon, ChevronDownIcon} from '../icons';
+import {CheckIcon, RadixChevronDownIcon as ChevronDownIcon} from '../icons';
 import {NodeViewContent, NodeViewProps, NodeViewWrapper} from '@tiptap/react';
 import {DropdownMenu} from 'radix-ui';
 

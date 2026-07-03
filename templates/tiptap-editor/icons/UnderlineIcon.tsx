@@ -2,4 +2,9 @@ import type {SVGProps} from 'react';
 
 import {IconBase} from './IconBase';
 
-export const UnderlineIcon = (props: SVGProps<SVGSVGElement>) => <IconBase {...props}><path d="M6 4v6a6 6 0 0 0 12 0V4M4 20h16" /></IconBase>;
+export const UnderlineIcon = (props: SVGProps<SVGSVGElement>) => (
+  <IconBase {...props}>
+    <path d="M6 4v6a6 6 0 0 0 12 0V4" />
+    <line x1="4" x2="20" y1="20" y2="20" />
+  </IconBase>
+);

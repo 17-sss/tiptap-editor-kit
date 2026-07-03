@@ -2,4 +2,10 @@ import type {SVGProps} from 'react';
 
 import {IconBase} from './IconBase';
 
-export const StrikeIcon = (props: SVGProps<SVGSVGElement>) => <IconBase {...props}><path d="M5 12h14M16 6a4 4 0 0 0-4-2c-2 0-4 1-4 3 0 4 8 2 8 6 0 2-2 3-4 3a5 5 0 0 1-4-2" /></IconBase>;
+export const StrikeIcon = (props: SVGProps<SVGSVGElement>) => (
+  <IconBase {...props}>
+    <path d="M16 4H9a3 3 0 0 0-2.83 4" />
+    <path d="M14 12a4 4 0 0 1 0 8H6" />
+    <line x1="4" x2="20" y1="12" y2="12" />
+  </IconBase>
+);

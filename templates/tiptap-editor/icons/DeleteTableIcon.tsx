@@ -2,4 +2,12 @@ import type {SVGProps} from 'react';
 
 import {IconBase} from './IconBase';
 
-export const DeleteTableIcon = (props: SVGProps<SVGSVGElement>) => <IconBase {...props}><path d="M4 7h16M10 11v6M14 11v6M6 7l1 14h10l1-14M9 7V4h6v3" /></IconBase>;
+export const DeleteTableIcon = (props: SVGProps<SVGSVGElement>) => (
+  <IconBase {...props}>
+    <path d="M3 6h18" />
+    <path d="M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6" />
+    <path d="M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2" />
+    <line x1="10" x2="10" y1="11" y2="17" />
+    <line x1="14" x2="14" y1="11" y2="17" />
+  </IconBase>
+);

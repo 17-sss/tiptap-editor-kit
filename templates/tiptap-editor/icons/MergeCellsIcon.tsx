@@ -2,4 +2,12 @@ import type {SVGProps} from 'react';
 
 import {IconBase} from './IconBase';
 
-export const MergeCellsIcon = (props: SVGProps<SVGSVGElement>) => <IconBase {...props}><path d="M4 4h16v16H4zM4 10h16M4 14h16M10 4v16M14 4v16" /></IconBase>;
+export const MergeCellsIcon = (props: SVGProps<SVGSVGElement>) => (
+  <IconBase {...props}>
+    <path d="M12 21v-6" />
+    <path d="M12 9V3" />
+    <path d="M3 15h18" />
+    <path d="M3 9h18" />
+    <rect width="18" height="18" x="3" y="3" rx="2" />
+  </IconBase>
+);

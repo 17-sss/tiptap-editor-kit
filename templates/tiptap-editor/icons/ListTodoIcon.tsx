@@ -2,4 +2,12 @@ import type {SVGProps} from 'react';
 
 import {IconBase} from './IconBase';
 
-export const ListTodoIcon = (props: SVGProps<SVGSVGElement>) => <IconBase {...props}><path d="M9 6h12M9 12h12M9 18h12" /><path d="m3 6 1 1 2-2M3 12h3v3H3zM3 18h3v3H3z" /></IconBase>;
+export const ListTodoIcon = (props: SVGProps<SVGSVGElement>) => (
+  <IconBase {...props}>
+    <rect x="3" y="5" width="6" height="6" rx="1" />
+    <path d="m3 17 2 2 4-4" />
+    <path d="M13 6h8" />
+    <path d="M13 12h8" />
+    <path d="M13 18h8" />
+  </IconBase>
+);

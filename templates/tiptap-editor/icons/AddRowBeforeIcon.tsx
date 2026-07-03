@@ -2,4 +2,10 @@ import type {SVGProps} from 'react';
 
 import {IconBase} from './IconBase';
 
-export const AddRowBeforeIcon = (props: SVGProps<SVGSVGElement>) => <IconBase {...props}><path d="M4 12h16M4 18h16M12 4v6M9 7h6" /></IconBase>;
+export const AddRowBeforeIcon = (props: SVGProps<SVGSVGElement>) => (
+  <IconBase {...props}>
+    <rect width="13" height="7" x="8" y="3" rx="1" />
+    <path d="m2 9 3 3-3 3" />
+    <rect width="13" height="7" x="8" y="14" rx="1" />
+  </IconBase>
+);
