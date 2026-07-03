@@ -319,7 +319,13 @@ function add(options) {
 
 function main() {
   try {
-    const options = parseArgs(process.argv.slice(2));
+    const argv = process.argv.slice(2);
+    if (argv.length === 1 && (argv[0] === '-h' || argv[0] === '--help')) {
+      printHelp();
+      process.exit(0);
+    }
+
+    const options = parseArgs(argv);
     if (options.help || !options.command) {
       printHelp();
       process.exit(0);
