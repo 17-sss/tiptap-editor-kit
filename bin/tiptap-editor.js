@@ -22,11 +22,13 @@ function printHelp() {
   console.log(`tiptap-editor
 
 Usage:
-  tiptap-editor add [--cwd <path>] [--path <path>] [--dry-run] [--overwrite]
+  tiptap-editor add [--cwd <path>] [--path <path>] [--package-json <path>] [--dry-run] [--overwrite]
 
 Options:
   --cwd <path>       Target project root. Defaults to current working directory.
   --path <path>      Destination folder relative to cwd. Defaults to ${defaultTargetPath}.
+  --package-json <path>
+                     package.json to update, relative to cwd. Defaults to the closest package.json above --path.
   --dry-run          Print files/package.json changes that would be made without writing them.
   --overwrite        Replace existing files.
   -h, --help         Show this help.
@@ -45,6 +47,7 @@ function parseArgs(argv) {
     command,
     cwd: process.cwd(),
     targetPath: defaultTargetPath,
+    packageJsonPath: undefined,
     dryRun: false,
     overwrite: false,
   };
@@ -62,6 +65,12 @@ function parseArgs(argv) {
         const value = args.shift();
         if (!value) throw new Error('--path requires a path.');
         options.targetPath = value;
+        break;
+      }
+      case '--package-json': {
+        const value = args.shift();
+        if (!value) throw new Error('--package-json requires a path.');
+        options.packageJsonPath = value;
         break;
       }
       case '--dry-run':
@@ -153,8 +162,34 @@ function createPlannedFiles(targetRoot) {
   });
 }
 
-function readPackageJson(cwd) {
-  const packageJsonPath = path.join(cwd, 'package.json');
+function resolvePackageJsonPath(cwd, targetRoot, packageJsonPath) {
+  if (packageJsonPath) {
+    const resolved = path.resolve(cwd, packageJsonPath);
+    const resolvedPath = fs.existsSync(resolved) && fs.statSync(resolved).isDirectory()
+      ? path.join(resolved, 'package.json')
+      : resolved;
+
+    ensureInsideCwd(cwd, resolvedPath);
+    if (path.basename(resolvedPath) !== 'package.json') {
+      throw new Error(`--package-json must point to a package.json file or package directory: ${packageJsonPath}`);
+    }
+    return resolvedPath;
+  }
+
+  let current = targetRoot;
+  while (isInsidePath(cwd, current)) {
+    const candidate = path.join(current, 'package.json');
+    if (fs.existsSync(candidate)) return candidate;
+    if (current === cwd) break;
+    const parent = path.dirname(current);
+    if (parent === current) break;
+    current = parent;
+  }
+
+  return path.join(cwd, 'package.json');
+}
+
+function readPackageJson(cwd, packageJsonPath) {
   if (!fs.existsSync(packageJsonPath)) {
     throw new Error(`Target package.json is missing: ${packageJsonPath}`);
   }
@@ -252,7 +287,8 @@ function add(options) {
   }
 
   const metadata = readDependencyMetadata();
-  const packageJson = readPackageJson(cwd);
+  const packageJsonPath = resolvePackageJsonPath(cwd, targetRoot, options.packageJsonPath);
+  const packageJson = readPackageJson(cwd, packageJsonPath);
   const additions = planPackageJsonMutation(packageJson.json, metadata);
   const nextPackageJson = applyPackageJsonMutation(packageJson.json, additions);
 
@@ -260,6 +296,7 @@ function add(options) {
   copyPlannedFiles(cwd, plannedFiles, options.dryRun);
 
   console.log('\npackage.json dependency changes:');
+  console.log(`  target: ${path.relative(cwd, packageJson.path) || 'package.json'}`);
   console.log(formatDependencyList(additions));
 
   if (!options.dryRun) {
@@ -270,7 +307,8 @@ function add(options) {
   console.log('\nInstall dependencies after this command:');
   console.log(`  ${getInstallCommand(cwd)}`);
   console.log('\nUse it in React:');
-  const importPath = options.targetPath.replace(/\\/g, '/');
+  const packageDir = path.dirname(packageJson.path);
+  const importPath = path.relative(packageDir, targetRoot).replace(/\\/g, '/');
   console.log(`  import { TiptapEditor } from './${importPath}';`);
   console.log(`  import './${importPath}/TiptapEditor.css';`);
   console.log('\nNotes:');

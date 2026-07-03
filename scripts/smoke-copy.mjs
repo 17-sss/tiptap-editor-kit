@@ -82,6 +82,48 @@ if (packageJson.dependencies['react-icons'] || packageJson.dependencies['@radix-
   throw new Error('forbidden icon runtime dependency was added.');
 }
 
+const monorepoRoot = path.join(repoRoot, '.tmp', 'smoke-copy-monorepo');
+const monorepoAppRoot = path.join(monorepoRoot, 'apps', 'admin');
+fs.rmSync(monorepoRoot, {recursive: true, force: true});
+fs.mkdirSync(monorepoAppRoot, {recursive: true});
+fs.writeFileSync(path.join(monorepoRoot, 'pnpm-lock.yaml'), 'lockfileVersion: 9.0\n');
+fs.writeFileSync(
+  path.join(monorepoRoot, 'package.json'),
+  JSON.stringify({name: 'smoke-copy-monorepo', private: true, workspaces: ['apps/*']}, null, 2) + '\n',
+);
+fs.writeFileSync(
+  path.join(monorepoAppRoot, 'package.json'),
+  JSON.stringify(
+    {
+      name: '@smoke/admin',
+      type: 'module',
+      dependencies: {
+        '@tiptap/react': '^3.88.0',
+      },
+    },
+    null,
+    2,
+  ) + '\n',
+);
+const monorepoCopy = run(['add', '--cwd', monorepoRoot, '--path', 'apps/admin/src/components/TiptapEditor']);
+assertOk(monorepoCopy, 'monorepo copy');
+if (!monorepoCopy.stdout.includes('target: apps/admin/package.json')) {
+  throw new Error('monorepo copy did not report the nested package.json target.');
+}
+const monorepoPackageJson = JSON.parse(fs.readFileSync(path.join(monorepoRoot, 'package.json'), 'utf8'));
+const monorepoAppPackageJson = JSON.parse(fs.readFileSync(path.join(monorepoAppRoot, 'package.json'), 'utf8'));
+if (monorepoPackageJson.dependencies || monorepoPackageJson.devDependencies) {
+  throw new Error('monorepo root package.json was mutated instead of the target app package.json.');
+}
+if (monorepoAppPackageJson.dependencies['@tiptap/react'] !== '^3.88.0') {
+  throw new Error('nested package existing dependency version was overwritten.');
+}
+for (const dependencyName of Object.keys(requiredDependencies)) {
+  if (!monorepoAppPackageJson.dependencies[dependencyName]) {
+    throw new Error(`nested package is missing dependency: ${dependencyName}`);
+  }
+}
+
 const conflict = run(['add', '--cwd', tmpRoot, '--path', targetPath]);
 if (conflict.status === 0) throw new Error('copy without --overwrite should fail when files exist.');
 
@@ -98,4 +140,4 @@ const symlinkEscape = run(['add', '--cwd', tmpRoot, '--path', 'linked-outside/Ti
 if (symlinkEscape.status === 0) throw new Error('copy through symlink should fail.');
 if (fs.existsSync(path.join(outsideRoot, 'TiptapEditor'))) throw new Error('symlink escape wrote outside cwd.');
 
-console.log('[smoke-copy] dry-run, recursive copy, package.json mutation, conflict, overwrite, symlink guard validated.');
+console.log('[smoke-copy] dry-run, recursive copy, package.json mutation, monorepo package selection, conflict, overwrite, symlink guard validated.');
