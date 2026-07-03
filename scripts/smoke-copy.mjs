@@ -1,51 +1,101 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import process from 'node:process';
-import { spawnSync } from 'node:child_process';
+import {spawnSync} from 'node:child_process';
 
 const repoRoot = process.cwd();
 const tmpRoot = path.join(repoRoot, '.tmp', 'smoke-copy');
 const bin = path.join(repoRoot, 'bin', 'tiptap-editor.js');
+const templateRoot = path.join(repoRoot, 'templates', 'tiptap-editor');
 const targetPath = 'src/components/TiptapEditor';
 
 function run(args, options = {}) {
-  const result = spawnSync(process.execPath, [bin, ...args], {
+  return spawnSync(process.execPath, [bin, ...args], {
     cwd: repoRoot,
     encoding: 'utf8',
     ...options,
   });
-  return result;
 }
 
-fs.rmSync(tmpRoot, { recursive: true, force: true });
-fs.mkdirSync(tmpRoot, { recursive: true });
-fs.writeFileSync(path.join(tmpRoot, 'package.json'), JSON.stringify({ type: 'module' }, null, 2));
+function walk(root) {
+  return fs.readdirSync(root, {withFileTypes: true}).flatMap((entry) => {
+    const current = path.join(root, entry.name);
+    if (entry.isDirectory()) return walk(current);
+    return entry.isFile() ? [current] : [];
+  });
+}
 
+function relativeFiles(root) {
+  return walk(root).map((file) => path.relative(root, file).split(path.sep).join('/')).sort();
+}
+
+function assertOk(result, label) {
+  if (result.status !== 0) throw new Error(`${label} failed:\n${result.stderr}\n${result.stdout}`);
+}
+
+fs.rmSync(tmpRoot, {recursive: true, force: true});
+fs.mkdirSync(tmpRoot, {recursive: true});
+fs.writeFileSync(path.join(tmpRoot, 'pnpm-lock.yaml'), 'lockfileVersion: 9.0\n');
+fs.writeFileSync(
+  path.join(tmpRoot, 'package.json'),
+  JSON.stringify(
+    {
+      name: 'smoke-copy-target',
+      type: 'module',
+      dependencies: {
+        '@tiptap/react': '^3.99.0',
+      },
+    },
+    null,
+    2,
+  ) + '\n',
+);
+
+const beforeDryRunPackageJson = fs.readFileSync(path.join(tmpRoot, 'package.json'), 'utf8');
 const dryRun = run(['add', '--cwd', tmpRoot, '--path', targetPath, '--dry-run']);
-if (dryRun.status !== 0) throw new Error(`dry-run failed:\n${dryRun.stderr}\n${dryRun.stdout}`);
+assertOk(dryRun, 'dry-run');
 if (fs.existsSync(path.join(tmpRoot, targetPath))) throw new Error('dry-run wrote files unexpectedly.');
+if (fs.readFileSync(path.join(tmpRoot, 'package.json'), 'utf8') !== beforeDryRunPackageJson) {
+  throw new Error('dry-run mutated package.json unexpectedly.');
+}
+if (!dryRun.stdout.includes('pnpm install')) throw new Error('dry-run did not print pnpm install follow-up.');
 
 const copy = run(['add', '--cwd', tmpRoot, '--path', targetPath]);
-if (copy.status !== 0) throw new Error(`copy failed:\n${copy.stderr}\n${copy.stdout}`);
-for (const file of ['TiptapEditor.tsx', 'TiptapEditor.css', 'types.ts', 'extensions.ts', 'index.ts']) {
-  const fullPath = path.join(tmpRoot, targetPath, file);
-  if (!fs.existsSync(fullPath)) throw new Error(`copied file missing: ${file}`);
+assertOk(copy, 'copy');
+const expectedFiles = relativeFiles(templateRoot).filter((file) => file !== 'dependencies.json');
+const copiedFiles = relativeFiles(path.join(tmpRoot, targetPath));
+if (JSON.stringify(expectedFiles) !== JSON.stringify(copiedFiles)) {
+  throw new Error(`copied files differ from template.\nexpected=${expectedFiles.join(',')}\nactual=${copiedFiles.join(',')}`);
+}
+
+const packageJson = JSON.parse(fs.readFileSync(path.join(tmpRoot, 'package.json'), 'utf8'));
+const requiredDependencies = JSON.parse(
+  fs.readFileSync(path.join(templateRoot, 'dependencies.json'), 'utf8'),
+).dependencies;
+if (packageJson.dependencies['@tiptap/react'] !== '^3.99.0') {
+  throw new Error('existing dependency version was overwritten.');
+}
+for (const dependencyName of Object.keys(requiredDependencies)) {
+  if (!packageJson.dependencies[dependencyName]) throw new Error(`missing dependency: ${dependencyName}`);
+}
+if (packageJson.dependencies['react-icons'] || packageJson.dependencies['@radix-ui/react-icons']) {
+  throw new Error('forbidden icon runtime dependency was added.');
 }
 
 const conflict = run(['add', '--cwd', tmpRoot, '--path', targetPath]);
 if (conflict.status === 0) throw new Error('copy without --overwrite should fail when files exist.');
 
 const overwrite = run(['add', '--cwd', tmpRoot, '--path', targetPath, '--overwrite']);
-if (overwrite.status !== 0) throw new Error(`overwrite failed:\n${overwrite.stderr}\n${overwrite.stdout}`);
+assertOk(overwrite, 'overwrite');
 
 const outsideRoot = path.join(repoRoot, '.tmp', 'smoke-copy-outside');
-fs.rmSync(outsideRoot, { recursive: true, force: true });
-fs.mkdirSync(outsideRoot, { recursive: true });
+fs.rmSync(outsideRoot, {recursive: true, force: true});
+fs.mkdirSync(outsideRoot, {recursive: true});
 const symlinkPath = path.join(tmpRoot, 'linked-outside');
-fs.rmSync(symlinkPath, { recursive: true, force: true });
+fs.rmSync(symlinkPath, {recursive: true, force: true});
 fs.symlinkSync(outsideRoot, symlinkPath, 'dir');
 const symlinkEscape = run(['add', '--cwd', tmpRoot, '--path', 'linked-outside/TiptapEditor', '--overwrite']);
 if (symlinkEscape.status === 0) throw new Error('copy through symlink should fail.');
 if (fs.existsSync(path.join(outsideRoot, 'TiptapEditor'))) throw new Error('symlink escape wrote outside cwd.');
 
-console.log('[smoke-copy] dry-run, copy, conflict, overwrite, symlink guard validated.');
+console.log('[smoke-copy] dry-run, recursive copy, package.json mutation, conflict, overwrite, symlink guard validated.');

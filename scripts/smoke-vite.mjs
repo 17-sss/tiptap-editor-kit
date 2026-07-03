@@ -2,13 +2,12 @@ import fs from 'node:fs';
 import http from 'node:http';
 import path from 'node:path';
 import process from 'node:process';
-import { spawn, spawnSync } from 'node:child_process';
+import {spawn, spawnSync} from 'node:child_process';
 
 const repoRoot = process.cwd();
 const sampleRoot = path.join(repoRoot, '.tmp', 'smoke-vite');
 const bin = path.join(repoRoot, 'bin', 'tiptap-editor.js');
 const targetPath = 'src/components/TiptapEditor';
-const dependencies = JSON.parse(fs.readFileSync(path.join(repoRoot, 'templates', 'tiptap-editor', 'dependencies.json'), 'utf8')).dependencies;
 const packageJson = {
   private: true,
   type: 'module',
@@ -24,7 +23,6 @@ const packageJson = {
     'react-dom': '^19.2.0',
     '@types/react': '^19.2.14',
     '@types/react-dom': '^19.2.3',
-    ...dependencies,
   },
   devDependencies: {},
 };
@@ -47,14 +45,16 @@ function waitForHttp(url, timeoutMs = 20000) {
   const deadline = Date.now() + timeoutMs;
   return new Promise((resolve, reject) => {
     const attempt = () => {
-      http.get(url, (response) => {
-        response.resume();
-        if (response.statusCode && response.statusCode < 500) {
-          resolve(undefined);
-          return;
-        }
-        retry();
-      }).on('error', retry);
+      http
+        .get(url, (response) => {
+          response.resume();
+          if (response.statusCode && response.statusCode < 500) {
+            resolve(undefined);
+            return;
+          }
+          retry();
+        })
+        .on('error', retry);
     };
     const retry = () => {
       if (Date.now() >= deadline) {
@@ -71,12 +71,44 @@ function smokeWithPlaywright(url) {
   const script = `
     import { chromium } from 'playwright';
     const browser = await chromium.launch({ headless: true });
-    const page = await browser.newPage();
+    const page = await browser.newPage({ viewport: { width: 1280, height: 900 } });
     await page.goto(${JSON.stringify(url)}, { waitUntil: 'networkidle' });
+
+    const root = page.locator('.tiptap-editor-root');
+    await root.waitFor({ timeout: 10000 });
+    await page.locator('.tiptap-editor-toolbar').waitFor({ timeout: 5000 });
+    await page.locator('.tiptap-editor-content h1', { hasText: 'Editor smoke' }).waitFor({ timeout: 5000 });
+    await page.locator('.tiptap-editor-content table').waitFor({ timeout: 5000 });
+    await page.locator('.tiptap-editor-content pre code.language-python').waitFor({ timeout: 5000 });
+    await page.locator('.tiptap-code-copy-button').first().click();
+
     const editor = page.locator('.ProseMirror');
     await editor.click();
+    await page.keyboard.press(process.platform === 'darwin' ? 'Meta+End' : 'Control+End');
     await page.keyboard.type(' standalone smoke');
-    await page.getByText('standalone smoke').waitFor({ timeout: 5000 });
+    await page.locator('.ProseMirror p', { hasText: 'standalone smoke' }).waitFor({ timeout: 5000 });
+
+    await page.getByTitle('굵게').click();
+    await page.keyboard.type(' bold smoke');
+    await page.waitForFunction(() => document.querySelector('[data-testid="html-output"]')?.textContent?.includes('bold smoke'));
+    const htmlAfterBold = await page.locator('[data-testid="html-output"]').textContent();
+    if (!htmlAfterBold?.includes('<strong>') && !htmlAfterBold?.includes('<b>')) {
+      throw new Error('bold toolbar did not produce strong/b tag: ' + htmlAfterBold);
+    }
+
+    await page.getByTitle('표').first().click();
+    await page.locator('.tiptap-editor-content table').last().waitFor({ timeout: 5000 });
+
+    await page.getByTitle('라이트 테마로 전환').click();
+    await page.waitForSelector('.tiptap-editor-root[data-theme="light"]', { timeout: 5000 });
+    await page.getByTitle('다크 테마로 전환').click();
+    await page.waitForSelector('.tiptap-editor-root[data-theme="dark"]', { timeout: 5000 });
+
+    const toolbarBox = await page.locator('.tiptap-editor-toolbar').boundingBox();
+    const contentBox = await page.locator('.tiptap-editor-content-box').boundingBox();
+    if (!toolbarBox || !contentBox || toolbarBox.width <= 0 || contentBox.width <= 0) {
+      throw new Error('editor chrome is not visible');
+    }
     await browser.close();
   `;
   const result = spawnSync(process.execPath, ['--input-type=module', '-e', script], {
@@ -88,35 +120,70 @@ function smokeWithPlaywright(url) {
   }
 }
 
-fs.rmSync(sampleRoot, { recursive: true, force: true });
-fs.mkdirSync(path.join(sampleRoot, 'src'), { recursive: true });
-fs.writeFileSync(path.join(sampleRoot, 'package.json'), JSON.stringify(packageJson, null, 2));
-fs.writeFileSync(path.join(sampleRoot, 'index.html'), '<div id="root"></div><script type="module" src="/src/main.tsx"></script>\n');
-fs.writeFileSync(path.join(sampleRoot, 'tsconfig.json'), JSON.stringify({
-  compilerOptions: {
-    target: 'ES2022',
-    useDefineForClassFields: true,
-    lib: ['ES2022', 'DOM', 'DOM.Iterable'],
-    allowJs: false,
-    skipLibCheck: true,
-    esModuleInterop: true,
-    allowSyntheticDefaultImports: true,
-    strict: true,
-    forceConsistentCasingInFileNames: true,
-    module: 'ESNext',
-    moduleResolution: 'Bundler',
-    resolveJsonModule: true,
-    isolatedModules: true,
-    noEmit: true,
-    jsx: 'react-jsx',
-  },
-  include: ['src'],
-  references: [],
-}, null, 2));
-fs.writeFileSync(path.join(sampleRoot, 'vite.config.ts'), `import { defineConfig } from 'vite';\nimport react from '@vitejs/plugin-react';\n\nexport default defineConfig({ plugins: [react()] });\n`);
+fs.rmSync(sampleRoot, {recursive: true, force: true});
+fs.mkdirSync(path.join(sampleRoot, 'src'), {recursive: true});
+fs.writeFileSync(path.join(sampleRoot, 'package.json'), `${JSON.stringify(packageJson, null, 2)}\n`);
+fs.writeFileSync(
+  path.join(sampleRoot, 'index.html'),
+  '<div id="root"></div><script type="module" src="/src/main.tsx"></script>\n',
+);
+fs.writeFileSync(
+  path.join(sampleRoot, 'tsconfig.json'),
+  JSON.stringify(
+    {
+      compilerOptions: {
+        target: 'ES2022',
+        useDefineForClassFields: true,
+        lib: ['ES2022', 'DOM', 'DOM.Iterable'],
+        allowJs: false,
+        skipLibCheck: true,
+        esModuleInterop: true,
+        allowSyntheticDefaultImports: true,
+        strict: true,
+        forceConsistentCasingInFileNames: true,
+        module: 'ESNext',
+        moduleResolution: 'Bundler',
+        resolveJsonModule: true,
+        isolatedModules: true,
+        noEmit: true,
+        jsx: 'react-jsx',
+      },
+      include: ['src'],
+      references: [],
+    },
+    null,
+    2,
+  ),
+);
+fs.writeFileSync(
+  path.join(sampleRoot, 'vite.config.ts'),
+  `import { defineConfig } from 'vite';\nimport react from '@vitejs/plugin-react';\n\nexport default defineConfig({ plugins: [react()] });\n`,
+);
 
-run(process.execPath, [bin, 'add', '--cwd', sampleRoot, '--path', targetPath, '--overwrite'], { cwd: repoRoot });
-fs.writeFileSync(path.join(sampleRoot, 'src', 'main.tsx'), `import React from 'react';\nimport { createRoot } from 'react-dom/client';\nimport { TiptapEditor } from './components/TiptapEditor/TiptapEditor';\nimport './components/TiptapEditor/TiptapEditor.css';\n\nfunction App() {\n  return (\n    <main style={{ padding: 24 }}>\n      <h1>tiptap-editor smoke</h1>\n      <TiptapEditor content=\"<p>Hello editor editor</p>\" />\n    </main>\n  );\n}\n\ncreateRoot(document.getElementById('root')!).render(<App />);\n`);
+run(process.execPath, [bin, 'add', '--cwd', sampleRoot, '--path', targetPath, '--overwrite'], {
+  cwd: repoRoot,
+});
+
+const mutatedPackageJson = JSON.parse(fs.readFileSync(path.join(sampleRoot, 'package.json'), 'utf8'));
+for (const name of ['@tiptap/react', 'radix-ui', 'lowlight', 'mermaid']) {
+  if (!mutatedPackageJson.dependencies?.[name]) throw new Error(`CLI did not add dependency: ${name}`);
+}
+if (mutatedPackageJson.dependencies['react-icons'] || mutatedPackageJson.dependencies['@radix-ui/react-icons']) {
+  throw new Error('icon runtime dependency leaked into sample package.json');
+}
+
+const initialContent = `
+<h1>Editor smoke</h1>
+<p>Initial paragraph</p>
+<table><tbody><tr><th><p>Concept</p></th><th><p>Description</p></th></tr><tr><td><p><strong>Table</strong></p></td><td><p>Rich node</p></td></tr></tbody></table>
+<pre><code class="language-python">print('hello')</code></pre>
+<blockquote><p>Quote smoke</p></blockquote>
+`;
+const escapedContent = JSON.stringify(initialContent);
+fs.writeFileSync(
+  path.join(sampleRoot, 'src', 'main.tsx'),
+  `import React, { useState } from 'react';\nimport { createRoot } from 'react-dom/client';\nimport { TiptapEditor } from './components/TiptapEditor';\nimport './components/TiptapEditor/TiptapEditor.css';\n\nfunction App() {\n  const [html, setHtml] = useState(${escapedContent});\n  return (\n    <main style={{ padding: 24, background: '#101217', minHeight: '100vh' }}>\n      <TiptapEditor\n        content={${escapedContent}}\n        defaultTheme=\"dark\"\n        experimentalStyle\n        onChange={(payload) => setHtml(payload.html)}\n      />\n      <output data-testid=\"html-output\" style={{ display: 'block', whiteSpace: 'pre-wrap', marginTop: 24 }}>\n        {html}\n      </output>\n    </main>\n  );\n}\n\ncreateRoot(document.getElementById('root')!).render(<App />);\n`,
+);
 
 run('npm', ['install', '--silent']);
 run('npm', ['run', 'build']);
@@ -129,13 +196,17 @@ const server = spawn('npx', ['vite', '--host', '127.0.0.1', '--port', '6197', '-
   detached: true,
 });
 let serverOutput = '';
-server.stdout.on('data', (chunk) => { serverOutput += chunk.toString(); });
-server.stderr.on('data', (chunk) => { serverOutput += chunk.toString(); });
+server.stdout.on('data', (chunk) => {
+  serverOutput += chunk.toString();
+});
+server.stderr.on('data', (chunk) => {
+  serverOutput += chunk.toString();
+});
 
 try {
   await waitForHttp('http://127.0.0.1:6197/');
   smokeWithPlaywright('http://127.0.0.1:6197/');
-  console.log('[smoke-vite] sample install, build, and browser input smoke passed.');
+  console.log('[smoke-vite] CLI package mutation, Vite build, render, toolbar, table, code block, and theme smoke passed.');
 } catch (error) {
   throw new Error(`${error instanceof Error ? error.message : String(error)}\nVite output:\n${serverOutput}`);
 } finally {
