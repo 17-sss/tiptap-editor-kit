@@ -186,7 +186,7 @@ const createTiptapDynamicValues = (theme: TiptapEditorTheme) => {
     '--tiptap-scrollbar-thumb': chrome.scrollbarThumb,
     '--tiptap-scrollbar-thumb-hover': chrome.scrollbarThumbHover,
     '--tiptap-scrollbar-track': chrome.scrollbarTrack,
-    '--tiptap-min-height': DEFAULT_TIPTAP_MIN_HEIGHT,
+    '--tiptap-min-height': `calc(${DEFAULT_TIPTAP_MIN_HEIGHT} * var(--tiptap-editor-component-scale, 1))`,
     '--tiptap-content-transition': palette.transition,
     '--tiptap-heading': palette.headingText,
     '--tiptap-heading-secondary': palette.secondaryHeading,

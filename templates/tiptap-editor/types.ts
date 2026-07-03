@@ -4,6 +4,14 @@ import {Editor, EditorContentProps, JSONContent} from '@tiptap/react';
 
 export type TiptapEditorTheme = 'light' | 'dark';
 export type TiptapEditorMobileView = 'main' | 'link';
+
+export interface TiptapDensityScale {
+  fontScale?: number;
+  spacingScale?: number;
+  componentScale?: number;
+}
+
+export type TiptapDensity = number | TiptapDensityScale;
 export type TiptapHeadingLevel = 1 | 2 | 3 | 4;
 export type TiptapListType = 'bullet' | 'ordered' | 'task';
 export type TiptapTextAlign = 'left' | 'center' | 'right' | 'justify';
@@ -200,7 +208,7 @@ export interface TiptapEditorProps extends Omit<
   contentStyle?: CSSProperties;
   disableDefaultMargin?: boolean;
   experimentalStyle?: boolean;
-  applyDensity?: boolean;
+  density?: TiptapDensity;
   labels?: Partial<TiptapEditorLabels>;
 }
 

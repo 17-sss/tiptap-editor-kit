@@ -11,7 +11,6 @@ interface MobileSubToolbarProps {
   labels: MobileSubToolbarLabels;
   linkValue: string;
   disabled: boolean;
-  applyDensity?: boolean;
   onBack: () => void;
   onLinkChange: (event: ChangeEvent<HTMLInputElement>) => void;
   onApplyLink: () => void;
@@ -28,7 +27,6 @@ export function MobileSubToolbar({
   labels,
   linkValue,
   disabled,
-  applyDensity,
   onBack,
   onLinkChange,
   onApplyLink,
@@ -36,18 +34,16 @@ export function MobileSubToolbar({
 }: MobileSubToolbarProps) {
   return (
     <>
-      <div className={toolbarGroupCn(applyDensity)} role="group">
+      <div className={toolbarGroupCn} role="group">
         <ToolbarButton
-          applyDensity={applyDensity}
           label={labels.back}
           icon={<ArrowLeftIcon aria-hidden="true" />}
           onClick={onBack}
         />
-        <span className={mobileToolbarTitleCn(applyDensity)}>{labels.title}</span>
+        <span className={mobileToolbarTitleCn}>{labels.title}</span>
       </div>
-      <ToolbarSeparator applyDensity={applyDensity} />
+      <ToolbarSeparator />
       <LinkControls
-        applyDensity={applyDensity}
         closeOnSelect={false}
         labels={labels.linkControls}
         value={linkValue}
@@ -60,6 +56,6 @@ export function MobileSubToolbar({
   );
 }
 
-const toolbarGroupCn = (applyDensity?: boolean) => cx('tiptap-editor-toolbar-group', applyDensity ? 'tiptap-editor-toolbar-group--density' : '');
+const toolbarGroupCn = 'tiptap-editor-toolbar-group';
 
-const mobileToolbarTitleCn = (applyDensity?: boolean) => cx('tiptap-editor-mobile-toolbar-title', applyDensity ? 'tiptap-editor-mobile-toolbar-title--density' : '');
+const mobileToolbarTitleCn = 'tiptap-editor-mobile-toolbar-title';

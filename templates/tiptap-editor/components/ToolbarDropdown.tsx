@@ -13,7 +13,6 @@ interface ToolbarDropdownProps {
   icon: ReactNode;
   active?: boolean;
   disabled?: boolean;
-  applyDensity?: boolean;
   items?: ToolbarMenuItem[];
   portalContainer?: HTMLElement | null;
   onOpen?: () => void;
@@ -25,7 +24,6 @@ export function ToolbarDropdown({
   icon,
   active,
   disabled,
-  applyDensity,
   items = [],
   portalContainer,
   onOpen,
@@ -52,7 +50,6 @@ export function ToolbarDropdown({
   if (!hasDropdownItems) {
     return (
       <ToolbarButton
-        applyDensity={applyDensity}
         label={label}
         icon={icon}
         active={active}
@@ -65,7 +62,7 @@ export function ToolbarDropdown({
   const dropdownContent = (
     <DropdownMenu.Portal container={portalContainer ?? undefined}>
       <DropdownMenu.Content
-        className={dropdownContentCn(applyDensity)}
+        className={dropdownContentCn}
         sideOffset={6}
         align="start"
         onCloseAutoFocus={(event) => event.preventDefault()}
@@ -74,16 +71,13 @@ export function ToolbarDropdown({
           ({key, label: itemLabel, icon: itemIcon, active: itemActive, disabled, onSelect}) => (
             <DropdownMenu.Item
               key={key}
-              className={dropdownItemRecipe({
-                active: Boolean(itemActive),
-                density: applyDensity,
-              })}
+              className={dropdownItemRecipe({active: Boolean(itemActive)})}
               disabled={disabled}
               onMouseDown={handleItemMouseDown}
               onSelect={onSelect}
             >
               {itemIcon ? (
-                <span className={dropdownItemIconCn(applyDensity)}>{itemIcon}</span>
+                <span className={dropdownItemIconCn}>{itemIcon}</span>
               ) : null}
               <span>{itemLabel}</span>
             </DropdownMenu.Item>
@@ -99,7 +93,6 @@ export function ToolbarDropdown({
         <div
           className={dropdownSplitTriggerRecipe({
             active: Boolean(active),
-            density: applyDensity,
             disabled: Boolean(disabled),
           })}
           data-active={active ? 'true' : undefined}
@@ -107,7 +100,7 @@ export function ToolbarDropdown({
         >
           <button
             type="button"
-            className={dropdownSplitPrimaryButtonCn(applyDensity)}
+            className={dropdownSplitPrimaryButtonCn}
             disabled={disabled}
             aria-label={label}
             aria-pressed={active ?? undefined}
@@ -120,7 +113,7 @@ export function ToolbarDropdown({
           <DropdownMenu.Trigger asChild>
             <button
               type="button"
-              className={dropdownSplitChevronButtonCn(applyDensity)}
+              className={dropdownSplitChevronButtonCn}
               disabled={disabled}
               aria-label={label}
               title={label}
@@ -138,7 +131,7 @@ export function ToolbarDropdown({
   return (
     <DropdownMenu.Root onOpenChange={handleOpenChange}>
       <DropdownMenu.Trigger
-        className={dropdownTriggerRecipe({active: Boolean(active), density: applyDensity})}
+        className={dropdownTriggerRecipe({active: Boolean(active)})}
         disabled={disabled}
         aria-label={label}
         title={label}
@@ -155,14 +148,14 @@ export function ToolbarDropdown({
 
 const dropdownTriggerRecipe = makeRecipe('tiptap-editor-dropdown-trigger');
 
-const dropdownContentCn = (applyDensity?: boolean) => cx('tiptap-editor-dropdown-content', applyDensity ? 'tiptap-editor-dropdown-content--density' : '');
+const dropdownContentCn = 'tiptap-editor-dropdown-content';
 
 const dropdownSplitTriggerRecipe = makeRecipe('tiptap-editor-dropdown-split-trigger');
 
-const dropdownSplitPrimaryButtonCn = (applyDensity?: boolean) => cx('tiptap-editor-dropdown-split-primary-button', applyDensity ? 'tiptap-editor-dropdown-split-primary-button--density' : '');
+const dropdownSplitPrimaryButtonCn = 'tiptap-editor-dropdown-split-primary-button';
 
-const dropdownSplitChevronButtonCn = (applyDensity?: boolean) => cx('tiptap-editor-dropdown-split-chevron-button', applyDensity ? 'tiptap-editor-dropdown-split-chevron-button--density' : '');
+const dropdownSplitChevronButtonCn = 'tiptap-editor-dropdown-split-chevron-button';
 
 const dropdownItemRecipe = makeRecipe('tiptap-editor-dropdown-item');
 
-const dropdownItemIconCn = (applyDensity?: boolean) => cx('tiptap-editor-dropdown-item-icon', applyDensity ? 'tiptap-editor-dropdown-item-icon--density' : '');
+const dropdownItemIconCn = 'tiptap-editor-dropdown-item-icon';

@@ -82,6 +82,18 @@ function smokeWithPlaywright(url) {
     await page.locator('.tiptap-editor-content pre code.language-python').waitFor({ timeout: 5000 });
     await page.locator('.tiptap-code-copy-button').first().click();
 
+    const densityVars = await root.evaluate((element) => {
+      const style = getComputedStyle(element);
+      return {
+        fontScale: style.getPropertyValue('--tiptap-editor-font-scale').trim(),
+        spacingScale: style.getPropertyValue('--tiptap-editor-spacing-scale').trim(),
+        componentScale: style.getPropertyValue('--tiptap-editor-component-scale').trim(),
+      };
+    });
+    if (densityVars.fontScale !== '0.9' || densityVars.spacingScale !== '0.8' || densityVars.componentScale !== '0.8') {
+      throw new Error('density variables were not applied: ' + JSON.stringify(densityVars));
+    }
+
     const editor = page.locator('.ProseMirror');
     await editor.click();
     await page.keyboard.press(process.platform === 'darwin' ? 'Meta+End' : 'Control+End');
@@ -182,7 +194,7 @@ const initialContent = `
 const escapedContent = JSON.stringify(initialContent);
 fs.writeFileSync(
   path.join(sampleRoot, 'src', 'main.tsx'),
-  `import React, { useState } from 'react';\nimport { createRoot } from 'react-dom/client';\nimport { TiptapEditor } from './components/TiptapEditor';\nimport './components/TiptapEditor/TiptapEditor.css';\n\nfunction App() {\n  const [html, setHtml] = useState(${escapedContent});\n  return (\n    <main style={{ padding: 24, background: '#101217', minHeight: '100vh' }}>\n      <TiptapEditor\n        content={${escapedContent}}\n        defaultTheme=\"dark\"\n        experimentalStyle\n        onChange={(payload) => setHtml(payload.html)}\n      />\n      <output data-testid=\"html-output\" style={{ display: 'block', whiteSpace: 'pre-wrap', marginTop: 24 }}>\n        {html}\n      </output>\n    </main>\n  );\n}\n\ncreateRoot(document.getElementById('root')!).render(<App />);\n`,
+  `import React, { useState } from 'react';\nimport { createRoot } from 'react-dom/client';\nimport { TiptapEditor } from './components/TiptapEditor';\nimport './components/TiptapEditor/TiptapEditor.css';\n\nfunction App() {\n  const [html, setHtml] = useState(${escapedContent});\n  return (\n    <main style={{ padding: 24, background: '#101217', minHeight: '100vh' }}>\n      <TiptapEditor\n        content={${escapedContent}}\n        defaultTheme=\"dark\"\n        density={{ fontScale: 0.9, spacingScale: 0.8, componentScale: 0.8 }}\n        experimentalStyle\n        onChange={(payload) => setHtml(payload.html)}\n      />\n      <output data-testid=\"html-output\" style={{ display: 'block', whiteSpace: 'pre-wrap', marginTop: 24 }}>\n        {html}\n      </output>\n    </main>\n  );\n}\n\ncreateRoot(document.getElementById('root')!).render(<App />);\n`,
 );
 
 run('npm', ['install', '--silent']);

@@ -7,14 +7,12 @@ interface ToolbarButtonProps extends ButtonHTMLAttributes<HTMLButtonElement> {
   icon: ReactNode;
   label: string;
   active?: boolean;
-  applyDensity?: boolean;
 }
 
 export function ToolbarButton({
   icon,
   label,
   active,
-  applyDensity,
   className,
   onMouseDown,
   ...props
@@ -28,7 +26,7 @@ export function ToolbarButton({
     <button
       type="button"
       className={cx(
-        toolbarButtonRecipe({active: Boolean(active), density: applyDensity}),
+        toolbarButtonRecipe({active: Boolean(active)}),
         className,
       )}
       aria-label={label}

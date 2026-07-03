@@ -11,7 +11,6 @@ interface ColorToolbarButtonProps {
   color: string;
   fallbackColor: string;
   disabled: boolean;
-  applyDensity?: boolean;
   colorInputLabel?: string;
   unsetLabel: string;
   unsetVisible?: boolean;
@@ -27,7 +26,6 @@ export function ColorToolbarButton({
   color,
   fallbackColor,
   disabled,
-  applyDensity,
   colorInputLabel,
   unsetLabel,
   unsetVisible = active,
@@ -60,7 +58,7 @@ export function ColorToolbarButton({
 
   return (
     <div
-      className={colorToolbarButtonRecipe({density: applyDensity})}
+      className={colorToolbarButtonRecipe({})}
       data-active={active ? 'true' : undefined}
       data-disabled={disabled ? 'true' : 'false'}
       title={label}
@@ -81,7 +79,7 @@ export function ColorToolbarButton({
       {unsetVisible ? (
         <button
           type="button"
-          className={colorToolbarUnsetButtonRecipe({density: applyDensity})}
+          className={colorToolbarUnsetButtonRecipe({})}
           disabled={disabled}
           aria-label={unsetLabel}
           title={unsetLabel}
@@ -97,14 +95,13 @@ export function ColorToolbarButton({
 
 interface ColorIndicatorIconProps {
   color: string;
-  applyDensity?: boolean;
   children: ReactNode;
 }
 
-export function ColorIndicatorIcon({color, applyDensity, children}: ColorIndicatorIconProps) {
+export function ColorIndicatorIcon({color, children}: ColorIndicatorIconProps) {
   return (
     <span
-      className={colorIndicatorIconRecipe({density: applyDensity})}
+      className={colorIndicatorIconRecipe({})}
       style={{'--tiptap-current-color': color || 'currentColor'} as CSSProperties}
       aria-hidden="true"
     >
@@ -115,25 +112,23 @@ export function ColorIndicatorIcon({color, applyDensity, children}: ColorIndicat
 
 interface TextColorIconProps {
   color: string;
-  applyDensity?: boolean;
 }
 
-export function TextColorIcon({color, applyDensity}: TextColorIconProps) {
+export function TextColorIcon({color}: TextColorIconProps) {
   return (
-    <ColorIndicatorIcon color={color} applyDensity={applyDensity}>
-      <span className={textColorLetterCn(applyDensity)}>A</span>
+    <ColorIndicatorIcon color={color}>
+      <span className={textColorLetterCn}>A</span>
     </ColorIndicatorIcon>
   );
 }
 
 interface HighlightColorIconProps {
   color: string;
-  applyDensity?: boolean;
 }
 
-export function HighlightColorIcon({color, applyDensity}: HighlightColorIconProps) {
+export function HighlightColorIcon({color}: HighlightColorIconProps) {
   return (
-    <ColorIndicatorIcon color={color} applyDensity={applyDensity}>
+    <ColorIndicatorIcon color={color}>
       <HighlighterIcon aria-hidden="true" />
     </ColorIndicatorIcon>
   );
@@ -153,4 +148,4 @@ const colorToolbarUnsetButtonRecipe = makeRecipe('tiptap-editor-color-toolbar-un
 
 const colorIndicatorIconRecipe = makeRecipe('tiptap-editor-color-indicator-icon');
 
-const textColorLetterCn = (applyDensity?: boolean) => cx('tiptap-editor-text-color-letter', applyDensity ? 'tiptap-editor-text-color-letter--density' : '');
+const textColorLetterCn = 'tiptap-editor-text-color-letter';

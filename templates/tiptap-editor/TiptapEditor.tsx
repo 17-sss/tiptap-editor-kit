@@ -3,6 +3,7 @@ import {ChangeEvent, ClipboardEvent, CSSProperties, DragEvent, MouseEvent, forwa
 export type {
   TiptapEditorChangePayload,
   TiptapEditorProps,
+  TiptapDensity,
   TiptapEditorTheme,
   TiptapImageUploadHandler,
 } from './types';
@@ -62,8 +63,6 @@ import {ToolbarSeparator} from './components/ToolbarSeparator';
 import {
   DEFAULT_TIPTAP_CALLOUT_BORDER_WIDTH,
   DEFAULT_TIPTAP_CONTENT,
-  DEFAULT_TIPTAP_DENSITY_MIN_HEIGHT,
-  DEFAULT_TIPTAP_MIN_HEIGHT,
   TIPTAP_ACCEPTED_IMAGE_TYPE,
   TIPTAP_MAX_IMAGE_FILE_SIZE,
   TIPTAP_UPLOAD_LIMIT,
@@ -81,7 +80,7 @@ import {
   getTiptapDynamicValues,
 } from './palette';
 import {tiptapEditorContentRecipe} from './styles';
-import {TiptapEditorProps, ToolbarMenuItem} from './types';
+import type {TiptapDensity, TiptapEditorProps, ToolbarMenuItem} from './types';
 import {cx, mergeStyles} from './utils';
 import {useTiptapTranslation} from './labels';
 
@@ -103,14 +102,14 @@ export const TiptapEditor = forwardRef<HTMLDivElement, TiptapEditorProps>(functi
   contentStyle,
   disableDefaultMargin,
   experimentalStyle = false,
-  applyDensity: propApplyDensity,
+  density,
   labels: labelOverrides,
   className,
   style,
   ...props
 }: TiptapEditorProps, forwardedRef) {
   const {t} = useTiptapTranslation(labelOverrides);
-  const applyDensity = Boolean(propApplyDensity);
+  const densityVariables = getTiptapDensityVariables(density);
   const editorErrorMessages = {
     imageUploadMaxCount: t('errors.imageUploadMaxCount', {max: TIPTAP_UPLOAD_LIMIT}),
     imageFileOnly: t('errors.imageFileOnly'),
@@ -166,8 +165,9 @@ export const TiptapEditor = forwardRef<HTMLDivElement, TiptapEditorProps>(functi
     resolvedTheme === 'light'
       ? DEFAULT_TIPTAP_LIGHT_CALLOUT_BACKGROUND_COLOR
       : DEFAULT_TIPTAP_DARK_CALLOUT_BACKGROUND_COLOR;
-  const resolvedMinHeight =
-    minHeight ?? (applyDensity ? DEFAULT_TIPTAP_DENSITY_MIN_HEIGHT : DEFAULT_TIPTAP_MIN_HEIGHT);
+  const minHeightStyle = minHeight
+    ? ({'--tiptap-min-height': minHeight} as CSSProperties)
+    : undefined;
   const handleRootRef = useCallback(
     (node: HTMLDivElement | null) => {
       rootRef.current = node;
@@ -349,20 +349,20 @@ export const TiptapEditor = forwardRef<HTMLDivElement, TiptapEditorProps>(functi
       data-theme={resolvedTheme}
       style={mergeStyles(
         getTiptapDynamicValues(resolvedTheme),
-        {'--tiptap-min-height': resolvedMinHeight} as CSSProperties,
+        densityVariables,
+        minHeightStyle,
         style,
       )}
       {...props}
     >
       {shouldRenderToolbar ? (
         <div
-          className={toolbarCn(applyDensity)}
+          className={toolbarCn}
           role="toolbar"
           aria-label={t('toolbar.ariaLabel')}
         >
           {isMobile && mobileView !== 'main' ? (
             <MobileSubToolbar
-              applyDensity={applyDensity}
               labels={{
                 back: t('link.back'),
                 title: t('marks.link'),
@@ -378,33 +378,30 @@ export const TiptapEditor = forwardRef<HTMLDivElement, TiptapEditorProps>(functi
           ) : (
             <>
               <div
-                className={toolbarGroupCn(applyDensity)}
+                className={toolbarGroupCn}
                 role="group"
                 aria-label={t('groups.history')}
               >
                 <ToolbarButton
-                  applyDensity={applyDensity}
                   label={t('history.undo')}
                   icon={<Undo2Icon aria-hidden="true" />}
                   disabled={isDisabled || !editorState.canUndo}
                   onClick={commands.undo}
                 />
                 <ToolbarButton
-                  applyDensity={applyDensity}
                   label={t('history.redo')}
                   icon={<Redo2Icon aria-hidden="true" />}
                   disabled={isDisabled || !editorState.canRedo}
                   onClick={commands.redo}
                 />
               </div>
-              <ToolbarSeparator applyDensity={applyDensity} />
+              <ToolbarSeparator />
               <div
-                className={toolbarGroupCn(applyDensity)}
+                className={toolbarGroupCn}
                 role="group"
                 aria-label={t('groups.blockFormatting')}
               >
                 <ToolbarDropdown
-                  applyDensity={applyDensity}
                   label={t('blocks.heading')}
                   icon={<HeadingIcon aria-hidden="true" />}
                   active={editorState.headingLevel !== null}
@@ -414,7 +411,6 @@ export const TiptapEditor = forwardRef<HTMLDivElement, TiptapEditorProps>(functi
                   onOpen={commands.rememberSelection}
                 />
                 <ToolbarDropdown
-                  applyDensity={applyDensity}
                   label={t('blocks.list')}
                   icon={<ListIcon aria-hidden="true" />}
                   active={editorState.listType !== null}
@@ -424,7 +420,6 @@ export const TiptapEditor = forwardRef<HTMLDivElement, TiptapEditorProps>(functi
                   onOpen={commands.rememberSelection}
                 />
                 <ToolbarButton
-                  applyDensity={applyDensity}
                   label={t('blocks.blockquote')}
                   icon={<BlockquoteIcon aria-hidden="true" />}
                   active={editor?.isActive('blockquote')}
@@ -442,14 +437,12 @@ export const TiptapEditor = forwardRef<HTMLDivElement, TiptapEditorProps>(functi
                   icon={
                     <ColorIndicatorIcon
                       color={editorState.calloutBorderColor}
-                      applyDensity={applyDensity}
                     >
                       <CalloutIcon aria-hidden="true" />
                     </ColorIndicatorIcon>
                   }
                   active={editorState.customBlockType === 'callout'}
                   unsetVisible={editorState.customBlockType === 'callout'}
-                  applyDensity={applyDensity}
                   borderColor={editorState.calloutBorderColor}
                   fallbackBorderColor={DEFAULT_TIPTAP_CALLOUT_BORDER_COLOR}
                   backgroundColor={editorState.calloutBackgroundColor}
@@ -467,7 +460,6 @@ export const TiptapEditor = forwardRef<HTMLDivElement, TiptapEditorProps>(functi
                   onUnset={commands.unsetCallout}
                 />
                 <ToolbarDropdown
-                  applyDensity={applyDensity}
                   label={t('blocks.codeBlock')}
                   icon={<CodeBlockIcon aria-hidden="true" />}
                   active={editor?.isActive('codeBlock')}
@@ -478,14 +470,13 @@ export const TiptapEditor = forwardRef<HTMLDivElement, TiptapEditorProps>(functi
                   onClick={commands.toggleCodeBlock}
                 />
               </div>
-              <ToolbarSeparator applyDensity={applyDensity} />
+              <ToolbarSeparator />
               <div
-                className={toolbarGroupCn(applyDensity)}
+                className={toolbarGroupCn}
                 role="group"
                 aria-label={t('groups.marks')}
               >
                 <ToolbarButton
-                  applyDensity={applyDensity}
                   label={t('marks.bold')}
                   icon={<BoldIcon aria-hidden="true" />}
                   active={editorState.marks.bold}
@@ -493,7 +484,6 @@ export const TiptapEditor = forwardRef<HTMLDivElement, TiptapEditorProps>(functi
                   onClick={() => commands.toggleMark('bold')}
                 />
                 <ToolbarButton
-                  applyDensity={applyDensity}
                   label={t('marks.italic')}
                   icon={<ItalicIcon aria-hidden="true" />}
                   active={editorState.marks.italic}
@@ -501,7 +491,6 @@ export const TiptapEditor = forwardRef<HTMLDivElement, TiptapEditorProps>(functi
                   onClick={() => commands.toggleMark('italic')}
                 />
                 <ToolbarButton
-                  applyDensity={applyDensity}
                   label={t('marks.strike')}
                   icon={<StrikeIcon aria-hidden="true" />}
                   active={editorState.marks.strike}
@@ -509,7 +498,6 @@ export const TiptapEditor = forwardRef<HTMLDivElement, TiptapEditorProps>(functi
                   onClick={() => commands.toggleMark('strike')}
                 />
                 <ToolbarButton
-                  applyDensity={applyDensity}
                   label={t('marks.inlineCode')}
                   icon={<Code2Icon aria-hidden="true" />}
                   active={editorState.marks.code}
@@ -517,7 +505,6 @@ export const TiptapEditor = forwardRef<HTMLDivElement, TiptapEditorProps>(functi
                   onClick={() => commands.toggleMark('code')}
                 />
                 <ToolbarButton
-                  applyDensity={applyDensity}
                   label={t('marks.underline')}
                   icon={<UnderlineIcon aria-hidden="true" />}
                   active={editorState.marks.underline}
@@ -526,9 +513,8 @@ export const TiptapEditor = forwardRef<HTMLDivElement, TiptapEditorProps>(functi
                 />
                 <ColorToolbarButton
                   label={t('marks.textColor')}
-                  icon={<TextColorIcon color={editorState.textColor} applyDensity={applyDensity} />}
+                  icon={<TextColorIcon color={editorState.textColor} />}
                   active={Boolean(editorState.textColor)}
-                  applyDensity={applyDensity}
                   color={editorState.textColor}
                   fallbackColor={DEFAULT_TIPTAP_TEXT_COLOR}
                   disabled={isDisabled}
@@ -542,11 +528,9 @@ export const TiptapEditor = forwardRef<HTMLDivElement, TiptapEditorProps>(functi
                   icon={
                     <HighlightColorIcon
                       color={editorState.highlightColor}
-                      applyDensity={applyDensity}
                     />
                   }
                   active={editorState.marks.highlight}
-                  applyDensity={applyDensity}
                   color={editorState.highlightColor}
                   fallbackColor={DEFAULT_TIPTAP_HIGHLIGHT_COLOR}
                   disabled={isDisabled}
@@ -557,7 +541,6 @@ export const TiptapEditor = forwardRef<HTMLDivElement, TiptapEditorProps>(functi
                 />
                 {isMobile ? (
                   <ToolbarButton
-                    applyDensity={applyDensity}
                     label={t('marks.link')}
                     icon={<LinkIcon aria-hidden="true" />}
                     active={Boolean(editorState.linkHref)}
@@ -568,7 +551,6 @@ export const TiptapEditor = forwardRef<HTMLDivElement, TiptapEditorProps>(functi
                   <LinkPopover
                     label={t('marks.link')}
                     linkControlsLabels={linkControlsLabels}
-                    applyDensity={applyDensity}
                     active={Boolean(editorState.linkHref)}
                     value={linkInputValue}
                     disabled={isDisabled}
@@ -580,14 +562,13 @@ export const TiptapEditor = forwardRef<HTMLDivElement, TiptapEditorProps>(functi
                   />
                 )}
               </div>
-              <ToolbarSeparator applyDensity={applyDensity} />
+              <ToolbarSeparator />
               <div
-                className={toolbarGroupCn(applyDensity)}
+                className={toolbarGroupCn}
                 role="group"
                 aria-label={t('groups.scriptMarks')}
               >
                 <ToolbarButton
-                  applyDensity={applyDensity}
                   label={t('marks.superscript')}
                   icon={<SuperscriptIcon aria-hidden="true" />}
                   active={editorState.marks.superscript}
@@ -595,7 +576,6 @@ export const TiptapEditor = forwardRef<HTMLDivElement, TiptapEditorProps>(functi
                   onClick={() => commands.toggleMark('superscript')}
                 />
                 <ToolbarButton
-                  applyDensity={applyDensity}
                   label={t('marks.subscript')}
                   icon={<SubscriptIcon aria-hidden="true" />}
                   active={editorState.marks.subscript}
@@ -603,14 +583,13 @@ export const TiptapEditor = forwardRef<HTMLDivElement, TiptapEditorProps>(functi
                   onClick={() => commands.toggleMark('subscript')}
                 />
               </div>
-              <ToolbarSeparator applyDensity={applyDensity} />
+              <ToolbarSeparator />
               <div
-                className={toolbarGroupCn(applyDensity)}
+                className={toolbarGroupCn}
                 role="group"
                 aria-label={t('groups.alignment')}
               >
                 <ToolbarButton
-                  applyDensity={applyDensity}
                   label={t('align.left')}
                   icon={<AlignLeftIcon aria-hidden="true" />}
                   active={editorState.alignment === 'left'}
@@ -618,7 +597,6 @@ export const TiptapEditor = forwardRef<HTMLDivElement, TiptapEditorProps>(functi
                   onClick={() => commands.setTextAlign('left')}
                 />
                 <ToolbarButton
-                  applyDensity={applyDensity}
                   label={t('align.center')}
                   icon={<AlignCenterIcon aria-hidden="true" />}
                   active={editorState.alignment === 'center'}
@@ -626,7 +604,6 @@ export const TiptapEditor = forwardRef<HTMLDivElement, TiptapEditorProps>(functi
                   onClick={() => commands.setTextAlign('center')}
                 />
                 <ToolbarButton
-                  applyDensity={applyDensity}
                   label={t('align.right')}
                   icon={<AlignRightIcon aria-hidden="true" />}
                   active={editorState.alignment === 'right'}
@@ -634,7 +611,6 @@ export const TiptapEditor = forwardRef<HTMLDivElement, TiptapEditorProps>(functi
                   onClick={() => commands.setTextAlign('right')}
                 />
                 <ToolbarButton
-                  applyDensity={applyDensity}
                   label={t('align.justify')}
                   icon={<AlignJustifyIcon aria-hidden="true" />}
                   active={editorState.alignment === 'justify'}
@@ -642,21 +618,19 @@ export const TiptapEditor = forwardRef<HTMLDivElement, TiptapEditorProps>(functi
                   onClick={() => commands.setTextAlign('justify')}
                 />
               </div>
-              <ToolbarSeparator applyDensity={applyDensity} />
+              <ToolbarSeparator />
               <div
-                className={toolbarGroupCn(applyDensity)}
+                className={toolbarGroupCn}
                 role="group"
                 aria-label={t('groups.insert')}
               >
                 <ToolbarButton
-                  applyDensity={applyDensity}
                   label={uploading ? t('insert.uploadingImage') : t('insert.addImage')}
                   icon={<ImagePlusIcon aria-hidden="true" />}
                   disabled={isDisabled || uploading}
                   onClick={commands.openImagePicker}
                 />
                 <ToolbarDropdown
-                  applyDensity={applyDensity}
                   label={t('table.label')}
                   icon={<TableIcon aria-hidden="true" />}
                   active={editorState.isTableActive}
@@ -667,21 +641,19 @@ export const TiptapEditor = forwardRef<HTMLDivElement, TiptapEditorProps>(functi
                   onClick={() => commands.runTableAction('insertTable')}
                 />
                 <ToolbarButton
-                  applyDensity={applyDensity}
                   label={t('insert.horizontalRule')}
                   icon={<BanIcon aria-hidden="true" />}
                   disabled={isDisabled}
                   onClick={commands.insertHorizontalRule}
                 />
               </div>
-              <div className={toolbarSpacerCn(applyDensity)} />
+              <div className={toolbarSpacerCn} />
               <div
-                className={toolbarGroupCn(applyDensity)}
+                className={toolbarGroupCn}
                 role="group"
                 aria-label={t('groups.theme')}
               >
                 <ToolbarButton
-                  applyDensity={applyDensity}
                   label={themeToggleLabel}
                   icon={themeToggleIcon}
                   onClick={commands.toggleTheme}
@@ -699,7 +671,6 @@ export const TiptapEditor = forwardRef<HTMLDivElement, TiptapEditorProps>(functi
         >
           <ToolbarButton
             className={floatingThemeToggleCn}
-            applyDensity={applyDensity}
             label={themeToggleLabel}
             icon={themeToggleIcon}
             onClick={commands.toggleTheme}
@@ -707,7 +678,7 @@ export const TiptapEditor = forwardRef<HTMLDivElement, TiptapEditorProps>(functi
         </div>
       ) : null}
 
-      {uploadError ? <p className={uploadErrorCn(applyDensity)}>{uploadError}</p> : null}
+      {uploadError ? <p className={uploadErrorCn}>{uploadError}</p> : null}
 
       <div
         className={contentBoxCn}
@@ -720,7 +691,6 @@ export const TiptapEditor = forwardRef<HTMLDivElement, TiptapEditorProps>(functi
           className={cx(
             tiptapEditorContentRecipe({
               disableDefaultMargin,
-              density: applyDensity,
               experimentalStyle,
             }),
             contentClassName,
@@ -731,7 +701,7 @@ export const TiptapEditor = forwardRef<HTMLDivElement, TiptapEditorProps>(functi
           data-tiptap-editable={editorState.canEdit ? 'true' : 'false'}
         />
         {!editorState.isLoading && editorState.isEmpty ? (
-          <div className={placeholderCn(applyDensity)}>{resolvedPlaceholder}</div>
+          <div className={placeholderCn}>{resolvedPlaceholder}</div>
         ) : null}
       </div>
 
@@ -758,23 +728,49 @@ function getCodeBlockLanguageTranslationKey(value: string) {
   return value || 'plaintext';
 }
 
+function normalizeDensityScale(value?: TiptapDensity) {
+  const normalize = (scale?: number) =>
+    typeof scale === 'number' && Number.isFinite(scale) && scale > 0 ? scale : 1;
+
+  if (typeof value === 'number') {
+    const scale = normalize(value);
+    return {fontScale: scale, spacingScale: scale, componentScale: scale};
+  }
+
+  return {
+    fontScale: normalize(value?.fontScale),
+    spacingScale: normalize(value?.spacingScale),
+    componentScale: normalize(value?.componentScale),
+  };
+}
+
+function getTiptapDensityVariables(value?: TiptapDensity) {
+  const {fontScale, spacingScale, componentScale} = normalizeDensityScale(value);
+
+  return {
+    '--tiptap-editor-font-scale': fontScale,
+    '--tiptap-editor-spacing-scale': spacingScale,
+    '--tiptap-editor-component-scale': componentScale,
+  } as CSSProperties;
+}
+
 const rootCn = 'tiptap-editor-root';
 
-const toolbarCn = (applyDensity?: boolean) => cx('tiptap-editor-toolbar', applyDensity ? 'tiptap-editor-toolbar--density' : '');
+const toolbarCn = 'tiptap-editor-toolbar';
 
-const toolbarGroupCn = (applyDensity?: boolean) => cx('tiptap-editor-toolbar-group', applyDensity ? 'tiptap-editor-toolbar-group--density' : '');
+const toolbarGroupCn = 'tiptap-editor-toolbar-group';
 
-const toolbarSpacerCn = (applyDensity?: boolean) => cx('tiptap-editor-toolbar-spacer', applyDensity ? 'tiptap-editor-toolbar-spacer--density' : '');
+const toolbarSpacerCn = 'tiptap-editor-toolbar-spacer';
 
 const floatingThemeButtonCn = 'tiptap-editor-floating-theme-button';
 
 const floatingThemeToggleCn = 'tiptap-editor-floating-theme-toggle';
 
-const uploadErrorCn = (applyDensity?: boolean) => cx('tiptap-editor-upload-error', applyDensity ? 'tiptap-editor-upload-error--density' : '');
+const uploadErrorCn = 'tiptap-editor-upload-error';
 
 const contentBoxCn = 'tiptap-editor-content-box';
 
-const placeholderCn = (applyDensity?: boolean) => cx('tiptap-editor-placeholder', applyDensity ? 'tiptap-editor-placeholder--density' : '');
+const placeholderCn = 'tiptap-editor-placeholder';
 
 const fileInputCn = 'tiptap-editor-file-input';
 

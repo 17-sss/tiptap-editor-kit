@@ -38,7 +38,6 @@ interface CalloutToolbarButtonProps {
   fallbackBorderWidth: TiptapCalloutBorderWidth;
   borderWidthOptions: CalloutBorderWidthOption[];
   disabled: boolean;
-  applyDensity?: boolean;
   portalContainer?: HTMLElement | null;
   unsetLabel: string;
   unsetVisible?: boolean;
@@ -67,7 +66,6 @@ export function CalloutToolbarButton({
   fallbackBorderWidth,
   borderWidthOptions,
   disabled,
-  applyDensity,
   portalContainer,
   unsetLabel,
   unsetVisible = active,
@@ -160,7 +158,7 @@ export function CalloutToolbarButton({
         <Popover.Trigger asChild>
           <button
             type="button"
-            className={calloutToolbarButtonRecipe({active, density: applyDensity})}
+            className={calloutToolbarButtonRecipe({active})}
             disabled={disabled}
             aria-label={label}
             aria-pressed={active ?? undefined}
@@ -174,7 +172,7 @@ export function CalloutToolbarButton({
         {unsetVisible ? (
           <button
             type="button"
-            className={calloutUnsetButtonRecipe({density: applyDensity})}
+            className={calloutUnsetButtonRecipe({})}
             disabled={disabled}
             aria-label={unsetLabel}
             title={unsetLabel}
@@ -187,7 +185,7 @@ export function CalloutToolbarButton({
       </div>
       <Popover.Portal container={portalContainer ?? undefined}>
         <Popover.Content
-          className={calloutControlPanelCn(applyDensity)}
+          className={calloutControlPanelCn}
           sideOffset={6}
           align="start"
           onCloseAutoFocus={(event) => event.preventDefault()}
@@ -201,13 +199,13 @@ export function CalloutToolbarButton({
             releaseColorPickerInteraction();
           }}
         >
-          <div className={calloutColorFieldsCn(applyDensity)}>
-            <div className={calloutCompactColorFieldCn(applyDensity)} title={borderColorInputLabel}>
+          <div className={calloutColorFieldsCn}>
+            <div className={calloutCompactColorFieldCn} title={borderColorInputLabel}>
               <span className="display-title">{borderColorCompactLabel}</span>
               <input
                 ref={borderColorInputRef}
                 type="color"
-                className={calloutColorInputCn(applyDensity)}
+                className={calloutColorInputCn}
                 value={borderColorValue}
                 disabled={disabled}
                 aria-label={borderColorInputLabel}
@@ -218,14 +216,14 @@ export function CalloutToolbarButton({
               />
             </div>
             <div
-              className={calloutCompactColorFieldCn(applyDensity)}
+              className={calloutCompactColorFieldCn}
               title={backgroundColorInputLabel}
             >
               <span className="display-title">{backgroundColorCompactLabel}</span>
               <input
                 ref={backgroundColorInputRef}
                 type="color"
-                className={calloutColorInputCn(applyDensity)}
+                className={calloutColorInputCn}
                 value={backgroundColorValue}
                 disabled={disabled}
                 aria-label={backgroundColorInputLabel}
@@ -236,16 +234,16 @@ export function CalloutToolbarButton({
               />
             </div>
           </div>
-          <label className={calloutCompactWidthFieldCn(applyDensity)}>
+          <label className={calloutCompactWidthFieldCn}>
             <span>{borderWidthCompactLabel}</span>
-            <span className={calloutBorderWidthSelectWrapCn(applyDensity)}>
+            <span className={calloutBorderWidthSelectWrapCn}>
               <span
-                className={calloutWidthPreviewCn(applyDensity)}
+                className={calloutWidthPreviewCn}
                 style={{'--tiptap-callout-width-preview': selectedBorderWidth} as CSSProperties}
                 aria-hidden="true"
               />
               <select
-                className={calloutBorderWidthSelectCn(applyDensity)}
+                className={calloutBorderWidthSelectCn}
                 value={selectedBorderWidth}
                 disabled={disabled}
                 aria-label={borderWidthLabel}
@@ -276,18 +274,18 @@ const calloutToolbarButtonRecipe = makeRecipe('tiptap-editor-callout-toolbar-but
 
 const calloutUnsetButtonRecipe = makeRecipe('tiptap-editor-callout-unset-button');
 
-const calloutControlPanelCn = (applyDensity?: boolean) => cx('tiptap-editor-callout-control-panel', applyDensity ? 'tiptap-editor-callout-control-panel--density' : '');
+const calloutControlPanelCn = 'tiptap-editor-callout-control-panel';
 
-const calloutColorFieldsCn = (applyDensity?: boolean) => cx('tiptap-editor-callout-color-fields', applyDensity ? 'tiptap-editor-callout-color-fields--density' : '');
+const calloutColorFieldsCn = 'tiptap-editor-callout-color-fields';
 
-const calloutCompactColorFieldCn = (applyDensity?: boolean) => cx('tiptap-editor-callout-compact-color-field', applyDensity ? 'tiptap-editor-callout-compact-color-field--density' : '');
+const calloutCompactColorFieldCn = 'tiptap-editor-callout-compact-color-field';
 
-const calloutCompactWidthFieldCn = (applyDensity?: boolean) => cx('tiptap-editor-callout-compact-width-field', applyDensity ? 'tiptap-editor-callout-compact-width-field--density' : '');
+const calloutCompactWidthFieldCn = 'tiptap-editor-callout-compact-width-field';
 
-const calloutColorInputCn = (applyDensity?: boolean) => cx('tiptap-editor-callout-color-input', applyDensity ? 'tiptap-editor-callout-color-input--density' : '');
+const calloutColorInputCn = 'tiptap-editor-callout-color-input';
 
-const calloutBorderWidthSelectWrapCn = (applyDensity?: boolean) => cx('tiptap-editor-callout-border-width-select-wrap', applyDensity ? 'tiptap-editor-callout-border-width-select-wrap--density' : '');
+const calloutBorderWidthSelectWrapCn = 'tiptap-editor-callout-border-width-select-wrap';
 
-const calloutWidthPreviewCn = (applyDensity?: boolean) => cx('tiptap-editor-callout-width-preview', applyDensity ? 'tiptap-editor-callout-width-preview--density' : '');
+const calloutWidthPreviewCn = 'tiptap-editor-callout-width-preview';
 
-const calloutBorderWidthSelectCn = (applyDensity?: boolean) => cx('tiptap-editor-callout-border-width-select', applyDensity ? 'tiptap-editor-callout-border-width-select--density' : '');
+const calloutBorderWidthSelectCn = 'tiptap-editor-callout-border-width-select';

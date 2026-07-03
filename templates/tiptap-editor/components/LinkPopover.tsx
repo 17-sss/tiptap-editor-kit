@@ -13,7 +13,6 @@ interface LinkPopoverProps {
   active: boolean;
   value: string;
   disabled: boolean;
-  applyDensity?: boolean;
   portalContainer?: HTMLElement | null;
   onOpen: () => void;
   onChange: (event: ChangeEvent<HTMLInputElement>) => void;
@@ -27,7 +26,6 @@ export function LinkPopover({
   active,
   value,
   disabled,
-  applyDensity,
   portalContainer,
   onOpen,
   onChange,
@@ -42,14 +40,12 @@ export function LinkPopover({
           icon={<LinkIcon aria-hidden="true" />}
           active={active}
           disabled={disabled}
-          applyDensity={applyDensity}
           onClick={onOpen}
         />
       </Popover.Trigger>
       <Popover.Portal container={portalContainer ?? undefined}>
-        <Popover.Content className={popoverContentCn(applyDensity)} sideOffset={6} align="start">
+        <Popover.Content className={popoverContentCn} sideOffset={6} align="start">
           <LinkControls
-            applyDensity={applyDensity}
             labels={linkControlsLabels}
             value={value}
             disabled={disabled}
@@ -63,4 +59,4 @@ export function LinkPopover({
   );
 }
 
-const popoverContentCn = (applyDensity?: boolean) => cx('tiptap-editor-popover-content', applyDensity ? 'tiptap-editor-popover-content--density' : '');
+const popoverContentCn = 'tiptap-editor-popover-content';

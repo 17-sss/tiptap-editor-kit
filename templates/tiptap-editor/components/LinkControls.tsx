@@ -7,7 +7,6 @@ interface LinkControlsProps {
   closeOnSelect?: boolean;
   value: string;
   disabled: boolean;
-  applyDensity?: boolean;
   labels: LinkControlsLabels;
   onChange: (event: ChangeEvent<HTMLInputElement>) => void;
   onApply: () => void;
@@ -24,7 +23,6 @@ export function LinkControls({
   closeOnSelect = true,
   value,
   disabled,
-  applyDensity,
   labels,
   onChange,
   onApply,
@@ -35,9 +33,9 @@ export function LinkControls({
   };
 
   return (
-    <div className={linkControlsCn(applyDensity)}>
+    <div className={linkControlsCn}>
       <input
-        className={linkInputCn(applyDensity)}
+        className={linkInputCn}
         value={value}
         disabled={disabled}
         aria-label={labels.url}
@@ -45,11 +43,11 @@ export function LinkControls({
         onChange={onChange}
         onKeyDown={handleInputKeyDown}
       />
-      <div className={linkActionRowCn(applyDensity)}>
+      <div className={linkActionRowCn}>
         <OptionalPopoverClose enabled={closeOnSelect}>
           <button
             type="button"
-            className={linkActionButtonCn(applyDensity)}
+            className={linkActionButtonCn}
             disabled={disabled}
             onClick={onApply}
           >
@@ -59,7 +57,7 @@ export function LinkControls({
         <OptionalPopoverClose enabled={closeOnSelect}>
           <button
             type="button"
-            className={linkActionButtonCn(applyDensity)}
+            className={linkActionButtonCn}
             disabled={disabled}
             onClick={onUnset}
           >
@@ -81,10 +79,10 @@ function OptionalPopoverClose({enabled, children}: OptionalPopoverCloseProps) {
   return <Popover.Close asChild>{children}</Popover.Close>;
 }
 
-const linkControlsCn = (applyDensity?: boolean) => cx('tiptap-editor-link-controls', applyDensity ? 'tiptap-editor-link-controls--density' : '');
+const linkControlsCn = 'tiptap-editor-link-controls';
 
-const linkInputCn = (applyDensity?: boolean) => cx('tiptap-editor-link-input', applyDensity ? 'tiptap-editor-link-input--density' : '');
+const linkInputCn = 'tiptap-editor-link-input';
 
-const linkActionRowCn = (applyDensity?: boolean) => cx('tiptap-editor-link-action-row', applyDensity ? 'tiptap-editor-link-action-row--density' : '');
+const linkActionRowCn = 'tiptap-editor-link-action-row';
 
-const linkActionButtonCn = (applyDensity?: boolean) => cx('tiptap-editor-link-action-button', applyDensity ? 'tiptap-editor-link-action-button--density' : '');
+const linkActionButtonCn = 'tiptap-editor-link-action-button';

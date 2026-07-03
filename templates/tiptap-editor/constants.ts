@@ -10,7 +10,6 @@ import {
 export const DEFAULT_TIPTAP_CONTENT =
   '<h1>123</h1><p>텍스트를 선택한 뒤 toolbar 기능을 확인하세요.</p>';
 export const DEFAULT_TIPTAP_MIN_HEIGHT = '400px';
-export const DEFAULT_TIPTAP_DENSITY_MIN_HEIGHT = '320px';
 export const TIPTAP_UPLOAD_LIMIT = 3;
 export const TIPTAP_MAX_IMAGE_FILE_SIZE = 5 * 1024 * 1024;
 export const TIPTAP_ACCEPTED_IMAGE_TYPE = 'image/*';
