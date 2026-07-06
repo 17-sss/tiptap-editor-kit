@@ -274,9 +274,13 @@
   user-select: none;
 }
 
-.tiptap-editor-dropdown-item[data-highlighted],
-.tiptap-editor-code-block-language-item[data-highlighted] {
+.tiptap-editor-dropdown-item[data-highlighted] {
   background: var(--tiptap-control-hover-bg, #333333);
+}
+
+.tiptap-editor-code-block-language-item[data-highlighted] {
+  background: var(--tiptap-code-control-hover-bg, #1f2937);
+  color: var(--tiptap-code-control-text, #fff);
 }
 
 .tiptap-editor-dropdown-item[data-disabled],
@@ -286,10 +290,14 @@
 }
 
 .tiptap-editor-dropdown-item--active-true,
-.tiptap-editor-dropdown-item[data-active="true"],
-.tiptap-editor-code-block-language-item[data-selected="true"] {
+.tiptap-editor-dropdown-item[data-active="true"] {
   color: var(--tiptap-control-active-fg, #64b5f6);
   background: var(--tiptap-control-active-bg, #2a2a2a);
+}
+
+.tiptap-editor-code-block-language-item[data-selected="true"] {
+  color: var(--tiptap-code-control-active-text, #93c5fd);
+  background: var(--tiptap-code-control-hover-bg, #1f2937);
 }
 
 .tiptap-editor-dropdown-item-icon {

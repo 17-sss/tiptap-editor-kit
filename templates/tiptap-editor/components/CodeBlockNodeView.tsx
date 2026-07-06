@@ -1,4 +1,4 @@
-import {MouseEvent, useEffect, useRef, useState} from 'react';
+import {MouseEvent, useCallback, useEffect, useRef, useState} from 'react';
 
 import {CheckIcon, RadixChevronDownIcon as ChevronDownIcon} from '../icons';
 import {NodeViewContent, NodeViewProps, NodeViewWrapper} from '@tiptap/react';
@@ -56,10 +56,29 @@ export function CodeBlockNodeView({node, updateAttributes}: NodeViewProps) {
     updateAttributes({language: nextLanguage});
   };
 
-  useEffect(function resolvePortalContainer() {
-    const rootElement = languageControlRef.current?.closest<HTMLElement>('.tiptap-editor-root');
-    setPortalContainer(rootElement ?? null);
+  const resolvePortalContainerForElement = useCallback((element: HTMLDivElement | null) => {
+    const rootElement = element?.closest<HTMLElement>('.tiptap-editor-root');
+    const nextPortalContainer = rootElement ?? null;
+    setPortalContainer((currentPortalContainer) =>
+      currentPortalContainer === nextPortalContainer ? currentPortalContainer : nextPortalContainer,
+    );
   }, []);
+
+  const resolvePortalContainer = useCallback(() => {
+    resolvePortalContainerForElement(languageControlRef.current);
+  }, [resolvePortalContainerForElement]);
+
+  const setLanguageControlElement = useCallback(
+    (element: HTMLDivElement | null) => {
+      languageControlRef.current = element;
+      resolvePortalContainerForElement(element);
+    },
+    [resolvePortalContainerForElement],
+  );
+
+  useEffect(function resolvePortalContainerAfterMount() {
+    resolvePortalContainer();
+  }, [resolvePortalContainer]);
 
   useEffect(function clearTimerOnUnmount() {
     return clearResetTimer;
@@ -77,7 +96,7 @@ export function CodeBlockNodeView({node, updateAttributes}: NodeViewProps) {
       <NodeViewWrapper as="div" className="tiptap-mermaid-block" data-language="mermaid">
         <div className="tiptap-mermaid-header" contentEditable={false}>
           <div
-            ref={languageControlRef}
+            ref={setLanguageControlElement}
             className={mermaidLanguageSelectBoxCn}
             data-tiptap-code-control="true"
           >
@@ -85,6 +104,7 @@ export function CodeBlockNodeView({node, updateAttributes}: NodeViewProps) {
               t={t}
               value={selectedLanguageValue}
               portalContainer={portalContainer}
+              onOpen={resolvePortalContainer}
               onValueChange={handleLanguageChange}
             />
           </div>
@@ -120,7 +140,7 @@ export function CodeBlockNodeView({node, updateAttributes}: NodeViewProps) {
       data-language={selectedLanguage || undefined}
     >
       <div
-        ref={languageControlRef}
+        ref={setLanguageControlElement}
         className={codeBlockLanguageSelectBoxCn}
         contentEditable={false}
         data-tiptap-code-control="true"
@@ -129,6 +149,7 @@ export function CodeBlockNodeView({node, updateAttributes}: NodeViewProps) {
           t={t}
           value={selectedLanguageValue}
           portalContainer={portalContainer}
+          onOpen={resolvePortalContainer}
           onValueChange={handleLanguageChange}
         />
       </div>
@@ -155,6 +176,7 @@ interface CodeBlockLanguageDropdownProps {
   t: (key: string) => string;
   value: string;
   portalContainer: HTMLElement | null;
+  onOpen: () => void;
   onValueChange: (value: string) => void;
 }
 
@@ -162,6 +184,7 @@ function CodeBlockLanguageDropdown({
   t,
   value,
   portalContainer,
+  onOpen,
   onValueChange,
 }: CodeBlockLanguageDropdownProps) {
   const selectedOption = getCodeBlockLanguageSelectOption(value);
@@ -176,8 +199,12 @@ function CodeBlockLanguageDropdown({
     event.stopPropagation();
   };
 
+  const handleOpenChange = (open: boolean) => {
+    if (open) onOpen();
+  };
+
   return (
-    <DropdownMenu.Root>
+    <DropdownMenu.Root onOpenChange={handleOpenChange}>
       <DropdownMenu.Trigger
         className={codeBlockLanguageTriggerCn}
         aria-label={t('blocks.codeLanguage')}

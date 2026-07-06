@@ -103,6 +103,37 @@ function smokeWithPlaywright(url) {
     await page.locator('.tiptap-editor-callout-node', { hasText: 'Callout smoke' }).waitFor({ timeout: 5000 });
     await page.locator('.tiptap-code-copy-button').first().click();
 
+    await page.locator('.tiptap-editor-content th').first().click();
+    await page.getByTitle('코드 블록').first().click();
+    const generatedCodeLanguageTrigger = page
+      .locator('.tiptap-editor-content table .tiptap-editor-code-block-language-trigger')
+      .first();
+    await generatedCodeLanguageTrigger.waitFor({ timeout: 5000 });
+    await generatedCodeLanguageTrigger.click();
+    const generatedCodeLanguageMenu = page.locator('.tiptap-editor-code-block-language-content').first();
+    await generatedCodeLanguageMenu.waitFor({ state: 'visible', timeout: 5000 });
+    const generatedLanguageMenuState = await generatedCodeLanguageMenu.evaluate((element) => {
+      const style = getComputedStyle(element);
+      const box = element.getBoundingClientRect();
+      return {
+        backgroundColor: style.backgroundColor,
+        closestRoot: Boolean(element.closest('.tiptap-editor-root')),
+        itemCount: element.querySelectorAll('.tiptap-editor-code-block-language-item').length,
+        minWidth: Number.parseFloat(style.minWidth),
+        width: box.width,
+      };
+    });
+    if (
+      !generatedLanguageMenuState.closestRoot ||
+      generatedLanguageMenuState.itemCount < 10 ||
+      generatedLanguageMenuState.minWidth < 140 ||
+      generatedLanguageMenuState.width < 140 ||
+      generatedLanguageMenuState.backgroundColor !== 'rgb(17, 24, 39)'
+    ) {
+      throw new Error('generated code block language menu style is not applied: ' + JSON.stringify(generatedLanguageMenuState));
+    }
+    await page.keyboard.press('Escape');
+
     const densityVars = await root.evaluate((element) => {
       const style = getComputedStyle(element);
       return {
@@ -200,6 +231,29 @@ function smokeWithPlaywright(url) {
 
     await page.getByTitle('라이트 테마로 전환').click();
     await page.waitForSelector('.tiptap-editor-root[data-theme="light"]', { timeout: 5000 });
+    await page.locator('.tiptap-editor-code-block-language-trigger').first().click();
+    const bashLanguageItem = page.locator('.tiptap-editor-code-block-language-item', { hasText: 'Bash' }).first();
+    await bashLanguageItem.hover();
+    await page.waitForFunction(() => {
+      const item = Array.from(document.querySelectorAll('.tiptap-editor-code-block-language-item')).find((element) =>
+        element.textContent?.includes('Bash'),
+      );
+      return item?.hasAttribute('data-highlighted');
+    });
+    const lightThemeCodeLanguageHoverState = await bashLanguageItem.evaluate((element) => {
+      const style = getComputedStyle(element);
+      return {
+        backgroundColor: style.backgroundColor,
+        color: style.color,
+      };
+    });
+    if (
+      lightThemeCodeLanguageHoverState.backgroundColor !== 'rgb(31, 41, 55)' ||
+      lightThemeCodeLanguageHoverState.color !== 'rgb(255, 255, 255)'
+    ) {
+      throw new Error('light theme code language hover colors are unreadable: ' + JSON.stringify(lightThemeCodeLanguageHoverState));
+    }
+    await page.keyboard.press('Escape');
     await page.getByTitle('다크 테마로 전환').click();
     await page.waitForSelector('.tiptap-editor-root[data-theme="dark"]', { timeout: 5000 });
 
