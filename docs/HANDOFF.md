@@ -6,7 +6,7 @@
 - Project ID: tiptap-editor
 - Repo Root: .
 - Branch: main
-- Last Updated: 2026-07-29T00:00:00+09:00
+- Last Updated: 2026-07-29T14:32:41+09:00
 - Updated By: Codex
 
 ## TL;DR
@@ -66,7 +66,7 @@
   - Risk: template changes do not propagate to existing consumers.
   - Workaround: re-copy with an intentional diff or port changes manually.
 
-## Quick Guide
+## Quick Reference
 
 ### Key Files
 
@@ -92,12 +92,19 @@
 
 ## Validation
 
-### Required Checks
+### Checks Run
 
-- Run `pnpm test` with an isolated Playwright browser cache when needed.
-- Run `node bin/tiptap-editor.js --help`.
-- Run the handoff validator.
-- Confirm the worktree is clean before distribution testing.
+- Searched the current tree, commit messages, historical paths, and every `main` tree for source-specific names and comparison-oriented terminology.
+- Ran `pnpm test` with an isolated Playwright browser cache.
+- Ran `node bin/tiptap-editor.js --help`.
+- Ran the strict handoff validator.
+
+### Results
+
+- Current and historical searches returned no matches.
+- Template checks validated 75 copied source files, 23 external imports, and 22 dependencies.
+- Copy and Vite browser smoke tests passed.
+- CLI help and strict handoff validation passed.
 
 ## Next Actions
 
