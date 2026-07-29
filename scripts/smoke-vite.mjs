@@ -7,6 +7,7 @@ import {spawn, spawnSync} from 'node:child_process';
 
 const repoRoot = process.cwd();
 const sampleRoot = path.join(repoRoot, '.tmp', 'smoke-vite');
+const smokeArtifactDir = process.env.TIPTAP_EDITOR_SMOKE_ARTIFACT_DIR ?? '';
 const bin = path.join(repoRoot, 'bin', 'tiptap-editor.js');
 const targetPath = 'src/components/TiptapEditor';
 const packageJson = {
@@ -90,6 +91,7 @@ function getFreePort() {
 function smokeWithPlaywright(url) {
   const script = `
     import { chromium } from 'playwright';
+    const artifactDir = ${JSON.stringify(smokeArtifactDir)};
     const browser = await chromium.launch({ headless: true });
     const page = await browser.newPage({ viewport: { width: 1280, height: 900 } });
     await page.goto(${JSON.stringify(url)}, { waitUntil: 'networkidle' });
@@ -229,6 +231,188 @@ function smokeWithPlaywright(url) {
     await page.getByTitle('표').first().click();
     await page.locator('.tiptap-editor-content table').last().waitFor({ timeout: 5000 });
 
+    async function resetSample() {
+      await page.getByTestId('sample-reset').click();
+      await page.waitForTimeout(120);
+      await page.locator('.tiptap-editor-content h1', { hasText: 'Editor smoke' }).waitFor({ timeout: 5000 });
+    }
+
+    async function selectNodeContents(locator) {
+      await locator.click({clickCount: 3});
+      await page.waitForTimeout(80);
+    }
+
+    await resetSample();
+    const initialParagraph = page.locator('.ProseMirror p', { hasText: 'Initial paragraph' }).first();
+    await selectNodeContents(initialParagraph);
+    await page.getByTitle('기울임').click();
+    await page.getByTitle('취소선').click();
+    await page.waitForFunction(() => {
+      const html = document.querySelector('[data-testid="html-output"]')?.textContent ?? '';
+      return html.includes('<em>') && (html.includes('<s>') || html.includes('<strike>'));
+    });
+
+    await resetSample();
+    await page.locator('.ProseMirror h1', { hasText: 'Editor smoke' }).click();
+    await page.getByTitle('제목').click();
+    await page.getByText('문단', { exact: true }).last().click();
+    await page.locator('.ProseMirror h1', { hasText: 'Editor smoke' }).waitFor({ state: 'detached', timeout: 5000 });
+    await page.locator('.ProseMirror p', { hasText: 'Editor smoke' }).waitFor({ timeout: 5000 });
+
+    await resetSample();
+    await initialParagraph.click();
+    await page.getByTitle('인용문').click();
+    if ((await page.locator('.ProseMirror blockquote').count()) !== 2) {
+      throw new Error('blockquote toolbar did not wrap the selected paragraph');
+    }
+
+    await resetSample();
+    await selectNodeContents(initialParagraph);
+    await page.getByTitle('링크').click();
+    const linkInput = page.getByRole('textbox', { name: '링크 URL' });
+    await linkInput.fill('https://example.com/docs');
+    await page.getByRole('button', { name: '적용', exact: true }).click();
+    const linkedParagraph = page.locator('.ProseMirror a', { hasText: 'Initial paragraph' });
+    await linkedParagraph.waitFor({ timeout: 5000 });
+    const linkAttributes = await linkedParagraph.evaluate((element) => ({
+      href: element.getAttribute('href'),
+      target: element.getAttribute('target'),
+      rel: element.getAttribute('rel'),
+    }));
+    if (
+      linkAttributes.href !== 'https://example.com/docs' ||
+      linkAttributes.target !== '_blank' ||
+      !linkAttributes.rel?.includes('noopener') ||
+      !linkAttributes.rel?.includes('noreferrer')
+    ) {
+      throw new Error('link attributes are unsafe or incomplete: ' + JSON.stringify(linkAttributes));
+    }
+    await page.evaluate(() => {
+      globalThis.__tiptapOpenCalls = [];
+      window.open = (...args) => {
+        globalThis.__tiptapOpenCalls.push(args);
+        return null;
+      };
+    });
+    await linkedParagraph.click();
+    await page.waitForTimeout(80);
+    await page.evaluate(() => {
+      globalThis.__tiptapOpenCalls = [];
+    });
+    await page.getByTitle('링크').click();
+    await page.getByRole('button', { name: '링크 열기', exact: true }).click();
+    const openCalls = await page.evaluate(() => globalThis.__tiptapOpenCalls);
+    if (
+      openCalls.length !== 1 ||
+      openCalls[0][0] !== 'https://example.com/docs' ||
+      openCalls[0][1] !== '_blank' ||
+      !String(openCalls[0][2]).includes('noopener')
+    ) {
+      throw new Error('open link action did not use a safe new window: ' + JSON.stringify(openCalls));
+    }
+    await linkInput.fill('javascript:alert(1)');
+    if (!(await page.getByRole('button', { name: '링크 열기', exact: true }).isDisabled())) {
+      throw new Error('unsafe link should disable the open action');
+    }
+    await page.keyboard.press('Escape');
+
+    await resetSample();
+    const codeText = page.locator('.ProseMirror pre code', { hasText: "print('hello')" }).first();
+    await codeText.click();
+    await page.keyboard.press(process.platform === 'darwin' ? 'Meta+a' : 'Control+a');
+    const selectedCodeText = await page.evaluate(() => window.getSelection()?.toString() ?? '');
+    if (selectedCodeText.trim() !== "print('hello')") {
+      throw new Error('code block select-all escaped the active block: ' + JSON.stringify(selectedCodeText));
+    }
+
+    await resetSample();
+    await initialParagraph.click();
+    await page.keyboard.press('End');
+    await page.keyboard.insertText(' 가나다');
+    await page.waitForFunction(() =>
+      document.querySelector('[data-testid="html-output"]')?.textContent?.includes('가나다'),
+    );
+
+    await resetSample();
+    await page.locator('.tiptap-editor-callout-node', { hasText: 'Callout smoke' }).click();
+    await page.getByTitle('콜아웃 해제').click();
+    await page.locator('.tiptap-editor-callout-node').waitFor({ state: 'detached', timeout: 5000 });
+    const htmlAfterCalloutUnset = await page.getByTestId('html-output').textContent();
+    if (htmlAfterCalloutUnset?.includes('<callout')) {
+      throw new Error('callout unset did not update serialized HTML: ' + htmlAfterCalloutUnset);
+    }
+
+    await page.getByTestId('empty-reset').click();
+    await page.waitForTimeout(120);
+    const emptyEditor = page.locator('.ProseMirror');
+    await emptyEditor.click();
+    await page.keyboard.type('Empty document smoke');
+    await page.locator('.ProseMirror > p', { hasText: 'Empty document smoke' }).waitFor({ timeout: 5000 });
+
+    await resetSample();
+    await page.getByTestId('editable-toggle').click();
+    await page.locator('.ProseMirror[contenteditable="false"]').waitFor({ timeout: 5000 });
+    if (!(await page.getByTitle('굵게').isDisabled())) {
+      throw new Error('formatting controls should be disabled when editable is false');
+    }
+    await page.getByTestId('view-only-toggle').click();
+    await page.locator('.tiptap-editor-toolbar').waitFor({ state: 'detached', timeout: 5000 });
+    await page.locator('.tiptap-editor-floating-theme-toggle').waitFor({ state: 'visible', timeout: 5000 });
+    await resetSample();
+
+    const imageInput = page.locator('.tiptap-editor-file-input');
+    await imageInput.setInputFiles([
+      {name: 'cancel-first.png', mimeType: 'image/png', buffer: Buffer.from([137, 80, 78, 71])},
+      {name: 'second.png', mimeType: 'image/png', buffer: Buffer.from([137, 80, 78, 71])},
+    ]);
+    const queuedUploadItems = page.locator('.tiptap-editor-upload-status-item');
+    await queuedUploadItems.nth(1).waitFor({ timeout: 5000 });
+    if (
+      (await queuedUploadItems.nth(0).getAttribute('data-status')) !== 'uploading' ||
+      (await queuedUploadItems.nth(1).getAttribute('data-status')) !== 'pending'
+    ) {
+      throw new Error('image upload queue did not expose active and pending states');
+    }
+    if (!(await page.getByTitle('이미지 업로드 중').isDisabled())) {
+      throw new Error('image picker should be disabled while uploads are active');
+    }
+    await page.waitForFunction(() => {
+      const html = document.querySelector('[data-testid="html-output"]')?.textContent ?? '';
+      return html.includes('alt="cancel-first.png"') && html.includes('alt="second.png"');
+    }, null, {timeout: 10000});
+    const uploadedImageOrder = await page.locator('.ProseMirror img').evaluateAll((images) =>
+      images.slice(-2).map((image) => image.getAttribute('alt')),
+    );
+    if (uploadedImageOrder.join('|') !== 'cancel-first.png|second.png') {
+      throw new Error('sequential uploads changed insertion order: ' + JSON.stringify(uploadedImageOrder));
+    }
+
+    await imageInput.setInputFiles({
+      name: 'cancel-active.png',
+      mimeType: 'image/png',
+      buffer: Buffer.from([137, 80, 78, 71]),
+    });
+    const cancelledUploadItem = page.locator('.tiptap-editor-upload-status-item', { hasText: 'cancel-active.png' });
+    await cancelledUploadItem.waitFor({ timeout: 5000 });
+    await cancelledUploadItem.getByTitle('업로드 취소').click();
+    await cancelledUploadItem.waitFor({ state: 'detached', timeout: 5000 });
+    await page.waitForFunction(() =>
+      document.querySelector('[data-testid="upload-events"]')?.textContent?.includes('cancel:cancel-active.png'),
+    );
+
+    await imageInput.setInputFiles({
+      name: 'fail.png',
+      mimeType: 'image/png',
+      buffer: Buffer.from([137, 80, 78, 71]),
+    });
+    const failedUploadItem = page.locator('.tiptap-editor-upload-status-item', { hasText: 'fail.png' });
+    await failedUploadItem.waitFor({ timeout: 5000 });
+    await page.waitForFunction(() =>
+      document.querySelector('.tiptap-editor-upload-status-item[data-status="error"]')?.textContent?.includes('Rejected by smoke uploader'),
+    );
+    await failedUploadItem.getByTitle('알림 닫기').click();
+    await failedUploadItem.waitFor({ state: 'detached', timeout: 5000 });
+
     await page.getByTitle('라이트 테마로 전환').click();
     await page.waitForSelector('.tiptap-editor-root[data-theme="light"]', { timeout: 5000 });
     await page.locator('.tiptap-editor-code-block-language-trigger').first().click();
@@ -262,6 +446,51 @@ function smokeWithPlaywright(url) {
     if (!toolbarBox || !contentBox || toolbarBox.width <= 0 || contentBox.width <= 0) {
       throw new Error('editor chrome is not visible');
     }
+
+    await resetSample();
+    let visualUploadItem = null;
+    if (artifactDir) {
+      await imageInput.setInputFiles({
+        name: 'visual-upload.png',
+        mimeType: 'image/png',
+        buffer: Buffer.from([137, 80, 78, 71]),
+      });
+      visualUploadItem = page.locator('.tiptap-editor-upload-status-item', { hasText: 'visual-upload.png' });
+      await visualUploadItem.waitFor({ timeout: 5000 });
+      await page.waitForFunction(() => {
+        const progress = document.querySelector('.tiptap-editor-upload-status-item [role="progressbar"]');
+        return Number(progress?.getAttribute('aria-valuenow')) > 0;
+      });
+      await selectNodeContents(initialParagraph);
+      await page.getByTitle('링크').click();
+      await page.screenshot({path: artifactDir + '/desktop-upload-and-link.png', fullPage: true});
+      await page.keyboard.press('Escape');
+    }
+
+    await page.setViewportSize({width: 390, height: 844});
+    await page.waitForTimeout(150);
+    const mobileViewportState = await page.evaluate(() => ({
+      innerWidth: window.innerWidth,
+      scrollWidth: document.documentElement.scrollWidth,
+    }));
+    if (mobileViewportState.scrollWidth > mobileViewportState.innerWidth) {
+      throw new Error('mobile layout overflows the viewport: ' + JSON.stringify(mobileViewportState));
+    }
+    await selectNodeContents(initialParagraph);
+    await page.getByTitle('링크').click();
+    await page.locator('.tiptap-editor-mobile-toolbar-title', { hasText: '링크' }).waitFor({ timeout: 5000 });
+    await page.getByRole('textbox', { name: '링크 URL' }).fill('https://example.com/mobile');
+    if (await page.getByRole('button', { name: '링크 열기', exact: true }).isDisabled()) {
+      throw new Error('mobile link action did not accept a safe URL');
+    }
+    if (artifactDir) {
+      await page.screenshot({path: artifactDir + '/mobile-upload-and-link.png', fullPage: true});
+    }
+    await page.getByTitle('뒤로').click();
+    if (visualUploadItem) {
+      await visualUploadItem.getByTitle('업로드 취소').click();
+      await visualUploadItem.waitFor({ state: 'detached', timeout: 5000 });
+    }
     await browser.close();
   `;
   const result = spawnSync(process.execPath, ['--input-type=module', '-e', script], {
@@ -275,10 +504,11 @@ function smokeWithPlaywright(url) {
 
 fs.rmSync(sampleRoot, {recursive: true, force: true});
 fs.mkdirSync(path.join(sampleRoot, 'src'), {recursive: true});
+if (smokeArtifactDir) fs.mkdirSync(smokeArtifactDir, {recursive: true});
 fs.writeFileSync(path.join(sampleRoot, 'package.json'), `${JSON.stringify(packageJson, null, 2)}\n`);
 fs.writeFileSync(
   path.join(sampleRoot, 'index.html'),
-  '<div id="root"></div><script type="module" src="/src/main.tsx"></script>\n',
+  '<style>html,body,#root{margin:0;min-width:0}main{box-sizing:border-box;width:100%}output{overflow-wrap:anywhere}</style><div id="root"></div><script type="module" src="/src/main.tsx"></script>\n',
 );
 fs.writeFileSync(
   path.join(sampleRoot, 'tsconfig.json'),
@@ -335,7 +565,7 @@ const initialContent = `
 const escapedContent = JSON.stringify(initialContent);
 fs.writeFileSync(
   path.join(sampleRoot, 'src', 'main.tsx'),
-  `import React, { useState } from 'react';\nimport { createRoot } from 'react-dom/client';\nimport { TiptapEditor } from './components/TiptapEditor';\nimport './components/TiptapEditor/TiptapEditor.css';\n\nfunction App() {\n  const [html, setHtml] = useState(${escapedContent});\n  const [locale, setLocale] = useState<'ko' | 'en'>('ko');\n  return (\n    <main style={{ padding: 24, background: '#101217', minHeight: '100vh' }}>\n      <button type=\"button\" data-testid=\"locale-toggle\" onClick={() => setLocale((current) => (current === 'ko' ? 'en' : 'ko'))}>\n        Toggle locale\n      </button>\n      <TiptapEditor\n        content={${escapedContent}}\n        locale={locale}\n        defaultTheme=\"dark\"\n        density={{ fontScale: 0.9, spacingScale: 0.8, componentScale: 0.8 }}\n        experimentalStyle\n        onChange={(payload) => setHtml(payload.html)}\n      />\n      <output data-testid=\"html-output\" style={{ display: 'block', whiteSpace: 'pre-wrap', marginTop: 24 }}>\n        {html}\n      </output>\n    </main>\n  );\n}\n\ncreateRoot(document.getElementById('root')!).render(<App />);\n`,
+  `import React, { useState } from 'react';\nimport { createRoot } from 'react-dom/client';\nimport { TiptapEditor, type TiptapImageUploadHandler } from './components/TiptapEditor';\nimport './components/TiptapEditor/TiptapEditor.css';\n\nconst initialContent = ${escapedContent};\nconst uploadedImageDataUrl = 'data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///ywAAAAAAQABAAACAUwAOw==';\n\nfunction App() {\n  const [html, setHtml] = useState(initialContent);\n  const [sourceContent, setSourceContent] = useState(initialContent);\n  const [editorKey, setEditorKey] = useState(0);\n  const [locale, setLocale] = useState<'ko' | 'en'>('ko');\n  const [editable, setEditable] = useState(true);\n  const [viewOnly, setViewOnly] = useState(false);\n  const [uploadEvents, setUploadEvents] = useState<string[]>([]);\n\n  const loadEditor = (nextContent: string) => {\n    setSourceContent(nextContent);\n    setHtml(nextContent);\n    setEditable(true);\n    setViewOnly(false);\n    setEditorKey((current) => current + 1);\n  };\n\n  const handleImageUpload: TiptapImageUploadHandler = (file, onProgress, signal) =>\n    new Promise((resolve, reject) => {\n      let progress = 0;\n      const intervalMs = file.name.includes('cancel') || file.name.includes('visual') ? 800 : 160;\n      setUploadEvents((events) => [...events, 'start:' + file.name]);\n\n      const finish = (callback: () => void) => {\n        window.clearInterval(timer);\n        signal?.removeEventListener('abort', handleAbort);\n        callback();\n      };\n      const handleAbort = () =>\n        finish(() => {\n          setUploadEvents((events) => [...events, 'cancel:' + file.name]);\n          reject(new DOMException('Upload cancelled', 'AbortError'));\n        });\n      const timer = window.setInterval(() => {\n        progress += 25;\n        onProgress?.({progress});\n\n        if (file.name.includes('fail') && progress >= 50) {\n          finish(() => reject(new Error('Rejected by smoke uploader')));\n          return;\n        }\n        if (progress >= 100) {\n          finish(() => {\n            setUploadEvents((events) => [...events, 'complete:' + file.name]);\n            resolve(uploadedImageDataUrl);\n          });\n        }\n      }, intervalMs);\n\n      signal?.addEventListener('abort', handleAbort, {once: true});\n    });\n\n  return (\n    <main style={{ padding: 24, background: '#101217', minHeight: '100vh' }}>\n      <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>\n        <button type=\"button\" data-testid=\"locale-toggle\" onClick={() => setLocale((current) => (current === 'ko' ? 'en' : 'ko'))}>Toggle locale</button>\n        <button type=\"button\" data-testid=\"sample-reset\" onClick={() => loadEditor(initialContent)}>Reset sample</button>\n        <button type=\"button\" data-testid=\"empty-reset\" onClick={() => loadEditor('')}>Empty editor</button>\n        <button type=\"button\" data-testid=\"editable-toggle\" onClick={() => setEditable((current) => !current)}>Toggle editable</button>\n        <button type=\"button\" data-testid=\"view-only-toggle\" onClick={() => setViewOnly((current) => !current)}>Toggle view only</button>\n      </div>\n      <TiptapEditor\n        key={editorKey}\n        content={sourceContent}\n        locale={locale}\n        editable={editable}\n        viewOnly={viewOnly}\n        defaultTheme=\"dark\"\n        density={{ fontScale: 0.9, spacingScale: 0.8, componentScale: 0.8 }}\n        experimentalStyle\n        onImageUpload={handleImageUpload}\n        onChange={(payload) => setHtml(payload.html)}\n      />\n      <output data-testid=\"html-output\" style={{ display: 'block', whiteSpace: 'pre-wrap', marginTop: 24 }}>\n        {html}\n      </output>\n      <output data-testid=\"upload-events\" style={{ display: 'block', whiteSpace: 'pre-wrap' }}>\n        {uploadEvents.join('|')}\n      </output>\n    </main>\n  );\n}\n\ncreateRoot(document.getElementById('root')!).render(<App />);\n`,
 );
 
 run('npm', ['install', '--silent']);
@@ -361,7 +591,7 @@ server.stderr.on('data', (chunk) => {
 try {
   await waitForHttp(viteUrl);
   smokeWithPlaywright(viteUrl);
-  console.log('[smoke-vite] CLI package mutation, Vite build, render, toolbar overlays, table, code block, and theme smoke passed.');
+  console.log('[smoke-vite] CLI package mutation, Vite build, editing, upload, responsive, and theme smoke passed.');
 } catch (error) {
   throw new Error(`${error instanceof Error ? error.message : String(error)}\nVite output:\n${serverOutput}`);
 } finally {

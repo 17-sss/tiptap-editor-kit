@@ -6,6 +6,9 @@ export type {
   TiptapDensity,
   TiptapEditorTheme,
   TiptapImageUploadHandler,
+  TiptapImageUploadItem,
+  TiptapImageUploadProgressEvent,
+  TiptapImageUploadStatus,
 } from './types';
 
 import {EditorContent} from '@tiptap/react';
@@ -56,6 +59,7 @@ import {
   TextColorIcon,
 } from './components/ColorToolbarButton';
 import {LinkPopover} from './components/LinkPopover';
+import {ImageUploadStatusList} from './components/ImageUploadStatusList';
 import {MobileSubToolbar} from './components/MobileSubToolbar';
 import {ToolbarButton} from './components/ToolbarButton';
 import {ToolbarDropdown} from './components/ToolbarDropdown';
@@ -138,7 +142,9 @@ export const TiptapEditor = forwardRef<HTMLDivElement, TiptapEditorProps>(functi
     setMobileView,
     linkInputValue,
     setLinkInputValue,
+    canOpenLink,
     uploading,
+    imageUploads,
     uploadError,
     resolvedTheme,
     commands,
@@ -184,8 +190,19 @@ export const TiptapEditor = forwardRef<HTMLDivElement, TiptapEditorProps>(functi
   const resolvedPlaceholder = placeholder ?? t('placeholder');
   const linkControlsLabels = {
     url: t('link.url'),
+    open: t('link.open'),
     apply: t('link.apply'),
     remove: t('link.remove'),
+  };
+  const imageUploadLabels = {
+    label: t('imageUpload.label'),
+    pending: t('imageUpload.pending'),
+    uploading: t('imageUpload.uploading'),
+    complete: t('imageUpload.complete'),
+    failed: t('imageUpload.failed'),
+    cancel: t('imageUpload.cancel'),
+    dismiss: t('imageUpload.dismiss'),
+    progress: (fileName: string) => t('imageUpload.progress', {fileName}),
   };
   const {
     className: editorContentClassName,
@@ -373,8 +390,10 @@ export const TiptapEditor = forwardRef<HTMLDivElement, TiptapEditorProps>(functi
               }}
               linkValue={linkInputValue}
               disabled={isDisabled}
+              canOpenLink={canOpenLink}
               onBack={() => setMobileView('main')}
               onLinkChange={handleLinkInputChange}
+              onOpenLink={commands.openLink}
               onApplyLink={commands.applyLink}
               onUnsetLink={commands.unsetLink}
             />
@@ -557,9 +576,11 @@ export const TiptapEditor = forwardRef<HTMLDivElement, TiptapEditorProps>(functi
                     active={Boolean(editorState.linkHref)}
                     value={linkInputValue}
                     disabled={isDisabled}
+                    canOpen={canOpenLink}
                     portalContainer={portalContainer}
                     onOpen={commands.openLinkEditor}
                     onChange={handleLinkInputChange}
+                    onOpenLink={commands.openLink}
                     onApply={commands.applyLink}
                     onUnset={commands.unsetLink}
                   />
@@ -681,6 +702,12 @@ export const TiptapEditor = forwardRef<HTMLDivElement, TiptapEditorProps>(functi
         </div>
       ) : null}
 
+      <ImageUploadStatusList
+        items={imageUploads}
+        labels={imageUploadLabels}
+        onCancel={commands.cancelImageUpload}
+        onDismiss={commands.dismissImageUpload}
+      />
       {uploadError ? <p className={uploadErrorCn}>{uploadError}</p> : null}
 
       <div

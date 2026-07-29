@@ -8,4 +8,7 @@ export type {
   TiptapEditorProps,
   TiptapEditorTheme,
   TiptapImageUploadHandler,
+  TiptapImageUploadItem,
+  TiptapImageUploadProgressEvent,
+  TiptapImageUploadStatus,
 } from './types';

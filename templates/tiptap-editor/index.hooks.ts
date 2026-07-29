@@ -47,6 +47,7 @@ import {
   TiptapEditorState,
   TiptapEditorTheme,
   TiptapHeadingLevel,
+  TiptapImageUploadItem,
   TiptapListType,
   TiptapMarkType,
   TiptapTableAction,
@@ -323,6 +324,11 @@ interface UseTiptapEditorProps extends Pick<
   errorMessages: TiptapEditorErrorMessages;
 }
 
+interface QueuedImageUpload {
+  id: string;
+  file: File;
+}
+
 export function useTiptapEditor({
   content,
   editor: externalEditor,
@@ -343,6 +349,13 @@ export function useTiptapEditor({
   const pendingCompositionEditorRef = useRef<Editor | null>(null);
   const lastEmittedChangeKeyRef = useRef<string | null>(null);
   const emitEditorChangeRef = useRef<(editor: Editor) => void>(() => undefined);
+  const imageUploadIdRef = useRef(0);
+  const imageUploadQueueRef = useRef<QueuedImageUpload[]>([]);
+  const imageUploadProcessingRef = useRef(false);
+  const imageUploadControllersRef = useRef(new Map<string, AbortController>());
+  const imageUploadDismissTimersRef = useRef(new Map<string, ReturnType<typeof setTimeout>>());
+  const cancelledImageUploadIdsRef = useRef(new Set<string>());
+  const imageUploadMountedRef = useRef(true);
 
   onChangeRef.current = onChange;
 
@@ -412,7 +425,7 @@ export function useTiptapEditor({
   const [mobileView, setMobileView] = useState<TiptapEditorMobileView>('main');
   const [isMobile, setIsMobile] = useState(false);
   const [linkInputValue, setLinkInputValue] = useState('');
-  const [uploading, setUploading] = useState(false);
+  const [imageUploads, setImageUploads] = useState<TiptapImageUploadItem[]>([]);
   const [uploadError, setUploadError] = useState('');
   const [portalContainer, setPortalContainer] = useState<HTMLDivElement | null>(null);
   const [linkSelection, setLinkSelection] = useState<TiptapSelectionRange | null>(null);
@@ -422,6 +435,10 @@ export function useTiptapEditor({
 
   const resolvedTheme = theme ?? uncontrolledTheme;
   const resolvedEditorState = editorState ?? emptyTiptapEditorState;
+  const canOpenLink = isSafeHref(linkInputValue.trim());
+  const uploading = imageUploads.some(
+    (item) => item.status === 'pending' || item.status === 'uploading',
+  );
 
   const runCommand = useCallback(
     (command: (editor: Editor) => void) => {
@@ -757,6 +774,14 @@ export function useTiptapEditor({
     });
   }, [linkInputValue, linkSelection, runCommand]);
 
+  const openLink = useCallback(() => {
+    const href = linkInputValue.trim();
+    if (typeof window === 'undefined' || !isSafeHref(href)) return;
+
+    const openedWindow = window.open(href, '_blank', 'noopener,noreferrer');
+    if (openedWindow) openedWindow.opener = null;
+  }, [linkInputValue]);
+
   const unsetLink = useCallback(() => {
     runCommand((editor) => {
       restoreEditorSelection(editor, linkSelection).extendMarkRange('link').unsetLink().run();
@@ -783,8 +808,102 @@ export function useTiptapEditor({
     fileInputRef.current?.click();
   }, []);
 
+  const updateImageUpload = useCallback(
+    (id: string, update: Partial<TiptapImageUploadItem>) => {
+      if (!imageUploadMountedRef.current) return;
+      setImageUploads((items) =>
+        items.map((item) => (item.id === id ? {...item, ...update, id: item.id} : item)),
+      );
+    },
+    [],
+  );
+
+  const dismissImageUpload = useCallback((id: string) => {
+    const timer = imageUploadDismissTimersRef.current.get(id);
+    if (timer) clearTimeout(timer);
+    imageUploadDismissTimersRef.current.delete(id);
+    if (!imageUploadMountedRef.current) return;
+    setImageUploads((items) => items.filter((item) => item.id !== id));
+  }, []);
+
+  const cancelImageUpload = useCallback(
+    (id: string) => {
+      cancelledImageUploadIdsRef.current.add(id);
+      imageUploadQueueRef.current = imageUploadQueueRef.current.filter((item) => item.id !== id);
+      const abortController = imageUploadControllersRef.current.get(id);
+      abortController?.abort();
+      if (!abortController) cancelledImageUploadIdsRef.current.delete(id);
+      dismissImageUpload(id);
+    },
+    [dismissImageUpload],
+  );
+
+  const processImageUploadQueue = useCallback(async () => {
+    if (imageUploadProcessingRef.current || !editor || !editor.isEditable) return;
+    imageUploadProcessingRef.current = true;
+
+    while (imageUploadQueueRef.current.length > 0) {
+      const queuedUpload = imageUploadQueueRef.current.shift();
+      if (!queuedUpload) continue;
+
+      const {id, file} = queuedUpload;
+      if (cancelledImageUploadIdsRef.current.has(id)) {
+        cancelledImageUploadIdsRef.current.delete(id);
+        continue;
+      }
+
+      const abortController = new AbortController();
+      imageUploadControllersRef.current.set(id, abortController);
+      updateImageUpload(id, {status: 'uploading', progress: 0, error: undefined});
+
+      try {
+        const reportUploadProgress = ({progress}: {progress: number}) => {
+          if (abortController.signal.aborted || !Number.isFinite(progress)) return;
+          updateImageUpload(id, {
+            progress: Math.min(100, Math.max(0, Math.round(progress))),
+          });
+        };
+        const src = onImageUpload
+          ? await onImageUpload(file, reportUploadProgress, abortController.signal)
+          : await fileToDataUrl(file, errorMessages.imageReadFailed);
+
+        if (abortController.signal.aborted || cancelledImageUploadIdsRef.current.has(id)) {
+          dismissImageUpload(id);
+          continue;
+        }
+
+        updateImageUpload(id, {status: 'success', progress: 100});
+        if (src) editor.chain().focus().setImage({src, alt: file.name}).run();
+
+        const dismissTimer = setTimeout(() => dismissImageUpload(id), 1600);
+        imageUploadDismissTimersRef.current.set(id, dismissTimer);
+      } catch (error) {
+        if (abortController.signal.aborted || cancelledImageUploadIdsRef.current.has(id)) {
+          dismissImageUpload(id);
+        } else {
+          updateImageUpload(id, {
+            status: 'error',
+            error: error instanceof Error ? error.message : errorMessages.imageUploadFailed,
+          });
+        }
+      } finally {
+        imageUploadControllersRef.current.delete(id);
+        cancelledImageUploadIdsRef.current.delete(id);
+      }
+    }
+
+    imageUploadProcessingRef.current = false;
+  }, [
+    dismissImageUpload,
+    editor,
+    errorMessages.imageReadFailed,
+    errorMessages.imageUploadFailed,
+    onImageUpload,
+    updateImageUpload,
+  ]);
+
   const uploadImages = useCallback(
-    async (files: FileList | File[]) => {
+    (files: FileList | File[]) => {
       if (!editor || !editor.isEditable) return;
       const selectedFiles = Array.from(files);
       if (selectedFiles.length === 0) return;
@@ -806,33 +925,29 @@ export function useTiptapEditor({
         return;
       }
 
-      setUploading(true);
       setUploadError('');
-      try {
-        for (const file of selectedFiles) {
-          const abortController = new AbortController();
-          const reportUploadProgress = () => undefined;
-          const src = onImageUpload
-            ? await onImageUpload(file, reportUploadProgress, abortController.signal)
-            : await fileToDataUrl(file, errorMessages.imageReadFailed);
-          if (src) {
-            editor.chain().focus().setImage({src, alt: file.name}).run();
-          }
-        }
-      } catch (error) {
-        setUploadError(error instanceof Error ? error.message : errorMessages.imageUploadFailed);
-      } finally {
-        setUploading(false);
-      }
+      const queuedUploads = selectedFiles.map((file) => {
+        imageUploadIdRef.current += 1;
+        return {id: `image-upload-${imageUploadIdRef.current}`, file};
+      });
+      imageUploadQueueRef.current.push(...queuedUploads);
+      setImageUploads((items) => [
+        ...items,
+        ...queuedUploads.map(({id, file}) => ({
+          id,
+          fileName: file.name,
+          progress: 0,
+          status: 'pending' as const,
+        })),
+      ]);
+      void processImageUploadQueue();
     },
     [
       editor,
       errorMessages.imageFileOnly,
       errorMessages.imageMaxFileSize,
-      errorMessages.imageReadFailed,
-      errorMessages.imageUploadFailed,
       errorMessages.imageUploadMaxCount,
-      onImageUpload,
+      processImageUploadQueue,
     ],
   );
 
@@ -873,6 +988,19 @@ export function useTiptapEditor({
     },
     [editor],
   );
+
+  useEffect(function manageImageUploadLifecycle() {
+    imageUploadMountedRef.current = true;
+
+    return () => {
+      imageUploadMountedRef.current = false;
+      imageUploadQueueRef.current = [];
+      imageUploadControllersRef.current.forEach((controller) => controller.abort());
+      imageUploadControllersRef.current.clear();
+      imageUploadDismissTimersRef.current.forEach((timer) => clearTimeout(timer));
+      imageUploadDismissTimersRef.current.clear();
+    };
+  }, []);
 
   useEffect(
     function syncEditable() {
@@ -939,7 +1067,9 @@ export function useTiptapEditor({
     setMobileView,
     linkInputValue,
     setLinkInputValue,
+    canOpenLink,
     uploading,
+    imageUploads,
     uploadError,
     resolvedTheme,
     commands: {
@@ -967,10 +1097,13 @@ export function useTiptapEditor({
       unsetHighlight,
       setTextAlign,
       openLinkEditor,
+      openLink,
       applyLink,
       unsetLink,
       toggleTheme,
       openImagePicker,
+      cancelImageUpload,
+      dismissImageUpload,
       handleImageFiles,
       handleImageInputChange,
     },

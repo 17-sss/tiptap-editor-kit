@@ -59,6 +59,16 @@ export interface TiptapImageUploadProgressEvent {
   progress: number;
 }
 
+export type TiptapImageUploadStatus = 'pending' | 'uploading' | 'success' | 'error';
+
+export interface TiptapImageUploadItem {
+  id: string;
+  fileName: string;
+  progress: number;
+  status: TiptapImageUploadStatus;
+  error?: string;
+}
+
 export type TiptapImageUploadHandler = (
   file: File,
   onProgress?: (event: TiptapImageUploadProgressEvent) => void,
@@ -125,6 +135,7 @@ export interface TiptapEditorLabels {
   link: {
     label: string;
     url: string;
+    open: string;
     apply: string;
     remove: string;
     back: string;
@@ -141,6 +152,16 @@ export interface TiptapEditorLabels {
     addImage: string;
     uploadingImage: string;
     horizontalRule: string;
+  };
+  imageUpload: {
+    label: string;
+    pending: string;
+    uploading: string;
+    complete: string;
+    failed: string;
+    cancel: string;
+    dismiss: string;
+    progress: string;
   };
   customBlocks: {
     callout: string;

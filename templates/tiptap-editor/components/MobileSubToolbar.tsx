@@ -11,8 +11,10 @@ interface MobileSubToolbarProps {
   labels: MobileSubToolbarLabels;
   linkValue: string;
   disabled: boolean;
+  canOpenLink: boolean;
   onBack: () => void;
   onLinkChange: (event: ChangeEvent<HTMLInputElement>) => void;
+  onOpenLink: () => void;
   onApplyLink: () => void;
   onUnsetLink: () => void;
 }
@@ -27,8 +29,10 @@ export function MobileSubToolbar({
   labels,
   linkValue,
   disabled,
+  canOpenLink,
   onBack,
   onLinkChange,
+  onOpenLink,
   onApplyLink,
   onUnsetLink,
 }: MobileSubToolbarProps) {
@@ -48,7 +52,9 @@ export function MobileSubToolbar({
         labels={labels.linkControls}
         value={linkValue}
         disabled={disabled}
+        canOpen={canOpenLink}
         onChange={onLinkChange}
+        onOpen={onOpenLink}
         onApply={onApplyLink}
         onUnset={onUnsetLink}
       />

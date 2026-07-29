@@ -13,9 +13,11 @@ interface LinkPopoverProps {
   active: boolean;
   value: string;
   disabled: boolean;
+  canOpen: boolean;
   portalContainer?: HTMLElement | null;
   onOpen: () => void;
   onChange: (event: ChangeEvent<HTMLInputElement>) => void;
+  onOpenLink: () => void;
   onApply: () => void;
   onUnset: () => void;
 }
@@ -26,9 +28,11 @@ export function LinkPopover({
   active,
   value,
   disabled,
+  canOpen,
   portalContainer,
   onOpen,
   onChange,
+  onOpenLink,
   onApply,
   onUnset,
 }: LinkPopoverProps) {
@@ -49,7 +53,9 @@ export function LinkPopover({
             labels={linkControlsLabels}
             value={value}
             disabled={disabled}
+            canOpen={canOpen}
             onChange={onChange}
+            onOpen={onOpenLink}
             onApply={onApply}
             onUnset={onUnset}
           />

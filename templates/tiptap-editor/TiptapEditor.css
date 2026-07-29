@@ -185,6 +185,7 @@
 .tiptap-editor-callout-toolbar-button:focus-visible,
 .tiptap-editor-callout-unset-button:focus-visible,
 .tiptap-editor-link-action-button:focus-visible,
+.tiptap-editor-upload-status-action:focus-visible,
 .tiptap-editor-link-input:focus-visible,
 .tiptap-editor-callout-border-width-select:focus-visible {
   outline: calc(2px * var(--tiptap-editor-component-scale)) solid var(--tiptap-focus, #60a5fa);
@@ -514,6 +515,11 @@
   border-top: 0;
 }
 
+.tiptap-editor-upload-status-list + .tiptap-editor-content-box,
+.tiptap-editor-upload-error + .tiptap-editor-content-box {
+  border-top: 0;
+}
+
 .tiptap-editor-content {
   color: var(--tiptap-fg, #e0e0e0);
   overflow-wrap: anywhere;
@@ -541,8 +547,124 @@
   user-select: none;
 }
 
+.tiptap-editor-upload-status-list {
+  display: grid;
+  border-right: calc(1px * var(--tiptap-editor-component-scale)) solid var(--tiptap-border, #404040);
+  border-bottom: calc(1px * var(--tiptap-editor-component-scale)) solid var(--tiptap-border, #404040);
+  border-left: calc(1px * var(--tiptap-editor-component-scale)) solid var(--tiptap-border, #404040);
+  background: var(--tiptap-toolbar-bg, #1a1a1a);
+}
+
+.tiptap-editor-upload-status-item {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: calc(0.75rem * var(--tiptap-editor-spacing-scale));
+  min-height: calc(3rem * var(--tiptap-editor-component-scale));
+  padding: calc(0.5rem * var(--tiptap-editor-spacing-scale)) calc(0.75rem * var(--tiptap-editor-spacing-scale));
+}
+
+.tiptap-editor-upload-status-item + .tiptap-editor-upload-status-item {
+  border-top: calc(1px * var(--tiptap-editor-component-scale)) solid var(--tiptap-border, #404040);
+}
+
+.tiptap-editor-upload-status-body {
+  display: grid;
+  min-width: 0;
+  gap: calc(0.375rem * var(--tiptap-editor-spacing-scale));
+}
+
+.tiptap-editor-upload-status-meta {
+  display: flex;
+  min-width: 0;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: calc(0.75rem * var(--tiptap-editor-spacing-scale));
+  font-size: calc(0.8125rem * var(--tiptap-editor-font-scale));
+  line-height: 1.35;
+}
+
+.tiptap-editor-upload-status-file-name {
+  min-width: 0;
+  overflow: hidden;
+  color: var(--tiptap-fg, #e0e0e0);
+  font-weight: 700;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.tiptap-editor-upload-status-text {
+  flex: 0 0 auto;
+  color: var(--tiptap-muted-fg, #b0b0b0);
+  white-space: nowrap;
+}
+
+.tiptap-editor-upload-status-item[data-status="success"] .tiptap-editor-upload-status-text {
+  color: var(--tiptap-upload-success, #86efac);
+}
+
+.tiptap-editor-upload-status-item[data-status="error"] .tiptap-editor-upload-status-text {
+  color: var(--tiptap-upload-error, #f87171);
+}
+
+.tiptap-editor-upload-progress-track {
+  width: 100%;
+  height: calc(0.25rem * var(--tiptap-editor-component-scale));
+  overflow: hidden;
+  border-radius: calc(9999px * var(--tiptap-editor-component-scale));
+  background: var(--tiptap-upload-track, #3f3f46);
+}
+
+.tiptap-editor-upload-progress-value {
+  display: block;
+  width: 0;
+  height: 100%;
+  border-radius: inherit;
+  background: var(--tiptap-upload-progress, #60a5fa);
+  transition: width 160ms ease;
+}
+
+.tiptap-editor-upload-status-item[data-status="success"] .tiptap-editor-upload-progress-value {
+  background: var(--tiptap-upload-success, #86efac);
+}
+
+.tiptap-editor-upload-status-item[data-status="error"] .tiptap-editor-upload-progress-value {
+  background: var(--tiptap-upload-error, #f87171);
+}
+
+.tiptap-editor-upload-status-action {
+  display: inline-flex;
+  width: calc(1.75rem * var(--tiptap-editor-component-scale));
+  height: calc(1.75rem * var(--tiptap-editor-component-scale));
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+  border: 0;
+  border-radius: var(--tiptap-editor-control-radius);
+  background: transparent;
+  color: var(--tiptap-muted-fg, #b0b0b0);
+  cursor: pointer;
+}
+
+.tiptap-editor-upload-status-action svg {
+  width: calc(1rem * var(--tiptap-editor-component-scale));
+  height: calc(1rem * var(--tiptap-editor-component-scale));
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .tiptap-editor-upload-status-action:hover {
+    background: var(--tiptap-control-hover-bg, #333333);
+    color: var(--tiptap-fg, #e0e0e0);
+  }
+}
+
 .tiptap-editor-upload-error {
-  margin: calc(0.5rem * var(--tiptap-editor-spacing-scale)) 0 0;
+  margin: 0;
+  padding: calc(0.625rem * var(--tiptap-editor-spacing-scale)) calc(0.75rem * var(--tiptap-editor-spacing-scale));
+  border-right: calc(1px * var(--tiptap-editor-component-scale)) solid var(--tiptap-border, #404040);
+  border-bottom: calc(1px * var(--tiptap-editor-component-scale)) solid var(--tiptap-border, #404040);
+  border-left: calc(1px * var(--tiptap-editor-component-scale)) solid var(--tiptap-border, #404040);
+  background: var(--tiptap-toolbar-bg, #1a1a1a);
   color: var(--tiptap-upload-error, #f87171);
   font-size: calc(0.875rem * var(--tiptap-editor-font-scale));
   font-weight: 600;
@@ -1337,6 +1459,16 @@
 @media (max-width: 768px) {
   .tiptap-editor-toolbar {
     flex-wrap: nowrap;
+  }
+
+  .tiptap-editor-upload-status-meta {
+    align-items: flex-start;
+    flex-direction: column;
+    gap: calc(0.125rem * var(--tiptap-editor-spacing-scale));
+  }
+
+  .tiptap-editor-upload-status-text {
+    white-space: normal;
   }
 
   .tiptap-editor-content h1 {

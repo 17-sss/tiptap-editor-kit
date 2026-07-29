@@ -7,14 +7,17 @@ interface LinkControlsProps {
   closeOnSelect?: boolean;
   value: string;
   disabled: boolean;
+  canOpen: boolean;
   labels: LinkControlsLabels;
   onChange: (event: ChangeEvent<HTMLInputElement>) => void;
+  onOpen: () => void;
   onApply: () => void;
   onUnset: () => void;
 }
 
 export interface LinkControlsLabels {
   url: string;
+  open: string;
   apply: string;
   remove: string;
 }
@@ -23,8 +26,10 @@ export function LinkControls({
   closeOnSelect = true,
   value,
   disabled,
+  canOpen,
   labels,
   onChange,
+  onOpen,
   onApply,
   onUnset,
 }: LinkControlsProps) {
@@ -44,6 +49,14 @@ export function LinkControls({
         onKeyDown={handleInputKeyDown}
       />
       <div className={linkActionRowCn}>
+        <button
+          type="button"
+          className={linkActionButtonCn}
+          disabled={disabled || !canOpen}
+          onClick={onOpen}
+        >
+          {labels.open}
+        </button>
         <OptionalPopoverClose enabled={closeOnSelect}>
           <button
             type="button"
