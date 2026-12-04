@@ -55,6 +55,7 @@ fs.writeFileSync(
       type: 'module',
       dependencies: {
         '@tiptap/react': compatibleRange,
+        mermaid: requiredDependencies.mermaid,
       },
     },
     null,
@@ -82,6 +83,9 @@ if (JSON.stringify(expectedFiles) !== JSON.stringify(copiedFiles)) {
 const packageJson = JSON.parse(fs.readFileSync(path.join(tmpRoot, 'package.json'), 'utf8'));
 if (packageJson.dependencies['@tiptap/react'] !== compatibleRange) {
   throw new Error('existing dependency version was overwritten.');
+}
+if (packageJson.dependencies.mermaid !== requiredDependencies.mermaid) {
+  throw new Error('compatible Mermaid version was overwritten.');
 }
 for (const dependencyName of Object.keys(requiredDependencies)) {
   if (!packageJson.dependencies[dependencyName]) throw new Error(`missing dependency: ${dependencyName}`);
@@ -154,8 +158,11 @@ const incompatibleRoot = path.join(tmpRoot, 'incompatible');
 const incompatibleManifest = path.join(incompatibleRoot, 'package.json');
 const incompatiblePackage = JSON.stringify({
   private: true,
-  dependencies: {'@tiptap/core': '3.35.0'},
+  dependencies: {'@tiptap/core': '3.35.0', mermaid: '^10.9.5 || ' + requiredDependencies.mermaid},
+  devDependencies: {lowlight: requiredDependencies.lowlight},
   optionalDependencies: {'@tiptap/react': 'latest'},
+  peerDependencies: {'radix-ui': requiredDependencies['radix-ui']},
+  peerDependenciesMeta: {'radix-ui': {optional: true}},
 });
 fs.mkdirSync(incompatibleRoot);
 fs.writeFileSync(incompatibleManifest, incompatiblePackage);
@@ -166,16 +173,39 @@ for (const flags of [[], ['--dry-run']]) {
     incompatible.status !== 1 ||
     !incompatible.stderr.includes('dependencies.@tiptap/core: 3.35.0') ||
     !incompatible.stderr.includes('optionalDependencies.@tiptap/react: latest') ||
+    !incompatible.stderr.includes('dependencies.mermaid: ^10.9.5') ||
+    !incompatible.stderr.includes(`range within ${requiredDependencies.mermaid}`) ||
+    !incompatible.stderr.includes('@tiptap/react: remove the optionalDependencies entry') ||
+    !incompatible.stderr.includes('lowlight: declare in dependencies or as a required peerDependency') ||
+    !incompatible.stderr.includes('radix-ui: declare in dependencies or as a required peerDependency') ||
     !incompatible.stderr.includes(`includes ${tiptapVersion}`)
   ) {
-    throw new Error('CLI did not report the incompatible Tiptap dependencies: ' + incompatible.stderr);
+    throw new Error('CLI did not report the incompatible runtime dependencies: ' + incompatible.stderr);
   }
   if (
     fs.existsSync(path.join(incompatibleRoot, targetPath)) ||
     fs.readFileSync(incompatibleManifest, 'utf8') !== incompatiblePackage
   ) {
-    throw new Error('incompatible Tiptap dependencies caused a partial install.');
+    throw new Error('incompatible runtime dependencies caused a partial install.');
   }
+}
+
+const libraryRoot = path.join(tmpRoot, 'library');
+fs.mkdirSync(libraryRoot);
+const libraryManifest = path.join(libraryRoot, 'package.json');
+fs.writeFileSync(libraryManifest, JSON.stringify({
+  name: 'smoke-copy-library',
+  peerDependencies: {'@tiptap/react': compatibleRange},
+  devDependencies: {'@tiptap/react': tiptapVersion},
+}));
+assertOk(run(['add', '--cwd', libraryRoot]), 'library with a required peer');
+const libraryPackage = JSON.parse(fs.readFileSync(libraryManifest, 'utf8'));
+if (
+  libraryPackage.peerDependencies['@tiptap/react'] !== compatibleRange ||
+  libraryPackage.devDependencies['@tiptap/react'] !== tiptapVersion ||
+  Object.hasOwn(libraryPackage.dependencies, '@tiptap/react')
+) {
+  throw new Error('required runtime peer or its local dev dependency was changed.');
 }
 
 const conflict = run(['add', '--cwd', tmpRoot, '--path', targetPath]);

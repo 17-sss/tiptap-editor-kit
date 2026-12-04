@@ -148,9 +148,16 @@ The dependency list is stored in `templates/tiptap-editor/dependencies.json` and
 - Extensions for code blocks, highlights, horizontal rules, images, links, lists, tables, text alignment, typography, and Markdown.
 - `radix-ui`, `lowlight`, `highlight.js`, and `mermaid` for editor controls and rich content rendering.
 
-Use Node.js 22.12 or later to install and build the generated editor with Mermaid 12. The source-copy CLI itself still supports Node.js 20 or later. If a consumer already declares Mermaid 11, upgrade that declaration separately; the CLI preserves it.
+Use Node.js 22.12 or later to install and build the generated editor with Mermaid 12. The source-copy CLI itself still supports Node.js 20 or later.
 
-When a dependency already exists in `dependencies`, `devDependencies`, `peerDependencies`, or `optionalDependencies`, the CLI preserves the declared version. For a required `@tiptap/*` package, the declaration must be a semver range that includes the template's pinned release. The CLI reports incompatible declarations before copying files or changing `package.json`. Keep the resolved Tiptap packages on the same release when installing.
+The CLI preserves compatible declarations. Required packages must be in
+`dependencies` or be non-optional peers for a library; a dev-only or optional
+declaration does not satisfy a runtime import. Tiptap declarations must include
+the template's pinned release. Other runtime ranges must stay within the
+supported range listed in the template (for example, an existing Mermaid 10 or
+11 declaration must be upgraded separately). The CLI reports conflicts before
+copying files or changing `package.json`. Keep resolved Tiptap packages on the
+same release when installing.
 
 ## Feature set
 

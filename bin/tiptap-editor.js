@@ -220,23 +220,37 @@ function dependencyExists(packageJson, dependencyName) {
   });
 }
 
-function assertCompatibleTiptapVersions(packageJson, dependencies) {
+function assertCompatibleRuntimeDependencies(packageJson, dependencies) {
   const conflicts = [];
 
   for (const [name, version] of Object.entries(dependencies)) {
-    if (!name.startsWith('@tiptap/')) continue;
+    const fields = packageDependencyFields.filter((field) =>
+      Object.hasOwn(packageJson[field] ?? {}, name),
+    );
+    if (!fields.length) continue;
 
-    for (const field of packageDependencyFields) {
-      const declared = packageJson[field]?.[name];
-      if (declared === undefined || semver.satisfies(version, declared)) continue;
-      conflicts.push(`  - ${field}.${name}: ${declared} (requires a range that includes ${version})`);
+    const isTiptap = name.startsWith('@tiptap/');
+    for (const field of fields) {
+      const declared = packageJson[field][name];
+      const compatible = typeof declared === 'string' && semver.validRange(declared) &&
+        (isTiptap ? semver.satisfies(version, declared) : semver.subset(declared, version));
+      if (compatible) continue;
+      const requirement = isTiptap ? `a range that includes ${version}` : `a range within ${version}`;
+      conflicts.push(`  - ${field}.${name}: ${declared} (requires ${requirement})`);
+    }
+
+    const optionalPeer = packageJson.peerDependenciesMeta?.[name]?.optional === true;
+    if (fields.includes('optionalDependencies')) {
+      conflicts.push(`  - ${name}: remove the optionalDependencies entry; the template requires it at runtime`);
+    } else if (!fields.includes('dependencies') && !(fields.includes('peerDependencies') && !optionalPeer)) {
+      conflicts.push(`  - ${name}: declare in dependencies or as a required peerDependency`);
     }
   }
 
   if (conflicts.length) {
     throw new Error(
-      `Incompatible Tiptap dependencies in package.json:\n${conflicts.join('\n')}\n` +
-        'Align the existing Tiptap packages with the template release and re-run the command. No files were changed.',
+      `Incompatible editor dependencies in package.json:\n${conflicts.join('\n')}\n` +
+        'Adjust the existing declarations and re-run the command. No files were changed.',
     );
   }
 }
@@ -325,7 +339,7 @@ function add(options) {
   const metadata = readDependencyMetadata();
   const packageJsonPath = resolvePackageJsonPath(cwd, targetRoot, options.packageJsonPath);
   const packageJson = readPackageJson(cwd, packageJsonPath);
-  assertCompatibleTiptapVersions(packageJson.json, metadata.dependencies);
+  assertCompatibleRuntimeDependencies(packageJson.json, metadata.dependencies);
   const additions = planPackageJsonMutation(packageJson.json, metadata);
   const nextPackageJson = applyPackageJsonMutation(packageJson.json, additions);
 
