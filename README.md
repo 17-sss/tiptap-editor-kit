@@ -18,8 +18,10 @@ The command copies editable editor source into the consumer project, adds missin
 From a consumer React project:
 
 ```sh
-npx --package git+ssh://git@github.com:<owner>/tiptap-editor.git tiptap-editor add
+npx --package git+ssh://git@github.com/OWNER/tiptap-editor.git tiptap-editor add
 ```
+
+Replace `OWNER` with the GitHub user or organization that owns the repository.
 
 Local development usage:
 
@@ -139,8 +141,8 @@ When a dependency already exists in `dependencies`, `devDependencies`, `peerDepe
 - Toolbar controls for history, headings, lists, blockquotes, code blocks, marks, colors, links, alignment, tables, images, callouts, and themes.
 - Runtime `ko` and `en` locale switching with partial label overrides.
 - Text color and highlight controls.
-- Link editing without browser prompts.
-- Image upload callbacks with file validation and base64 fallback.
+- Link editing and opening in a new tab.
+- Sequential image uploads with file validation, progress, cancellation, and a base64 fallback. Custom `onImageUpload` handlers can report progress and receive an `AbortSignal`.
 - Markdown paste handling.
 - Alignable images and tables.
 - Table actions and active-table decoration.
@@ -163,13 +165,13 @@ pnpm test
 
 ## Visual regression workflow
 
-Store generated screenshots and diffs under:
+Capture the desktop and mobile upload and link states with:
 
-```txt
-.artifacts/visual-regression/tiptap-editor/
+```sh
+TIPTAP_EDITOR_SMOKE_ARTIFACT_DIR="$PWD/.artifacts/visual-regression/tiptap-editor" pnpm smoke:vite
 ```
 
-Capture the editor at a fixed viewport and compare it with a versioned baseline before accepting visual changes.
+Use the same viewport when comparing screenshots across changes.
 
 ## Boundaries
 

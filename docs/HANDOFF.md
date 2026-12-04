@@ -6,19 +6,19 @@
 - Project ID: tiptap-editor
 - Repo Root: .
 - Branch: main
-- Last Updated: 2026-07-29T14:32:41+09:00
+- Last Updated: 2026-12-04T11:09:43+09:00
 - Updated By: Codex
 
 ## TL;DR
 
 - `tiptap-editor` is a private source-copy CLI/template for installing an editable React + Tiptap editor into another project.
 - Generated code is standalone and consumer-owned, with local icons, scoped native CSS, local labels, and explicit runtime dependencies.
-- The primary implementation is complete; remaining work is distribution testing, persistent visual regression coverage, and test-runner reliability.
+- The editor and source-copy workflow are implemented and verified. Browser smoke can capture desktop and mobile screenshots, and versioned visual baselines are still pending.
 
 ## Current Objective
 
 - Keep the generated editor portable, predictable, and easy to modify inside consumer projects.
-- Validate installation from a separate private consumer repository and preserve repeatable browser coverage for editor interactions.
+- Preserve repeatable verification of private Git installation and browser interactions.
 
 ## Current State
 
@@ -31,6 +31,7 @@
 - Icons are local React components exported through `templates/tiptap-editor/icons/index.ts`.
 - Labels support `ko` and `en` with runtime locale switching and partial overrides.
 - The editor supports tables, images, links, callouts, Markdown paste, code languages, Mermaid previews, themes, density scaling, and readonly modes.
+- Image uploads run in order and show file-level progress, cancellation, and errors. The link controls can open a URL in a new tab on desktop and mobile.
 - Toolbar-created code blocks keep their language menu inside the editor root, including readable hover styles in the light theme.
 
 ### In Progress
@@ -39,20 +40,15 @@
 
 ### Needs Confirmation
 
-- Installation through private Git SSH has not been verified from a separate consumer repository.
+- Verify content and image persistence in each project that adopts the editor.
 - Versioned visual regression screenshots and diff artifacts are not stored in this repository.
 
 ## Recent Changes
 
-- Change: editor namespace consistency
-  - Files: template source, CSS, smoke selectors, CLI output, and documentation.
-  - Details: editor classes and CSS variables consistently use the `tiptap-editor` namespace.
+- `5959f9c` adds image upload progress and cancellation, new-tab link opening, and browser regression coverage for editing, uploads, and responsive layout.
 - Change: code block language menu behavior
   - Files: `templates/tiptap-editor/components/CodeBlockNodeView.tsx`, `templates/tiptap-editor/TiptapEditor.css`, `scripts/smoke-vite.mjs`.
   - Details: toolbar-created code blocks resolve the menu portal from the editor root, and language items use dedicated hover and selected colors.
-- Change: CLI and package naming consistency
-  - Files: `package.json`, `bin/tiptap-editor.js`, smoke scripts, README, and handoff.
-  - Details: package, binary, examples, and help output consistently use `tiptap-editor`.
 
 ## Known Issues / Watch List
 
@@ -88,29 +84,26 @@
 - `pnpm smoke:vite`
 - `pnpm test`
 - Local copy test: `node bin/tiptap-editor.js add --cwd <consumer-root> --path <destination>`
-- Private Git usage: `npx --package git+ssh://git@github.com:<owner>/tiptap-editor.git tiptap-editor add`
+- Private Git usage: `npx --package git+ssh://git@github.com/OWNER/tiptap-editor.git tiptap-editor add`
+- Optional screenshot capture: `TIPTAP_EDITOR_SMOKE_ARTIFACT_DIR="$PWD/.artifacts/visual-regression/tiptap-editor" pnpm smoke:vite`
 
 ## Validation
 
 ### Checks Run
 
-- Searched the current tree, commit messages, historical paths, and every `main` tree for source-specific names and comparison-oriented terminology.
-- Ran `pnpm test` with an isolated Playwright browser cache.
-- Ran `node bin/tiptap-editor.js --help`.
+- Ran `pnpm test`, including the Vite build and Chromium smoke tests.
+- Installed from GitHub over SSH in a separate temporary consumer project and checked the copied source and dependency metadata.
 - Ran the strict handoff validator.
 
 ### Results
 
-- Current and historical searches returned no matches.
-- Template checks validated 75 copied source files, 23 external imports, and 22 dependencies.
-- Copy and Vite browser smoke tests passed.
-- CLI help and strict handoff validation passed.
+- Template checks validated 76 copied source files, 23 external imports, and 22 dependencies.
+- CLI copy, Vite build, browser smoke, and strict handoff validation passed.
 
 ## Next Actions
 
-1. Test private Git SSH installation from a separate consumer repository.
-2. Add persistent visual regression screenshots and diff artifacts.
-3. Consider isolating the Playwright browser cache inside `scripts/smoke-vite.mjs` for deterministic concurrent runs.
+1. When a consumer project is selected, verify its editor build and connect its content and image persistence.
+2. Add versioned desktop and mobile screenshots for repeatable visual comparisons.
 
 ## Resume Checklist
 
