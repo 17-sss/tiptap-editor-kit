@@ -355,6 +355,7 @@ export function useTiptapEditor({
   const internalEditor = useEditor({
     immediatelyRender: false,
     shouldRerenderOnTransaction: false,
+    injectCSS: false,
     autofocus,
     editable,
     extensions: tiptapEditorExtensions,

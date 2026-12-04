@@ -103,6 +103,60 @@ function smokeWithPlaywright(url) {
     await page.locator('.tiptap-editor-content table').waitFor({ timeout: 5000 });
     await page.locator('.tiptap-editor-content pre code.language-python').waitFor({ timeout: 5000 });
     await page.locator('.tiptap-editor-callout-node', { hasText: 'Callout smoke' }).waitFor({ timeout: 5000 });
+
+    const editor = root.locator('.ProseMirror');
+    const cssScope = await editor.evaluate((element) => {
+      const probe = document.createElement('div');
+      probe.className = 'ProseMirror ProseMirror-focused ProseMirror-hideselection';
+      probe.innerHTML = '<span>text</span><img class="ProseMirror-separator" width="16" height="16"><div class="ProseMirror-gapcursor"></div>';
+      const separator = probe.querySelector('.ProseMirror-separator');
+      const cursor = probe.querySelector('.ProseMirror-gapcursor');
+      const text = probe.querySelector('span');
+      const readStyles = () => ({
+        position: getComputedStyle(probe).position,
+        separatorWidth: getComputedStyle(separator).width,
+        gapCursor: getComputedStyle(cursor, '::after').borderTopStyle,
+        textCaretColor: getComputedStyle(text).caretColor,
+      });
+
+      document.body.append(probe);
+      const outside = readStyles();
+      element.closest('.tiptap-editor-root').append(probe);
+      const inside = readStyles();
+      const gapCursorFocused = getComputedStyle(cursor).display;
+      probe.classList.remove('ProseMirror-focused');
+      const gapCursorBlurred = getComputedStyle(cursor).display;
+      probe.remove();
+
+      return {
+        hasGlobalStyle: Boolean(document.head.querySelector('style[data-tiptap-style]')),
+        outside,
+        inside,
+        gapCursorFocused,
+        gapCursorBlurred,
+        editorWhiteSpace: getComputedStyle(element).whiteSpace,
+      };
+    });
+    if (
+      cssScope.hasGlobalStyle ||
+      cssScope.outside.position !== 'static' ||
+      cssScope.outside.separatorWidth !== '16px' ||
+      cssScope.outside.gapCursor !== 'none' ||
+      cssScope.outside.textCaretColor === 'rgba(0, 0, 0, 0)'
+    ) {
+      throw new Error('ProseMirror styles leaked outside the editor: ' + JSON.stringify(cssScope));
+    }
+    if (
+      cssScope.inside.separatorWidth !== '0px' ||
+      cssScope.inside.gapCursor !== 'solid' ||
+      cssScope.inside.textCaretColor !== 'rgba(0, 0, 0, 0)' ||
+      cssScope.gapCursorFocused !== 'block' ||
+      cssScope.gapCursorBlurred !== 'none' ||
+      cssScope.editorWhiteSpace !== 'break-spaces'
+    ) {
+      throw new Error('ProseMirror editing styles are missing inside the editor: ' + JSON.stringify(cssScope));
+    }
+
     await page.locator('.tiptap-code-copy-button').first().click();
 
     await page.locator('.tiptap-editor-content th').first().click();
@@ -217,7 +271,6 @@ function smokeWithPlaywright(url) {
     await assertOverlayKeyboardFocus('callout popover', page.getByTitle('콜아웃'), '.tiptap-editor-callout-control-panel');
     await assertOverlayKeyboardFocus('code language menu', root.locator('.ProseMirror .tiptap-editor-code-block-language-trigger').first(), '.tiptap-editor-code-block-language-content');
 
-    const editor = page.locator('.ProseMirror');
     await editor.click();
     await page.keyboard.press(process.platform === 'darwin' ? 'Meta+End' : 'Control+End');
     await page.keyboard.type(' standalone smoke');
@@ -780,7 +833,7 @@ server.stderr.on('data', (chunk) => {
 try {
   await waitForHttp(viteUrl);
   smokeWithPlaywright(viteUrl);
-  console.log('[smoke-vite] CLI package mutation, Vite build, editing, upload, responsive, and theme smoke passed.');
+  console.log('[smoke-vite] CLI package mutation, Vite build, CSS isolation, editing, upload, responsive, and theme smoke passed.');
 } catch (error) {
   throw new Error(`${error instanceof Error ? error.message : String(error)}\nVite output:\n${serverOutput}`);
 } finally {

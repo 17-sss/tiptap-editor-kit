@@ -67,6 +67,12 @@ export function Example() {
 }
 ```
 
+### Style isolation
+
+`TiptapEditor.css` includes the basic ProseMirror editing styles scoped to `.tiptap-editor-root`. The editor instance created by the template disables Tiptap's automatic CSS injection into `document.head`. If you pass in your own editor instance, set `injectCSS: false` on that instance too to avoid global rules.
+
+The template uses the regular DOM by default, so host CSS can still style elements inside the editor. A consumer that needs a Shadow DOM boundary must load `TiptapEditor.css` inside its shadow root.
+
 ### Locale labels
 
 The generated editor includes local `ko` and `en` label dictionaries:
