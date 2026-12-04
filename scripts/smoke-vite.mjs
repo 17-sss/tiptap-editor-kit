@@ -491,6 +491,51 @@ function smokeWithPlaywright(url) {
       await visualUploadItem.getByTitle('업로드 취소').click();
       await visualUploadItem.waitFor({ state: 'detached', timeout: 5000 });
     }
+
+    await page.setViewportSize({width: 1280, height: 900});
+    const editorChangeUrl = new URL('editor-change.html', ${JSON.stringify(url)}).href;
+    const changeEditor = page.locator('.tiptap-editor-root .ProseMirror');
+    const changeEvents = page.getByTestId('change-events');
+    await page.goto(editorChangeUrl + '?external');
+    await changeEditor.getByText('External', {exact: true}).click();
+    await page.keyboard.press('End');
+    await page.keyboard.insertText(' edited');
+    await changeEditor.getByText('External edited', {exact: true}).waitFor();
+    if (await changeEvents.textContent() !== JSON.stringify(['<p>External edited</p>']) ||
+        await page.getByTestId('external-update-count').textContent() !== '1') {
+      throw new Error('the external editor and template must each emit one change');
+    }
+
+    await page.goto(editorChangeUrl + '?echo');
+    await changeEditor.getByText('Seed', {exact: true}).click();
+    await page.keyboard.press('End');
+    await page.keyboard.insertText('!');
+    await page.getByRole('button', {name: 'Replace content'}).click();
+    await changeEditor.getByText('Reset', {exact: true}).click();
+    if (await changeEvents.textContent() !== JSON.stringify(['<p>Seed!</p>'])) {
+      throw new Error('the content prop or its echo should not emit an additional change');
+    }
+    await page.keyboard.press('Home');
+    await page.keyboard.press('Shift+End');
+    await page.keyboard.insertText('Seed!');
+    if (await changeEvents.textContent() !== JSON.stringify(['<p>Seed!</p>', '<p>Seed!</p>'])) {
+      throw new Error('a real edit after a content replacement must emit even when it matches an older edit');
+    }
+
+    await changeEditor.dispatchEvent('compositionstart');
+    await changeEditor.evaluate((element) => {
+      element.editor.commands.insertContent('한');
+      element.editor.commands.insertContent('글');
+    });
+    if (JSON.parse(await changeEvents.textContent()).length !== 2) {
+      throw new Error('an active IME composition emitted a partial change');
+    }
+    await changeEditor.dispatchEvent('compositionend');
+    await page.waitForFunction(() => {
+      const events = JSON.parse(document.querySelector('[data-testid="change-events"]').textContent);
+      return events.length === 3 && events[2] === '<p>Seed!한글</p>';
+    }, null, {timeout: 5000});
+
     await browser.close();
   `;
   const result = spawnSync(process.execPath, ['--input-type=module', '-e', script], {
@@ -509,6 +554,14 @@ fs.writeFileSync(path.join(sampleRoot, 'package.json'), `${JSON.stringify(packag
 fs.writeFileSync(
   path.join(sampleRoot, 'index.html'),
   '<style>html,body,#root{margin:0;min-width:0}main{box-sizing:border-box;width:100%}output{overflow-wrap:anywhere}</style><div id="root"></div><script type="module" src="/src/main.tsx"></script>\n',
+);
+fs.writeFileSync(
+  path.join(sampleRoot, 'editor-change.html'),
+  '<div id="root"></div><script type="module" src="/src/editor-change.tsx"></script>\n',
+);
+fs.copyFileSync(
+  path.join(repoRoot, 'scripts', 'fixtures', 'editor-change.tsx'),
+  path.join(sampleRoot, 'src', 'editor-change.tsx'),
 );
 fs.writeFileSync(
   path.join(sampleRoot, 'tsconfig.json'),

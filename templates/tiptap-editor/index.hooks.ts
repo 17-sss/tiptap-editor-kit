@@ -1,6 +1,7 @@
-import {useCallback, useEffect, useMemo, useRef, useState} from 'react';
+import {useCallback, useEffect, useRef, useState} from 'react';
 import type {CSSProperties} from 'react';
 
+import type {EditorEvents} from '@tiptap/core';
 import {Highlight} from '@tiptap/extension-highlight';
 import {HorizontalRule} from '@tiptap/extension-horizontal-rule';
 import {Link} from '@tiptap/extension-link';
@@ -231,18 +232,6 @@ function getEditorContentSyncKeys(editor: Editor) {
   return new Set([getContentSyncKey(editor.getHTML()), getContentSyncKey(editor.getJSON())]);
 }
 
-function getEditorChangeKey(editor: Editor) {
-  return JSON.stringify(editor.getJSON());
-}
-
-function requestEditorFrame(callback: () => void) {
-  if (typeof window === 'undefined') {
-    setTimeout(callback, 0);
-    return;
-  }
-  window.requestAnimationFrame(callback);
-}
-
 const tiptapEditorExtensions = [
   StarterKit.configure({
     codeBlock: false,
@@ -302,11 +291,13 @@ const tiptapEditorExtensions = [
   PasteMarkdown,
 ];
 
-const tiptapEditorAttributes = {
-  autocomplete: 'off',
-  autocorrect: 'off',
-  autocapitalize: 'off',
-  'aria-label': 'Rich text editor content area',
+const tiptapEditorProps = {
+  attributes: {
+    autocomplete: 'off',
+    autocorrect: 'off',
+    autocapitalize: 'off',
+    'aria-label': 'Rich text editor content area',
+  },
 };
 
 interface UseTiptapEditorProps extends Pick<
@@ -345,10 +336,6 @@ export function useTiptapEditor({
   const lastSelectionRef = useRef<TiptapSelectionRange | null>(null);
   const lastExternalContentKeyRef = useRef(getContentSyncKey(content));
   const onChangeRef = useRef(onChange);
-  const isComposingRef = useRef(false);
-  const pendingCompositionEditorRef = useRef<Editor | null>(null);
-  const lastEmittedChangeKeyRef = useRef<string | null>(null);
-  const emitEditorChangeRef = useRef<(editor: Editor) => void>(() => undefined);
   const imageUploadIdRef = useRef(0);
   const imageUploadQueueRef = useRef<QueuedImageUpload[]>([]);
   const imageUploadProcessingRef = useRef(false);
@@ -359,44 +346,6 @@ export function useTiptapEditor({
 
   onChangeRef.current = onChange;
 
-  const emitEditorChange = (editor: Editor) => {
-    const changeKey = getEditorChangeKey(editor);
-    if (lastEmittedChangeKeyRef.current === changeKey) return;
-
-    lastEmittedChangeKeyRef.current = changeKey;
-    onChangeRef.current?.({
-      editor,
-      html: editor.getHTML(),
-      json: editor.getJSON(),
-    });
-  };
-  emitEditorChangeRef.current = emitEditorChange;
-
-  const editorProps = useMemo(
-    () => ({
-      attributes: tiptapEditorAttributes,
-      handleDOMEvents: {
-        compositionstart: () => {
-          isComposingRef.current = true;
-          return false;
-        },
-        compositionend: () => {
-          isComposingRef.current = false;
-          const editor = pendingCompositionEditorRef.current;
-          if (!editor) return false;
-
-          requestEditorFrame(() => {
-            if (pendingCompositionEditorRef.current !== editor) return;
-            pendingCompositionEditorRef.current = null;
-            emitEditorChangeRef.current(editor);
-          });
-          return false;
-        },
-      },
-    }),
-    [],
-  );
-
   const internalEditor = useEditor({
     immediatelyRender: false,
     shouldRerenderOnTransaction: false,
@@ -404,14 +353,7 @@ export function useTiptapEditor({
     editable,
     extensions: tiptapEditorExtensions,
     content: normalizeTiptapContent(content),
-    editorProps,
-    onUpdate: ({editor}) => {
-      if (isComposingRef.current) {
-        pendingCompositionEditorRef.current = editor;
-        return;
-      }
-      emitEditorChangeRef.current(editor);
-    },
+    editorProps: tiptapEditorProps,
   });
 
   const editor = externalEditor ?? internalEditor;
@@ -984,6 +926,59 @@ export function useTiptapEditor({
       return () => {
         editor.off('selectionUpdate', updateSelection);
         editor.off('transaction', updateSelection);
+      };
+    },
+    [editor],
+  );
+
+  useEffect(
+    function watchEditorChanges() {
+      if (!editor || editor.isDestroyed) return;
+
+      const dom = editor.view.dom;
+      let composing = false;
+      let frame: number | null = null;
+      let pendingDoc: Editor['state']['doc'] | null = null;
+
+      const emitChange = () =>
+        onChangeRef.current?.({editor, html: editor.getHTML(), json: editor.getJSON()});
+
+      const handleUpdate = ({transaction, appendedTransactions}: EditorEvents['update']) => {
+        if (!transaction.docChanged && !appendedTransactions.some((tr) => tr.docChanged)) return;
+        if (composing || frame !== null) {
+          pendingDoc = editor.state.doc;
+          return;
+        }
+        emitChange();
+      };
+
+      const startComposition = () => {
+        composing = true;
+        if (frame !== null) window.cancelAnimationFrame(frame);
+        frame = null;
+      };
+
+      const endComposition = () => {
+        composing = false;
+        if (frame !== null) window.cancelAnimationFrame(frame);
+        frame = window.requestAnimationFrame(() => {
+          frame = null;
+          // Do not emit a silent content replacement that superseded this composition.
+          const shouldEmit = !editor.isDestroyed && pendingDoc === editor.state.doc;
+          pendingDoc = null;
+          if (shouldEmit) emitChange();
+        });
+      };
+
+      editor.on('update', handleUpdate);
+      dom.addEventListener('compositionstart', startComposition, true);
+      dom.addEventListener('compositionend', endComposition, true);
+
+      return () => {
+        editor.off('update', handleUpdate);
+        dom.removeEventListener('compositionstart', startComposition, true);
+        dom.removeEventListener('compositionend', endComposition, true);
+        if (frame !== null) window.cancelAnimationFrame(frame);
       };
     },
     [editor],
