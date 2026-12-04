@@ -3,6 +3,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import process from 'node:process';
 import {fileURLToPath} from 'node:url';
+import semver from 'semver';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -205,6 +206,27 @@ function dependencyExists(packageJson, dependencyName) {
   });
 }
 
+function assertCompatibleTiptapVersions(packageJson, dependencies) {
+  const conflicts = [];
+
+  for (const [name, version] of Object.entries(dependencies)) {
+    if (!name.startsWith('@tiptap/')) continue;
+
+    for (const field of packageDependencyFields) {
+      const declared = packageJson[field]?.[name];
+      if (declared === undefined || semver.satisfies(version, declared)) continue;
+      conflicts.push(`  - ${field}.${name}: ${declared} (requires a range that includes ${version})`);
+    }
+  }
+
+  if (conflicts.length) {
+    throw new Error(
+      `Incompatible Tiptap dependencies in package.json:\n${conflicts.join('\n')}\n` +
+        'Align the existing Tiptap packages with the template release and re-run the command. No files were changed.',
+    );
+  }
+}
+
 function sortObjectKeys(value) {
   return Object.fromEntries(Object.entries(value).sort(([left], [right]) => left.localeCompare(right)));
 }
@@ -289,6 +311,7 @@ function add(options) {
   const metadata = readDependencyMetadata();
   const packageJsonPath = resolvePackageJsonPath(cwd, targetRoot, options.packageJsonPath);
   const packageJson = readPackageJson(cwd, packageJsonPath);
+  assertCompatibleTiptapVersions(packageJson.json, metadata.dependencies);
   const additions = planPackageJsonMutation(packageJson.json, metadata);
   const nextPackageJson = applyPackageJsonMutation(packageJson.json, additions);
 

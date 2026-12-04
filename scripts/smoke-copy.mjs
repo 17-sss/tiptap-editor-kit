@@ -8,6 +8,11 @@ const tmpRoot = path.join(repoRoot, '.tmp', 'smoke-copy');
 const bin = path.join(repoRoot, 'bin', 'tiptap-editor.js');
 const templateRoot = path.join(repoRoot, 'templates', 'tiptap-editor');
 const targetPath = 'src/components/TiptapEditor';
+const requiredDependencies = JSON.parse(
+  fs.readFileSync(path.join(templateRoot, 'dependencies.json'), 'utf8'),
+).dependencies;
+const tiptapVersion = requiredDependencies['@tiptap/core'];
+const compatibleRange = `^${tiptapVersion}`;
 
 function run(args, options = {}) {
   return spawnSync(process.execPath, [bin, ...args], {
@@ -43,7 +48,7 @@ fs.writeFileSync(
       name: 'smoke-copy-target',
       type: 'module',
       dependencies: {
-        '@tiptap/react': '^3.99.0',
+        '@tiptap/react': compatibleRange,
       },
     },
     null,
@@ -69,10 +74,7 @@ if (JSON.stringify(expectedFiles) !== JSON.stringify(copiedFiles)) {
 }
 
 const packageJson = JSON.parse(fs.readFileSync(path.join(tmpRoot, 'package.json'), 'utf8'));
-const requiredDependencies = JSON.parse(
-  fs.readFileSync(path.join(templateRoot, 'dependencies.json'), 'utf8'),
-).dependencies;
-if (packageJson.dependencies['@tiptap/react'] !== '^3.99.0') {
+if (packageJson.dependencies['@tiptap/react'] !== compatibleRange) {
   throw new Error('existing dependency version was overwritten.');
 }
 for (const dependencyName of Object.keys(requiredDependencies)) {
@@ -98,7 +100,7 @@ fs.writeFileSync(
       name: '@smoke/admin',
       type: 'module',
       dependencies: {
-        '@tiptap/react': '^3.88.0',
+        '@tiptap/react': tiptapVersion,
       },
     },
     null,
@@ -115,12 +117,40 @@ const monorepoAppPackageJson = JSON.parse(fs.readFileSync(path.join(monorepoAppR
 if (monorepoPackageJson.dependencies || monorepoPackageJson.devDependencies) {
   throw new Error('monorepo root package.json was mutated instead of the target app package.json.');
 }
-if (monorepoAppPackageJson.dependencies['@tiptap/react'] !== '^3.88.0') {
+if (monorepoAppPackageJson.dependencies['@tiptap/react'] !== tiptapVersion) {
   throw new Error('nested package existing dependency version was overwritten.');
 }
 for (const dependencyName of Object.keys(requiredDependencies)) {
   if (!monorepoAppPackageJson.dependencies[dependencyName]) {
     throw new Error(`nested package is missing dependency: ${dependencyName}`);
+  }
+}
+
+const incompatibleRoot = path.join(tmpRoot, 'incompatible');
+const incompatibleManifest = path.join(incompatibleRoot, 'package.json');
+const incompatiblePackage = JSON.stringify({
+  private: true,
+  dependencies: {'@tiptap/core': '3.35.0'},
+  optionalDependencies: {'@tiptap/react': 'latest'},
+});
+fs.mkdirSync(incompatibleRoot);
+fs.writeFileSync(incompatibleManifest, incompatiblePackage);
+
+for (const flags of [[], ['--dry-run']]) {
+  const incompatible = run(['add', '--cwd', incompatibleRoot, ...flags]);
+  if (
+    incompatible.status !== 1 ||
+    !incompatible.stderr.includes('dependencies.@tiptap/core: 3.35.0') ||
+    !incompatible.stderr.includes('optionalDependencies.@tiptap/react: latest') ||
+    !incompatible.stderr.includes(`includes ${tiptapVersion}`)
+  ) {
+    throw new Error('CLI did not report the incompatible Tiptap dependencies: ' + incompatible.stderr);
+  }
+  if (
+    fs.existsSync(path.join(incompatibleRoot, targetPath)) ||
+    fs.readFileSync(incompatibleManifest, 'utf8') !== incompatiblePackage
+  ) {
+    throw new Error('incompatible Tiptap dependencies caused a partial install.');
   }
 }
 

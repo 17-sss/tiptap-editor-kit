@@ -26,6 +26,7 @@ Replace `OWNER` with the GitHub user or organization that owns the repository.
 Local development usage:
 
 ```sh
+pnpm install
 node ./bin/tiptap-editor.js add \
   --cwd ../consumer-app \
   --path src/components/TiptapEditor
@@ -133,7 +134,7 @@ The dependency list is stored in `templates/tiptap-editor/dependencies.json` and
 - Extensions for code blocks, highlights, horizontal rules, images, links, lists, tables, text alignment, typography, and Markdown.
 - `radix-ui`, `lowlight`, `highlight.js`, and `mermaid` for editor controls and rich content rendering.
 
-When a dependency already exists in `dependencies`, `devDependencies`, `peerDependencies`, or `optionalDependencies`, the CLI preserves the declared version.
+When a dependency already exists in `dependencies`, `devDependencies`, `peerDependencies`, or `optionalDependencies`, the CLI preserves the declared version. For a required `@tiptap/*` package, the declaration must be a semver range that includes the template's pinned release. The CLI reports incompatible declarations before copying files or changing `package.json`. Keep the resolved Tiptap packages on the same release when installing.
 
 ## Feature set
 
