@@ -103,6 +103,8 @@ function smokeWithPlaywright(url) {
     await root.waitFor({ timeout: 10000 });
     await page.locator('.tiptap-editor-toolbar').waitFor({ timeout: 5000 });
     await page.locator('.tiptap-editor-content h1', { hasText: 'Editor smoke' }).waitFor({ timeout: 5000 });
+    await page.locator('.ProseMirror [data-type="inline-math"] math msup').waitFor({timeout: 5000});
+    await page.locator('.ProseMirror [data-type="block-math"] math mfrac').waitFor({timeout: 5000});
     await page.locator('.tiptap-editor-content table').waitFor({ timeout: 5000 });
     await page.locator('.tiptap-editor-content pre code.language-python').waitFor({ timeout: 5000 });
     await page.locator('.tiptap-editor-callout-node', { hasText: 'Callout smoke' }).waitFor({ timeout: 5000 });
@@ -975,7 +977,7 @@ if (smokeArtifactDir) fs.mkdirSync(smokeArtifactDir, {recursive: true});
 fs.writeFileSync(path.join(sampleRoot, 'package.json'), `${JSON.stringify(packageJson, null, 2)}\n`);
 fs.writeFileSync(
   path.join(sampleRoot, 'index.html'),
-  '<style>html,body,#root{margin:0;min-width:0}main{box-sizing:border-box;width:100%}output{overflow-wrap:anywhere}</style><div id="root"></div><script type="module" src="/src/main.tsx"></script>\n',
+  '<!doctype html><meta name="viewport" content="width=device-width, initial-scale=1"><style>html,body,#root{margin:0;min-width:0}main{box-sizing:border-box;width:100%}output{overflow-wrap:anywhere}</style><div id="root"></div><script type="module" src="/src/main.tsx"></script>\n',
 );
 fs.writeFileSync(
   path.join(sampleRoot, 'editor-lifecycle.html'),

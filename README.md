@@ -98,6 +98,7 @@ Markdown import recognizes inline math (`$...$` and `\(...\)`) and standalone
 block math (`$$...$$` and `\[...\]`). Code blocks and inline code remain literal.
 Open **Insert options > Insert formula** to add a formula. Click an existing
 formula, or select it and press `Enter`, to edit it with a live KaTeX preview.
+Use `<!doctype html>` on the host page so KaTeX runs in standards mode.
 The editor stores LaTeX in the document. The `onChange.html` fragment uses
 `data-latex`; the document toolbar's HTML file includes rendered MathML.
 
