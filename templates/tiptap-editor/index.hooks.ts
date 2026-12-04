@@ -15,6 +15,7 @@ import {Typography} from '@tiptap/extension-typography';
 import {Selection} from '@tiptap/extensions';
 import {Markdown} from '@tiptap/markdown';
 import {NodeSelection} from '@tiptap/pm/state';
+import {CellSelection} from '@tiptap/pm/tables';
 import {liftTarget} from '@tiptap/pm/transform';
 import {useEditor, useEditorState, type Editor} from '@tiptap/react';
 import {StarterKit} from '@tiptap/starter-kit';
@@ -145,12 +146,11 @@ export function useFixedInEditorArea(enabled: boolean) {
   return {rootRef, floatingElementRef, floatingStyle};
 }
 
-interface TiptapSelectionRange {
-  from: number;
-  to: number;
-  type: 'node' | 'text';
-  nodeType?: string;
-}
+type TiptapSelectionRange = {from: number; to: number} & (
+  | {type: 'node'; nodeType: string}
+  | {type: 'cell'; anchorCell: number; headCell: number}
+  | {type: 'text'}
+);
 
 interface TiptapEditorErrorMessages {
   imageUploadMaxCount: string;
@@ -166,6 +166,9 @@ function getCurrentSelectionRange(editor: Editor): TiptapSelectionRange {
 
   if (selection instanceof NodeSelection) {
     return {from, to, type: 'node', nodeType: selection.node.type.name};
+  }
+  if (selection instanceof CellSelection) {
+    return {from, to, type: 'cell', anchorCell: selection.$anchorCell.pos, headCell: selection.$headCell.pos};
   }
 
   return {from, to, type: 'text'};
@@ -186,6 +189,9 @@ function restoreEditorSelection(editor: Editor, selection: TiptapSelectionRange 
   if (!isSelectionRangeInDocument(editor, selection)) return command;
 
   if (selection.type === 'node') return command.setNodeSelection(selection.from);
+  if (selection.type === 'cell') {
+    return command.setCellSelection({anchorCell: selection.anchorCell, headCell: selection.headCell});
+  }
 
   return command.setTextSelection({from: selection.from, to: selection.to});
 }

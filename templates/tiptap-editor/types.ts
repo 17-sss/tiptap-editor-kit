@@ -257,6 +257,7 @@ export interface TiptapEditorState {
   alignment: TiptapTextAlign | null;
   linkHref: string;
   isTableActive: boolean;
+  canMergeOrSplitCells: boolean;
   canUndo: boolean;
   canRedo: boolean;
   canEdit: boolean;

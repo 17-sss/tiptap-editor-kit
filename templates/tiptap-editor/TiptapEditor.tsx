@@ -332,7 +332,7 @@ export const TiptapEditor = forwardRef<HTMLDivElement, TiptapEditorProps>(functi
       key: 'merge-or-split',
       label: t('table.mergeOrSplit'),
       icon: <MergeCellsIcon aria-hidden="true" />,
-      disabled: tableActionDisabled,
+      disabled: tableActionDisabled || !editorState.canMergeOrSplitCells,
       onSelect: () => commands.runTableAction('mergeOrSplit'),
     },
     {

@@ -244,6 +244,36 @@ function smokeWithPlaywright(url) {
 
     await resetSample();
     const initialParagraph = page.locator('.ProseMirror p', { hasText: 'Initial paragraph' }).first();
+    const tableCells = page.locator('.ProseMirror tbody td');
+    const tableMenu = page.getByTitle('표').nth(1);
+    const mergeOrSplit = page.getByRole('menuitem', {name: '셀 병합/분할'});
+    await tableCells.first().click();
+    await tableMenu.click();
+    if (!(await mergeOrSplit.isDisabled())) {
+      throw new Error('merge/split should be disabled in a single unmerged cell');
+    }
+    await page.keyboard.press('Escape');
+    const firstCell = await tableCells.first().boundingBox();
+    const secondCell = await tableCells.last().boundingBox();
+    await page.mouse.move(firstCell.x + firstCell.width / 2, firstCell.y + firstCell.height / 2);
+    await page.mouse.down();
+    await page.mouse.move(secondCell.x + secondCell.width / 2, secondCell.y + secondCell.height / 2, {steps: 8});
+    await page.mouse.up();
+    await page.locator('.ProseMirror td.selectedCell').nth(1).waitFor({timeout: 5000});
+    await tableMenu.click();
+    await mergeOrSplit.click();
+    const mergedCell = page.locator('.ProseMirror td[colspan="2"]');
+    await mergedCell.waitFor({timeout: 5000});
+    const mergedText = await mergedCell.textContent();
+    if (!mergedText.includes('Table') || !mergedText.includes('Rich node')) {
+      throw new Error('merging dropped content from the selected cells');
+    }
+    await mergedCell.click();
+    await tableMenu.click();
+    await mergeOrSplit.click();
+    await tableCells.nth(1).waitFor({timeout: 5000});
+
+    await resetSample();
     await selectNodeContents(initialParagraph);
     await page.getByTitle('기울임').click();
     await page.getByTitle('취소선').click();

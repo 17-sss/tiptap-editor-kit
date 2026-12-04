@@ -158,6 +158,7 @@ export function deriveTiptapEditorState(editor: Editor | null): TiptapEditorStat
     alignment: alignment ?? null,
     linkHref: (editor.getAttributes('link').href as string | undefined) ?? '',
     isTableActive: isTiptapTableActive(editor),
+    canMergeOrSplitCells: editor.can().mergeOrSplit?.() ?? false,
     canUndo: editor.can().chain().focus().undo().run(),
     canRedo: editor.can().chain().focus().redo().run(),
     canEdit: editor.isEditable,
