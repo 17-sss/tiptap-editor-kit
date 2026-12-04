@@ -1,4 +1,4 @@
-import {CSSProperties, FormEvent, MouseEvent, PointerEvent, ReactNode} from 'react';
+import type {CSSProperties, FormEvent, MouseEvent, PointerEvent, ReactNode} from 'react';
 
 import {HighlighterIcon, ClearIcon} from '../icons';
 

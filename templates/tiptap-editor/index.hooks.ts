@@ -15,7 +15,7 @@ import {Selection} from '@tiptap/extensions';
 import {Markdown} from '@tiptap/markdown';
 import {NodeSelection} from '@tiptap/pm/state';
 import {liftTarget} from '@tiptap/pm/transform';
-import {Editor, useEditor, useEditorState} from '@tiptap/react';
+import {useEditor, useEditorState, type Editor} from '@tiptap/react';
 import {StarterKit} from '@tiptap/starter-kit';
 
 import {emptyTiptapEditorState, TIPTAP_UPLOAD_LIMIT} from './constants';
@@ -38,7 +38,7 @@ import {
   toTiptapCodeBlockLanguage,
 } from './functions';
 import {tiptapEditorLowlight} from './lowlight';
-import {
+import type {
   TiptapCalloutBorderWidth,
   TiptapCodeBlockLanguage,
   TiptapCustomBlockType,

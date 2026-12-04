@@ -1,4 +1,5 @@
-import {ChangeEvent, ClipboardEvent, CSSProperties, DragEvent, MouseEvent, forwardRef, useCallback} from 'react';
+import {forwardRef, useCallback} from 'react';
+import type {ChangeEvent, ClipboardEvent, CSSProperties, DragEvent, MouseEvent} from 'react';
 
 export type {
   TiptapEditorChangePayload,

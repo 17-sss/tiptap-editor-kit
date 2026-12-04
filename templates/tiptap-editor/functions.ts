@@ -1,4 +1,4 @@
-import {Editor, JSONContent} from '@tiptap/react';
+import type {Editor, JSONContent} from '@tiptap/react';
 import {
   TIPTAP_CALLOUT_BORDER_WIDTH_OPTIONS,
   TIPTAP_CODE_BLOCK_LANGUAGE_OPTIONS,
@@ -9,7 +9,7 @@ import {
   TIPTAP_TEXT_ALIGNS,
   emptyTiptapEditorState,
 } from './constants';
-import {
+import type {
   TiptapCalloutBorderWidth,
   TiptapCodeBlockLanguage,
   TiptapEditorState,

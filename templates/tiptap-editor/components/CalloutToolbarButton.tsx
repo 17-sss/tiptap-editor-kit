@@ -1,11 +1,11 @@
-import {
+import {useRef} from 'react';
+import type {
   CSSProperties,
   ChangeEvent,
   FormEvent,
   MouseEvent,
   PointerEvent,
   ReactNode,
-  useRef,
 } from 'react';
 
 import {Popover} from 'radix-ui';
@@ -13,7 +13,7 @@ import {ClearIcon} from '../icons';
 
 import {cx, makeRecipe} from '../utils';
 
-import {TiptapCalloutBorderWidth} from '../types';
+import type {TiptapCalloutBorderWidth} from '../types';
 
 interface CalloutBorderWidthOption {
   label: string;

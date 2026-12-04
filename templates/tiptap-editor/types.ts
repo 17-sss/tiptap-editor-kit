@@ -1,6 +1,6 @@
-import {ComponentPropsWithRef, CSSProperties, ReactNode} from 'react';
+import type {ComponentPropsWithRef, CSSProperties, ReactNode} from 'react';
 
-import {Editor, EditorContentProps, JSONContent} from '@tiptap/react';
+import type {Editor, EditorContentProps, JSONContent} from '@tiptap/react';
 
 export type TiptapEditorTheme = 'light' | 'dark';
 export type TiptapEditorLocale = 'ko' | 'en';

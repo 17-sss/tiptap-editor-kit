@@ -1,11 +1,11 @@
-import {MouseEvent, ReactNode} from 'react';
+import type {MouseEvent, ReactNode} from 'react';
 
 import {DropdownMenu} from 'radix-ui';
 import {ChevronDownIcon} from '../icons';
 
 import {cx, makeRecipe} from '../utils';
 
-import {ToolbarMenuItem} from '../types';
+import type {ToolbarMenuItem} from '../types';
 import {ToolbarButton} from './ToolbarButton';
 
 interface ToolbarDropdownProps {

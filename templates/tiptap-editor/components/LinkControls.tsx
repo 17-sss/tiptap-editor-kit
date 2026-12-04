@@ -1,5 +1,5 @@
 import {cx, makeRecipe} from '../utils';
-import {ChangeEvent, KeyboardEvent, ReactElement} from 'react';
+import type {ChangeEvent, KeyboardEvent, ReactElement} from 'react';
 
 import {Popover} from 'radix-ui';
 

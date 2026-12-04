@@ -1,14 +1,15 @@
-import {MouseEvent, useCallback, useEffect, useRef, useState} from 'react';
+import {useCallback, useEffect, useRef, useState} from 'react';
+import type {MouseEvent} from 'react';
 
 import {CheckIcon, RadixChevronDownIcon as ChevronDownIcon} from '../icons';
-import {NodeViewContent, NodeViewProps, NodeViewWrapper} from '@tiptap/react';
+import {NodeViewContent, NodeViewWrapper, type NodeViewProps} from '@tiptap/react';
 import {DropdownMenu} from 'radix-ui';
 
 import {useTiptapTranslation} from '../labels';
 import {TIPTAP_CODE_BLOCK_LANGUAGE_OPTIONS} from '../constants';
 import {copyTextToClipboard, toTiptapCodeBlockLanguage} from '../functions';
 import {getTiptapCodeControlDynamicValues} from '../palette';
-import {TiptapCodeBlockLanguage} from '../types';
+import type {TiptapCodeBlockLanguage} from '../types';
 import {MermaidPreview} from './MermaidPreview';
 
 type CopyState = 'idle' | 'success' | 'failure';

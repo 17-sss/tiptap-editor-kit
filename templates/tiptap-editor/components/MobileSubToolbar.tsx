@@ -1,9 +1,9 @@
 import {cx, makeRecipe} from '../utils';
-import {ChangeEvent} from 'react';
+import type {ChangeEvent} from 'react';
 
 import {ArrowLeftIcon} from '../icons';
 
-import {LinkControls, LinkControlsLabels} from './LinkControls';
+import {LinkControls, type LinkControlsLabels} from './LinkControls';
 import {ToolbarButton} from './ToolbarButton';
 import {ToolbarSeparator} from './ToolbarSeparator';
 

@@ -1,4 +1,4 @@
-import {ButtonHTMLAttributes, MouseEvent, ReactNode} from 'react';
+import type {ButtonHTMLAttributes, MouseEvent, ReactNode} from 'react';
 
 import {cx, makeRecipe} from '../utils';
 

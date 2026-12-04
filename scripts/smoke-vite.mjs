@@ -527,6 +527,7 @@ fs.writeFileSync(
         module: 'ESNext',
         moduleResolution: 'Bundler',
         isolatedModules: true,
+        verbatimModuleSyntax: true,
         noEmit: true,
         jsx: 'react-jsx',
       },

@@ -1,10 +1,10 @@
 import {cx, makeRecipe} from '../utils';
-import {ChangeEvent} from 'react';
+import type {ChangeEvent} from 'react';
 
 import {Popover} from 'radix-ui';
 import {LinkIcon} from '../icons';
 
-import {LinkControls, LinkControlsLabels} from './LinkControls';
+import {LinkControls, type LinkControlsLabels} from './LinkControls';
 import {ToolbarButton} from './ToolbarButton';
 
 interface LinkPopoverProps {
