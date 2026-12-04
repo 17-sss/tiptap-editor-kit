@@ -20,6 +20,53 @@ const roundTripSource = [
 
 const snapshot = (editor) => editor.evaluate(({editor: instance}) => ({html: instance.getHTML(), json: instance.getJSON()}));
 
+async function checkDocumentCodecs(editor) {
+  const result = await editor.evaluate(async ({editor: instance}) => {
+    const {readDocumentFile, serializeDocumentFile, parseDocumentFile} = await import('/src/components/TiptapEditor/documentFiles.ts');
+    const original = instance.getJSON();
+    const roundTrips = {};
+    for (const [format, fileName] of [['json', 'Notes.JSON'], ['html', 'Notes.htm'], ['markdown', 'Notes.markdown']]) {
+      const source = serializeDocumentFile(instance, format, fileName);
+      const loaded = await readDocumentFile(instance, new File(['\uFEFF', source], fileName));
+      roundTrips[format] = loaded;
+      if (format === 'html') {
+        const standalone = new DOMParser().parseFromString(source, 'text/html');
+        roundTrips.mathInHtml = standalone.querySelectorAll('math').length;
+        roundTrips.title = standalone.title;
+      }
+    }
+    const sanitized = parseDocumentFile(instance, 'html', '<h1>Imported</h1><callout><p>Note</p></callout><style>p{display:none}</style><iframe title="external"></iframe>');
+    const errors = [];
+    for (const [name, content] of [['fake.png', '# Ignored'], ['invalid.json', '{"type":"paragraph"}'], ['broken.html', new Uint8Array([255])]]) {
+      try {
+        await readDocumentFile(instance, new File([content], name));
+      } catch (error) {
+        errors.push(error.name);
+      }
+    }
+    return {original, roundTrips, sanitized, errors};
+  });
+  assert.deepEqual(result.roundTrips.json.content, result.original);
+  assert.deepEqual(result.roundTrips.html.content, result.original);
+  assert.equal(result.roundTrips.mathInHtml, 4);
+  assert.equal(result.roundTrips.title, 'Notes.htm');
+  assert.deepEqual(result.sanitized.content.map((node) => node.type), ['heading', 'callout']);
+  assert.equal(result.errors.length, 3);
+
+  function* walk(node) {
+    yield node;
+    for (const child of node.content ?? []) yield* walk(child);
+  }
+  const markdownNodes = Array.from(walk(result.roundTrips.markdown.content));
+  assert.deepEqual(markdownNodes.filter((node) => node.type.endsWith('Math')).map((node) => node.attrs.latex), ['x^2', 'y+1', '\\frac{a}{b}', 'z^2']);
+  assert.deepEqual(markdownNodes.filter((node) => node.type === 'taskItem').map((node) => node.attrs.checked), [true, false]);
+  assert.equal(markdownNodes.filter((node) => node.type === 'tableRow').length, 2);
+  assert.equal(markdownNodes.filter((node) => node.type === 'hardBreak').length, 1);
+  assert.ok(markdownNodes.some((node) => node.type === 'text' && node.text.includes('$MFT and $FILE_NAME. Price: $10 or $20.')));
+  assert.ok(markdownNodes.some((node) => node.marks?.some((mark) => mark.type === 'link' && mark.attrs.href === '/guide')));
+  assert.ok(markdownNodes.some((node) => node.type === 'codeBlock' && node.attrs.language === 'bash' && node.content[0].text === "printf '%s' '$& $$'"));
+}
+
 async function copyMarkdown(page, source) {
   const field = page.getByLabel('Markdown source', {exact: true});
   await field.fill(source);
@@ -29,6 +76,7 @@ async function copyMarkdown(page, source) {
 }
 
 async function verifyReopen(page, editor, expected) {
+  await page.waitForFunction((html) => document.querySelector('[data-testid="markdown-html"]')?.textContent === html, expected.html);
   assert.equal(await page.getByTestId('markdown-html').textContent(), expected.html);
   assert.deepEqual(JSON.parse(await page.getByTestId('markdown-json').textContent()), expected.json);
   await page.getByRole('button', {name: 'Save HTML and JSON'}).click();
@@ -63,6 +111,7 @@ async function checkPasteAndReopen(page, editor, fileButton, fixture) {
   assert.equal(await tasks.nth(0).isChecked(), true);
   assert.equal(await tasks.nth(1).isChecked(), false);
   assert.equal(await editor.locator('pre code.language-bash').textContent(), "printf '%s' '$& $$'");
+  await checkDocumentCodecs(editor);
   await verifyReopen(page, editor, imported);
 
   await newDocument();
