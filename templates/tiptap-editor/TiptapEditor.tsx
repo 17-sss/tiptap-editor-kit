@@ -29,7 +29,6 @@ import {
   LuBold as BoldIcon,
   LuCode as CodeBlockIcon,
   LuCodeXml as Code2Icon,
-  FileUpIcon,
   LuHeading as HeadingIcon,
   LuImagePlus as ImagePlusIcon,
   LuItalic as ItalicIcon,
@@ -68,13 +67,12 @@ import {EditorEditabilityContext} from './components/EditorEditabilityContext';
 import {DocumentToolbar} from './components/DocumentToolbar';
 import {LinkPopover} from './components/LinkPopover';
 import {ImageUploadStatusList} from './components/ImageUploadStatusList';
-import {MarkdownPasteButton} from './components/MarkdownPasteButton';
 import {MathToolbarButton} from './components/MathToolbarButton';
 import {MobileSubToolbar} from './components/MobileSubToolbar';
 import {ToolbarButton} from './components/ToolbarButton';
 import {ToolbarDropdown} from './components/ToolbarDropdown';
 import {ToolbarSeparator} from './components/ToolbarSeparator';
-import {useMarkdownFileImport} from './components/useMarkdownFileImport';
+import {useDocumentDrop} from './components/useDocumentDrop';
 import {
   DEFAULT_TIPTAP_CALLOUT_BORDER_WIDTH,
   DEFAULT_TIPTAP_CONTENT,
@@ -86,7 +84,6 @@ import {
   TIPTAP_HEADING_LEVELS,
 } from './constants';
 import {useFixedInEditorArea, useTiptapEditor} from './index.hooks';
-import {MAX_MARKDOWN_FILE_SIZE_MB} from './markdown';
 import {
   DEFAULT_TIPTAP_CALLOUT_BORDER_COLOR,
   DEFAULT_TIPTAP_DARK_CALLOUT_BACKGROUND_COLOR,
@@ -184,7 +181,7 @@ export const TiptapEditor = forwardRef<HTMLDivElement, TiptapEditorProps>(functi
   });
 
   const editorCanEdit = Boolean(editor && editorEditable);
-  const markdownFile = useMarkdownFileImport(editor, editorCanEdit, documentKey);
+  const documentDrop = useDocumentDrop(editor, editorCanEdit, documentKey);
   const isDisabled = !editorCanEdit;
   const shouldRenderToolbar = !viewOnly;
   const showMobileLinkToolbar = isMobile && mobileView === 'link';
@@ -376,6 +373,10 @@ export const TiptapEditor = forwardRef<HTMLDivElement, TiptapEditorProps>(functi
   };
 
   const handleContentDropCapture = (event: DragEvent<HTMLDivElement>) => {
+    if (documentDrop.drop(event.dataTransfer.files, {left: event.clientX, top: event.clientY})) {
+      event.preventDefault();
+      return;
+    }
     if (!commands.handleImageFiles(event.dataTransfer.files)) return;
     event.preventDefault();
   };
@@ -706,18 +707,6 @@ export const TiptapEditor = forwardRef<HTMLDivElement, TiptapEditorProps>(functi
                   disabled={isDisabled}
                   onClick={commands.insertHorizontalRule}
                 />
-                <ToolbarButton
-                  label={t(markdownFile.reading ? 'markdown.reading' : 'markdown.open')}
-                  icon={<FileUpIcon aria-hidden="true" />}
-                  disabled={isDisabled || !editor?.markdown || markdownFile.reading}
-                  onClick={() => markdownFile.inputRef.current?.click()}
-                />
-                <MarkdownPasteButton
-                  editor={editor}
-                  disabled={isDisabled}
-                  documentKey={documentKey}
-                  portalContainer={portalContainer}
-                />
                 <MathToolbarButton
                   editor={editor}
                   disabled={isDisabled}
@@ -763,9 +752,9 @@ export const TiptapEditor = forwardRef<HTMLDivElement, TiptapEditorProps>(functi
         onDismiss={commands.dismissImageUpload}
       />
       {uploadError ? <p className={uploadErrorCn}>{uploadError}</p> : null}
-      {markdownContentError || markdownFile.error ? (
+      {markdownContentError || documentDrop.error ? (
         <p className={uploadErrorCn} role="alert">
-          {t('markdown.' + (markdownFile.error ?? 'invalidContent'), {max: MAX_MARKDOWN_FILE_SIZE_MB})}
+          {t(documentDrop.error ? 'document.' + documentDrop.error : 'markdown.invalidContent')}
         </p>
       ) : null}
 
@@ -805,14 +794,6 @@ export const TiptapEditor = forwardRef<HTMLDivElement, TiptapEditorProps>(functi
         onChange={commands.handleImageInputChange}
         tabIndex={-1}
         aria-hidden="true"
-      />
-      <input
-        ref={markdownFile.inputRef}
-        type="file"
-        accept=".md,.markdown"
-        aria-label={t('markdown.open')}
-        onChange={markdownFile.onFileChange}
-        hidden
       />
       <div ref={setPortalContainer} className={portalHostCn} />
     </div>

@@ -1,8 +1,10 @@
 import {Extension} from '@tiptap/core';
 import {Plugin} from '@tiptap/pm/state';
 
-import {hasMarkdownFormatting, insertMarkdownBlocks, MAX_MARKDOWN_IMPORT_SIZE, parseMarkdownDocument} from '../markdown';
+import {insertDocumentBlocks} from '../documentBlocks';
+import {hasMarkdownFormatting, parseMarkdownDocument} from '../markdown';
 
+const MAX_MARKDOWN_PASTE_LENGTH = 2 * 1024 * 1024;
 const markdownPunctuation = /[#$*+\-=>\[\\_`|~]| {2,}\r?\n|^(?: {4}|\t| {0,3}\d+[.)][ \t])/m;
 const leadingHtmlTag = /^\s*<(?:\/?[a-z][\w-]*(?=[ \t/>])|!)/i;
 
@@ -23,11 +25,11 @@ export const PasteMarkdown = Extension.create({
             if (!clipboard || clipboard.getData('text/html').trim()) return false;
 
             const text = clipboard.getData('text/plain');
-            if (!text || text.length > MAX_MARKDOWN_IMPORT_SIZE || !markdownPunctuation.test(text) || leadingHtmlTag.test(text)) return false;
+            if (!text || text.length > MAX_MARKDOWN_PASTE_LENGTH || !markdownPunctuation.test(text) || leadingHtmlTag.test(text)) return false;
 
             try {
               const document = parseMarkdownDocument(editor, text);
-              return hasMarkdownFormatting(document, text) && insertMarkdownBlocks(editor, document.content);
+              return hasMarkdownFormatting(document, text) && insertDocumentBlocks(editor, document.content);
             } catch {
               return false;
             }

@@ -14,7 +14,6 @@ export * from './CodeBlockIcon';
 export * from './Code2Icon';
 export * from './HeadingIcon';
 export * from './ImagePlusIcon';
-export * from './FileUpIcon';
 export * from './SigmaIcon';
 export * from './ItalicIcon';
 export * from './LinkIcon';

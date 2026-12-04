@@ -75,6 +75,28 @@ async function copyMarkdown(page, source) {
   assert.equal((await page.evaluate(() => navigator.clipboard.readText())).replace(/\r\n/g, '\n'), source.replace(/\r\n/g, '\n'));
 }
 
+async function dropFiles(target, files, offset) {
+  await target.scrollIntoViewIfNeeded();
+  return target.evaluate((element, {files, offset}) => {
+    const transfer = new DataTransfer();
+    for (const {name, source} of files) {
+      const data = typeof source === 'string' ? source : new Uint8Array(source);
+      transfer.items.add(new File([data], name));
+    }
+    let box = element.getBoundingClientRect();
+    if (offset !== undefined && element.firstChild) {
+      const range = document.createRange();
+      range.setStart(element.firstChild, offset);
+      range.collapse(true);
+      box = range.getBoundingClientRect();
+    }
+    return !element.dispatchEvent(new DragEvent('drop', {
+      bubbles: true, cancelable: true, dataTransfer: transfer,
+      clientX: box.left + 1, clientY: box.top + box.height / 2,
+    }));
+  }, {files, offset});
+}
+
 async function verifyReopen(page, editor, expected) {
   await page.waitForFunction((html) => document.querySelector('[data-testid="markdown-html"]')?.textContent === html, expected.html);
   assert.equal(await page.getByTestId('markdown-html').textContent(), expected.html);
@@ -90,7 +112,7 @@ async function verifyReopen(page, editor, expected) {
   }
 }
 
-async function checkPasteAndReopen(page, editor, fileButton, fixture) {
+async function checkPasteAndReopen(page, editor, fixture) {
   await page.context().grantPermissions(['clipboard-read', 'clipboard-write'], {origin: fixture.origin});
   async function newDocument() {
     await page.getByRole('button', {name: 'New blank document'}).click();
@@ -99,8 +121,7 @@ async function checkPasteAndReopen(page, editor, fileButton, fixture) {
   }
 
   await newDocument();
-  const [chooser] = await Promise.all([page.waitForEvent('filechooser'), fileButton.click()]);
-  await chooser.setFiles({name: 'round-trip.md', mimeType: 'text/markdown', buffer: Buffer.from(roundTripSource)});
+  assert.equal(await dropFiles(editor.locator('p').first(), [{name: 'round-trip.md', source: roundTripSource}]), true);
   await editor.getByRole('heading', {name: 'Markdown document'}).waitFor();
   const imported = await snapshot(editor);
   assert.equal(await editor.getByRole('link', {name: 'docs'}).getAttribute('href'), '/guide');
@@ -122,17 +143,7 @@ async function checkPasteAndReopen(page, editor, fileButton, fixture) {
   assert.deepEqual(await snapshot(editor), imported, 'file and native clipboard produced different documents');
   await verifyReopen(page, editor, imported);
 
-  await newDocument();
-  await copyMarkdown(page, roundTripSource);
-  await page.getByRole('button', {name: 'Paste Markdown'}).click();
-  const dialog = page.getByRole('dialog', {name: 'Paste Markdown'});
-  const box = await dialog.boundingBox();
-  assert.ok(box && box.x >= 0 && box.x + box.width <= 320);
-  await dialog.getByRole('textbox', {name: 'Markdown source text'}).press('ControlOrMeta+v');
-  await dialog.getByRole('button', {name: 'Apply'}).click();
-  await dialog.waitFor({state: 'hidden'});
-  await editor.getByRole('heading', {name: 'Markdown document'}).waitFor();
-  assert.deepEqual(await snapshot(editor), imported, 'explicit paste and file produced different documents');
+  assert.equal(await page.getByRole('button', {name: 'Paste Markdown'}).count(), 0);
 
   for (const [fragment, expected] of [
     ['[docs][guide]\n\n[guide]: /guide', '<a'],
@@ -158,7 +169,12 @@ export async function smokeMarkdown(browser, url) {
     await editor.getByRole('heading', {name: 'Initial Markdown'}).waitFor();
 
     await page.goto(fixture.href);
-    await editor.getByText('Existing content').waitFor();
+    const existing = editor.getByText('Existing content', {exact: true});
+    await existing.waitFor();
+    await editor.press('End');
+    assert.equal(await dropFiles(existing, [{name: 'inline.MD', source: '**inserted** '}], 9), true);
+    await editor.locator('strong').getByText('inserted').waitFor();
+    assert.match(await editor.textContent(), /^Existing inserted content$/);
     await page.getByLabel('Markdown source').fill(source);
     await page.getByRole('button', {name: 'Load Markdown string'}).click();
     await editor.getByRole('heading', {name: 'Markdown document'}).waitFor();
@@ -167,20 +183,23 @@ export async function smokeMarkdown(browser, url) {
 
     await page.getByRole('button', {name: 'New blank document'}).click();
     await editor.getByRole('heading').waitFor({state: 'detached'});
-    const fileButton = page.getByRole('button', {name: 'Insert Markdown file'});
-    const [chooser] = await Promise.all([page.waitForEvent('filechooser'), fileButton.click()]);
-    await chooser.setFiles({name: 'notes.MD', mimeType: 'text/markdown', buffer: Buffer.from('\uFEFF' + source)});
+    const blank = editor.locator('p').first();
+    assert.equal(await dropFiles(blank, [{name: 'notes.MD', source: '\uFEFF' + source}]), true);
     await editor.getByRole('heading', {name: 'Markdown document'}).waitFor();
     assert.equal(await editor.getByRole('link', {name: 'docs'}).getAttribute('href'), '/guide');
     assert.match(await page.getByTestId('markdown-html').textContent(), /First line<br>second line/);
 
-    const fileInput = page.locator('input[accept=".md,.markdown"]');
-    const saved = await page.getByTestId('markdown-json').textContent();
-    await fileInput.setInputFiles({name: 'wrong.csv', mimeType: 'text/csv', buffer: Buffer.from('# ignored')});
-    await page.getByRole('alert').getByText('Choose a .md or .markdown file.').waitFor();
-    await fileInput.setInputFiles({name: 'broken.md', mimeType: 'text/markdown', buffer: Buffer.from([0xff])});
-    await page.getByRole('alert').getByText('Could not load Markdown.').waitFor();
-    assert.equal(await page.getByTestId('markdown-json').textContent(), saved);
+    const saved = await snapshot(editor);
+    await dropFiles(blank, [{name: 'valid.html', source: '<p>Do not add</p>'}, {name: 'broken.md', source: [0xff]}]);
+    await page.getByRole('alert').getByText('Could not insert the dropped file.').waitFor();
+    assert.deepEqual(await snapshot(editor), saved);
+    await dropFiles(blank, [
+      {name: 'notes.HTML', source: '<h2>From HTML</h2>'},
+      {name: 'notes.json', source: JSON.stringify({type: 'doc', content: [{type: 'paragraph', content: [{type: 'text', text: 'From JSON'}]}]})},
+    ]);
+    await editor.getByRole('heading', {name: 'From HTML'}).waitFor();
+    await editor.getByText('From JSON').waitFor();
+    await editor.getByRole('heading', {name: 'Markdown document'}).waitFor();
 
     await page.getByLabel('Markdown source').fill(formulas);
     await page.getByRole('button', {name: 'Load Markdown string'}).click();
@@ -207,7 +226,7 @@ export async function smokeMarkdown(browser, url) {
     await inlineMath.locator('math msup').getByText('3', {exact: true}).waitFor();
     assert.match(await page.getByTestId('markdown-html').textContent(), /data-latex="x\^3"/);
     assert.match(await page.getByTestId('markdown-json').textContent(), /"latex":"x\^3"/);
-    await checkPasteAndReopen(page, editor, fileButton, fixture);
+    await checkPasteAndReopen(page, editor, fixture);
   } finally {
     await page.close();
   }

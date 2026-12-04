@@ -113,6 +113,8 @@ export interface TiptapEditorLabels {
     oversized: string;
     openFailed: string;
     saveFailed: string;
+    dropFailed: string;
+    dropChanged: string;
     markdownLoss: string;
   };
   groups: {
@@ -193,15 +195,7 @@ export interface TiptapEditorLabels {
     block: string;
   };
   markdown: {
-    open: string;
-    paste: string;
-    source: string;
-    reading: string;
-    invalidFile: string;
-    oversized: string;
-    oversizedPaste: string;
     invalidContent: string;
-    documentChanged: string;
   };
   insert: {
     addImage: string;

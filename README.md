@@ -84,15 +84,15 @@ editor. The default string input is still HTML; JSON content is accepted as befo
 <TiptapEditor contentType="markdown" content={'# Notes\n\n**Draft**'} />
 ```
 
-The **Insert Markdown file** toolbar button inserts one UTF-8 `.md` or `.markdown`
-file (up to 2 MiB) at the current selection, without uploading it. Relative links
-and image URLs are not rewritten. The editor's `onChange` still returns HTML and JSON.
+Drop UTF-8 `.md`, `.json`, or `.html` files onto the editor to insert their
+contents at the drop position. Files are read locally; relative links and image
+URLs are not rewritten. Use **Open** in the document toolbar to replace the
+document instead. The editor's `onChange` still returns HTML and JSON.
 
 Copy Markdown source from a plain-text editor and paste it into the editor with
 `Ctrl+V` (or `Cmd+V` on macOS). Recognizable Markdown becomes editor content;
 rich HTML takes priority when present, and paste inside a code block stays
-literal. To interpret the clipboard as Markdown regardless of its rich format,
-open **Paste Markdown**, paste the source into the text field, then apply.
+literal.
 
 Markdown import recognizes inline math (`$...$` and `\(...\)`) and standalone
 block math (`$$...$$` and `\[...\]`). Code blocks and inline code remain literal.
