@@ -20,11 +20,13 @@ export const PasteMarkdown = Extension.create({
             if (!clipboard || clipboard.getData('text/html').trim()) return false;
 
             const text = clipboard.getData('text/plain');
-            if (!text || !looksLikeMarkdown(text)) {
-              return false;
-            }
+            if (!text) return false;
+            const markdown = looksLikeMarkdown(text);
+            if (!markdown && !looksLikeMarkdownTable(text)) return false;
+
             const blocks = editor.markdown?.parse(text).content;
             if (!blocks?.length) return false;
+            if (!markdown && !blocks.some((block) => block.type === 'table')) return false;
 
             const [block] = blocks;
             const insideTextBlock = $from.parent.inlineContent && $from.sameParent($to);
@@ -54,5 +56,15 @@ function looksLikeMarkdown(text: string) {
     /^\d+\.\s/m.test(text) || // ordered list
     /^>\s/m.test(text) || // quote
     /^ {0,3}(?:`{3,}|~{3,})/m.test(text) // fenced code block
+  );
+}
+
+function looksLikeMarkdownTable(text: string) {
+  if (!text.includes('|')) return false;
+
+  const lines = text.split(/\r?\n/);
+  return lines.some((line, index) =>
+    index > 0 && lines[index - 1].includes('|') &&
+    /[|:]/.test(line) && line.includes('-') && /^[ \t|:-]+$/.test(line),
   );
 }

@@ -514,6 +514,30 @@ function smokeWithPlaywright(url) {
       }
     }
 
+    for (const [lines, expectedRows] of [
+      [['| Name | Score |', '| :--- | ---: |', '| Ada | 10 |'], [['Name', 'Score'], ['Ada', '10']]],
+      [['Name | Score', '--- | ---'], [['Name', 'Score']]],
+    ]) {
+      await page.getByTestId('empty-reset').click();
+      await editor.focus();
+      await pasteText(lines.join('\\n'));
+      const rows = await editor.locator('table tr').evaluateAll((rows) =>
+        rows.map((row) => Array.from(row.cells, (cell) => cell.textContent)),
+      );
+      if (JSON.stringify(rows) !== JSON.stringify(expectedRows) || await editor.locator('table th').count() !== 2) {
+        throw new Error('standalone Markdown table was not pasted as a table: ' + JSON.stringify(rows));
+      }
+    }
+
+    await page.getByTestId('empty-reset').click();
+    await editor.focus();
+    const invalidTable = 'Name | Score\\n--- | --- | ---';
+    await pasteText(invalidTable);
+    const plainText = await editor.evaluate((element) => element.editor.getText({blockSeparator: '\\n'}));
+    if (plainText !== invalidTable || await editor.locator('table').count()) {
+      throw new Error('invalid Markdown table did not fall back to plain text');
+    }
+
     await resetSample();
     const copyButton = editor.locator('.tiptap-code-copy-button').first();
     await page.evaluate(() => {
