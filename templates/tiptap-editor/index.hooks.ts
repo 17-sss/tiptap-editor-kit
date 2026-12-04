@@ -14,6 +14,7 @@ import {Color, TextStyle} from '@tiptap/extension-text-style';
 import {Typography} from '@tiptap/extension-typography';
 import {Selection} from '@tiptap/extensions';
 import {Markdown} from '@tiptap/markdown';
+import {history} from '@tiptap/pm/history';
 import {NodeSelection} from '@tiptap/pm/state';
 import {CellSelection} from '@tiptap/pm/tables';
 import {liftTarget} from '@tiptap/pm/transform';
@@ -238,6 +239,18 @@ function getEditorContentSyncKeys(editor: Editor) {
   return new Set([getContentSyncKey(editor.getHTML()), getContentSyncKey(editor.getJSON())]);
 }
 
+const historyPluginKey = history().spec.key;
+
+function resetEditorHistory(editor: Editor) {
+  const {state} = editor;
+  const {plugins} = state;
+  // Removing and restoring the history plugin clears only its state.
+  const withoutHistory = state.reconfigure({
+    plugins: plugins.filter((plugin) => plugin.spec.key !== historyPluginKey),
+  });
+  editor.view.updateState(withoutHistory.reconfigure({plugins}));
+}
+
 const tiptapEditorExtensions = [
   StarterKit.configure({
     codeBlock: false,
@@ -309,6 +322,7 @@ const tiptapEditorProps = {
 interface UseTiptapEditorProps extends Pick<
   TiptapEditorProps,
   | 'content'
+  | 'documentKey'
   | 'editor'
   | 'editable'
   | 'autofocus'
@@ -328,6 +342,7 @@ interface QueuedImageUpload {
 
 export function useTiptapEditor({
   content,
+  documentKey,
   editor: externalEditor,
   editable = true,
   autofocus = false,
@@ -341,10 +356,11 @@ export function useTiptapEditor({
   const fileInputRef = useRef<HTMLInputElement>(null);
   const lastSelectionRef = useRef<TiptapSelectionRange | null>(null);
   const lastExternalContentKeyRef = useRef(getContentSyncKey(content));
+  const lastDocumentKeyRef = useRef(documentKey);
   const onChangeRef = useRef(onChange);
   const imageUploadIdRef = useRef(0);
   const imageUploadQueueRef = useRef<QueuedImageUpload[]>([]);
-  const imageUploadProcessingRef = useRef(false);
+  const imageUploadRunRef = useRef<symbol | null>(null);
   const imageUploadControllersRef = useRef(new Map<string, AbortController>());
   const imageUploadDismissTimersRef = useRef(new Map<string, ReturnType<typeof setTimeout>>());
   const cancelledImageUploadIdsRef = useRef(new Set<string>());
@@ -788,10 +804,11 @@ export function useTiptapEditor({
   );
 
   const processImageUploadQueue = useCallback(async () => {
-    if (imageUploadProcessingRef.current || !editor || editor.isDestroyed || !editor.isEditable) return;
-    imageUploadProcessingRef.current = true;
+    if (imageUploadRunRef.current || !editor || editor.isDestroyed || !editor.isEditable) return;
+    const run = Symbol();
+    imageUploadRunRef.current = run;
 
-    while (imageUploadQueueRef.current.length > 0) {
+    while (imageUploadRunRef.current === run && imageUploadQueueRef.current.length > 0) {
       const queuedUpload = imageUploadQueueRef.current.shift();
       if (!queuedUpload) continue;
 
@@ -850,7 +867,7 @@ export function useTiptapEditor({
       }
     }
 
-    imageUploadProcessingRef.current = false;
+    if (imageUploadRunRef.current === run) imageUploadRunRef.current = null;
   }, [
     dismissImageUpload,
     editor,
@@ -1000,18 +1017,28 @@ export function useTiptapEditor({
     [editor],
   );
 
+  const resetImageUploads = useCallback(() => {
+    imageUploadRunRef.current = null;
+    imageUploadQueueRef.current = [];
+    imageUploadControllersRef.current.forEach((controller) => controller.abort());
+    imageUploadControllersRef.current.clear();
+    imageUploadDismissTimersRef.current.forEach((timer) => clearTimeout(timer));
+    imageUploadDismissTimersRef.current.clear();
+    cancelledImageUploadIdsRef.current.clear();
+    if (imageUploadMountedRef.current) {
+      setImageUploads([]);
+      setUploadError('');
+    }
+  }, []);
+
   useEffect(function manageImageUploadLifecycle() {
     imageUploadMountedRef.current = true;
 
     return () => {
       imageUploadMountedRef.current = false;
-      imageUploadQueueRef.current = [];
-      imageUploadControllersRef.current.forEach((controller) => controller.abort());
-      imageUploadControllersRef.current.clear();
-      imageUploadDismissTimersRef.current.forEach((timer) => clearTimeout(timer));
-      imageUploadDismissTimersRef.current.clear();
+      resetImageUploads();
     };
-  }, []);
+  }, [resetImageUploads]);
 
   useEffect(
     function syncEditable() {
@@ -1033,18 +1060,28 @@ export function useTiptapEditor({
 
   useEffect(
     function syncInternalContent() {
-      if (!internalEditor || externalEditor || content === undefined) return;
+      if (!internalEditor || externalEditor) return;
 
+      const documentChanged = lastDocumentKeyRef.current !== documentKey;
+      lastDocumentKeyRef.current = documentKey;
       const nextContentKey = getContentSyncKey(content);
-      if (lastExternalContentKeyRef.current === nextContentKey) return;
+      if (!documentChanged && (content === undefined || lastExternalContentKeyRef.current === nextContentKey)) return;
 
       lastExternalContentKeyRef.current = nextContentKey;
-      if (getEditorContentSyncKeys(internalEditor).has(nextContentKey)) return;
+      if (!documentChanged && getEditorContentSyncKeys(internalEditor).has(nextContentKey)) return;
 
-      const nextContent = normalizeTiptapContent(content);
-      internalEditor.commands.setContent(nextContent, {emitUpdate: false});
+      resetImageUploads();
+      lastSelectionRef.current = null;
+      setLinkSelection(null);
+      setLinkInputValue('');
+      setMobileView('main');
+      resetEditorHistory(internalEditor);
+      internalEditor.chain()
+        .setMeta('addToHistory', false)
+        .setContent(normalizeTiptapContent(content), {emitUpdate: false})
+        .run();
     },
-    [content, externalEditor, internalEditor],
+    [content, documentKey, externalEditor, internalEditor, resetImageUploads],
   );
 
   useEffect(function watchMobileViewport() {

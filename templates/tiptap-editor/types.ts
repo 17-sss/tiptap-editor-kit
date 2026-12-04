@@ -220,6 +220,7 @@ export interface TiptapEditorProps extends Omit<
   'content' | 'onChange'
 > {
   content?: string | JSONContent;
+  documentKey?: string | number;
   editor?: Editor | null;
   editable?: boolean;
   viewOnly?: boolean;

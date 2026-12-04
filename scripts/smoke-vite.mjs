@@ -677,8 +677,14 @@ function smokeWithPlaywright(url) {
     await changeEditor.getByText('Seed', {exact: true}).click();
     await page.keyboard.press('End');
     await page.keyboard.insertText('!');
+    if (!await changeEditor.evaluate((element) => element.editor.can().undo())) {
+      throw new Error('echoing the current document cleared its undo history');
+    }
     await page.getByRole('button', {name: 'Replace content'}).click();
     await changeEditor.getByText('Reset', {exact: true}).click();
+    if (await changeEditor.evaluate((element) => element.editor.can().undo() || element.editor.can().redo())) {
+      throw new Error('replacing content preserved the previous undo or redo history');
+    }
     if (await changeEvents.textContent() !== JSON.stringify(['<p>Seed!</p>'])) {
       throw new Error('the content prop or its echo should not emit an additional change');
     }
@@ -703,6 +709,13 @@ function smokeWithPlaywright(url) {
       return events.length === 3 && events[2] === '<p>Seed!한글</p>';
     }, null, {timeout: 5000});
 
+    await page.getByRole('button', {name: 'Switch document'}).click();
+    if (await changeEditor.textContent() !== 'Seed!한글' ||
+        await changeEditor.evaluate((element) => element.editor.can().undo()) ||
+        JSON.parse(await changeEvents.textContent()).length !== 3) {
+      throw new Error('switching documents with equal content must clear history without emitting a change');
+    }
+
     await page.goto(editorLifecycleUrl + '?uploads');
     await changeEditor.locator('p', {hasText: 'Seed'}).waitFor();
     const uploadEvents = page.getByTestId('upload-events');
@@ -722,6 +735,25 @@ function smokeWithPlaywright(url) {
         await page.getByTestId('html-output').textContent() !== '<p>Seed</p>' ||
         await changeEditor.locator('img').count() !== 0) {
       throw new Error('an upload cancelled in read-only mode changed the document or started the next upload');
+    }
+
+    await page.goto(editorLifecycleUrl + '?uploads');
+    await imageInput.setInputFiles([
+      {name: 'late.png', mimeType: 'image/png', buffer: Buffer.from([137, 80, 78, 71])},
+      {name: 'queued.png', mimeType: 'image/png', buffer: Buffer.from([137, 80, 78, 71])},
+    ]);
+    await page.locator('.tiptap-editor-upload-status-item[data-status="pending"]').waitFor();
+    await page.getByRole('button', {name: 'Switch document'}).click();
+    await queuedUploadItems.first().waitFor({state: 'detached'});
+    await imageInput.setInputFiles({
+      name: 'new-document.png', mimeType: 'image/png', buffer: Buffer.from([137, 80, 78, 71]),
+    });
+    await changeEditor.locator('img[alt="new-document.png"]').waitFor();
+    await page.getByRole('button', {name: 'Finish upload'}).click();
+    if (await uploadEvents.textContent() !== JSON.stringify([
+      'start:late.png', 'abort:late.png', 'start:new-document.png', 'finish:late.png',
+    ]) || await changeEditor.locator('img').count() !== 1) {
+      throw new Error('an upload from the previous document changed or blocked the current document');
     }
 
     await page.goto(editorLifecycleUrl + '?mermaid');

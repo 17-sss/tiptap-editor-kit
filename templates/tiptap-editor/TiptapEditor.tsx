@@ -92,6 +92,7 @@ import {TiptapTranslationProvider, useTiptapTranslation} from './labels';
 
 export const TiptapEditor = forwardRef<HTMLDivElement, TiptapEditorProps>(function TiptapEditor({
   content = DEFAULT_TIPTAP_CONTENT,
+  documentKey,
   editable = true,
   viewOnly = false,
   autofocus = false,
@@ -152,6 +153,7 @@ export const TiptapEditor = forwardRef<HTMLDivElement, TiptapEditorProps>(functi
     commands,
   } = useTiptapEditor({
     content,
+    documentKey,
     editor: externalEditor,
     editable: editorEditable,
     autofocus,

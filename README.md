@@ -69,6 +69,12 @@ export function Example() {
 }
 ```
 
+Pass `documentKey` (for example, the record ID) when reusing the internal editor
+across documents. Switching documents clears undo/redo and cancels pending image
+uploads, even when both records contain the same content. Updates that echo the
+editor's current HTML or JSON keep its history. If supplying your own `editor`,
+manage that instance's document lifecycle separately.
+
 ### Style isolation
 
 `TiptapEditor.css` includes the basic ProseMirror editing styles scoped to `.tiptap-editor-root`. The editor instance created by the template disables Tiptap's automatic CSS injection into `document.head`. If you pass in your own editor instance, set `injectCSS: false` on that instance too to avoid global rules.
