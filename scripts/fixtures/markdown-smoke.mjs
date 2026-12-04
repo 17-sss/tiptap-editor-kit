@@ -36,6 +36,8 @@ async function checkDocumentCodecs(editor) {
       }
     }
     const sanitized = parseDocumentFile(instance, 'html', '<h1>Imported</h1><callout><p>Note</p></callout><style>p{display:none}</style><iframe title="external"></iframe>');
+    const adjacent = parseDocumentFile(instance, 'markdown', 'Inline \\(x^2\\)after \\(y\\)\\(z\\).');
+    const reopenedAdjacent = instance.markdown.parse(instance.markdown.serialize(adjacent));
     const errors = [];
     for (const [name, content] of [['fake.png', '# Ignored'], ['invalid.json', '{"type":"paragraph"}'], ['broken.html', new Uint8Array([255])]]) {
       try {
@@ -44,13 +46,14 @@ async function checkDocumentCodecs(editor) {
         errors.push(error.name);
       }
     }
-    return {original, roundTrips, sanitized, errors};
+    return {original, roundTrips, sanitized, adjacent, reopenedAdjacent, errors};
   });
   assert.deepEqual(result.roundTrips.json.content, result.original);
   assert.deepEqual(result.roundTrips.html.content, result.original);
   assert.equal(result.roundTrips.mathInHtml, 4);
   assert.equal(result.roundTrips.title, 'Notes.htm');
   assert.deepEqual(result.sanitized.content.map((node) => node.type), ['heading', 'callout']);
+  assert.deepEqual(result.reopenedAdjacent, result.adjacent);
   assert.equal(result.errors.length, 3);
 
   function* walk(node) {
@@ -160,7 +163,7 @@ async function checkPasteAndReopen(page, editor, fixture) {
   }
 }
 
-export async function smokeMarkdown(browser, url) {
+export async function smokeMarkdown(browser, url, artifactDir) {
   const page = await browser.newPage();
   try {
     const fixture = new URL('markdown-editor.html', url);
@@ -215,17 +218,47 @@ export async function smokeMarkdown(browser, url) {
 
     await page.setViewportSize({width: 320, height: 800});
     await inlineMath.first().click();
-    await page.getByRole('button', {name: 'Formula', exact: true}).click();
     const editorDialog = page.getByRole('dialog', {name: 'Edit formula'});
     await editorDialog.waitFor({timeout: 3000});
     const dialogBox = await editorDialog.boundingBox();
     assert.ok(dialogBox && dialogBox.x >= 0 && dialogBox.x + dialogBox.width <= 320);
-    assert.equal(await editorDialog.getByRole('textbox', {name: 'LaTeX formula'}).inputValue(), 'x^2');
-    await editorDialog.getByRole('textbox', {name: 'LaTeX formula'}).fill('x^3');
-    await editorDialog.getByRole('button', {name: 'Apply'}).click();
+    const input = editorDialog.getByRole('textbox', {name: 'LaTeX formula'});
+    const preview = editorDialog.getByRole('group', {name: 'Preview'});
+    const apply = editorDialog.getByRole('button', {name: 'Apply'});
+    assert.equal(await input.inputValue(), 'x^2');
+    await preview.locator('math msup').getByText('2', {exact: true}).waitFor();
+    await input.fill('\\frac{');
+    await preview.getByRole('status').getByText('Check the LaTeX syntax.').waitFor();
+    assert.ok(await apply.isDisabled());
+    await input.fill('x^3');
+    await preview.locator('math msup').getByText('3', {exact: true}).waitFor();
+    assert.equal(await inlineMath.first().getAttribute('data-latex'), 'x^2');
+    await apply.click();
     await inlineMath.locator('math msup').getByText('3', {exact: true}).waitFor();
     assert.match(await page.getByTestId('markdown-html').textContent(), /data-latex="x\^3"/);
     assert.match(await page.getByTestId('markdown-json').textContent(), /"latex":"x\^3"/);
+
+    await blockMath.first().click();
+    await preview.locator('math mfrac').waitFor();
+    if (artifactDir) await page.screenshot({path: `${artifactDir}/formula-dialog-320.png`});
+    await page.keyboard.press('Escape');
+    await editorDialog.waitFor({state: 'hidden'});
+    await page.waitForFunction(() => document.activeElement?.classList.contains('ProseMirror'));
+    await page.keyboard.press('Enter');
+    await editorDialog.waitFor();
+    await page.keyboard.press('Escape');
+    await editorDialog.waitFor({state: 'hidden'});
+
+    await page.getByRole('button', {name: 'New blank document'}).click();
+    await editor.getByRole('heading').first().waitFor({state: 'detached'});
+    await editor.focus();
+    await page.getByRole('button', {name: 'Insert options'}).click();
+    await page.getByRole('menuitem', {name: 'Insert formula'}).click();
+    const newFormula = page.getByRole('dialog', {name: 'Insert formula'});
+    await newFormula.getByRole('textbox', {name: 'LaTeX formula'}).fill('\\sum_{i=1}^{n} i');
+    await newFormula.locator('.tiptap-editor-math-preview math').waitFor();
+    await newFormula.getByRole('button', {name: 'Apply'}).click();
+    await blockMath.locator('math').waitFor();
     await checkPasteAndReopen(page, editor, fixture);
   } finally {
     await page.close();

@@ -656,7 +656,7 @@ function smokeWithPlaywright(url) {
       const html = document.querySelector('[data-testid="html-output"]')?.textContent ?? '';
       return html.includes('alt="cancel-first.png"') && html.includes('alt="second.png"');
     }, null, {timeout: 10000});
-    const uploadedImageOrder = await page.locator('.ProseMirror img').evaluateAll((images) =>
+    const uploadedImageOrder = await page.locator('.ProseMirror img:not(.ProseMirror-separator)').evaluateAll((images) =>
       images.slice(-2).map((image) => image.getAttribute('alt')),
     );
     if (uploadedImageOrder.join('|') !== 'cancel-first.png|second.png') {
@@ -956,7 +956,7 @@ function smokeWithPlaywright(url) {
       await page.screenshot({path: artifactDir + '/mermaid-diagrams.png', fullPage: true});
     }
 
-    await smokeMarkdown(browser, ${JSON.stringify(url)});
+    await smokeMarkdown(browser, ${JSON.stringify(url)}, artifactDir);
     await smokeDocumentFiles(browser, ${JSON.stringify(url)});
     await browser.close();
   `;
@@ -1038,13 +1038,15 @@ if (mutatedPackageJson.dependencies['react-icons'] || mutatedPackageJson.depende
   throw new Error('icon runtime dependency leaked into sample package.json');
 }
 
-const initialContent = `
+const initialContent = String.raw`
 <h1>Editor smoke</h1>
 <p>Initial paragraph</p>
 <table><tbody><tr><th><p>Concept</p></th><th><p>Description</p></th></tr><tr><td><p><strong>Table</strong></p></td><td><p>Rich node</p></td></tr></tbody></table>
 <pre><code class="language-python">print('hello')</code></pre>
 <blockquote><p>Quote smoke</p></blockquote>
 <callout><p>Callout smoke</p></callout>
+<p>Inline formula: <span data-type="inline-math" data-latex="E=mc^2"></span></p>
+<div data-type="block-math" data-latex="\frac{a}{b}=\sqrt{x^2+y^2}"></div>
 `;
 const escapedContent = JSON.stringify(initialContent);
 fs.writeFileSync(

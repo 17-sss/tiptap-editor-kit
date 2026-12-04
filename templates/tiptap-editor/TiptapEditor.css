@@ -562,8 +562,12 @@
 
 .tiptap-editor-content .tiptap-mathematics-render[data-type="block-math"] {
   max-width: 100%;
+  margin-block: 8px;
+  padding: 4px;
   overflow-x: auto;
 }
+
+.tiptap-editor-content .tiptap-mathematics-render .katex-display { margin: 0.45em 0; }
 
 .tiptap-editor-content .tiptap-mathematics-render.ProseMirror-selectednode {
   outline: 2px solid var(--tiptap-link, #3498db);
@@ -714,6 +718,51 @@
   background: transparent;
   color: inherit;
   font: 0.875rem/1.5 monospace;
+}
+
+.tiptap-editor-math-field {
+  display: grid;
+  gap: 4px;
+  min-width: 0;
+  font-size: 0.875rem;
+}
+
+.tiptap-editor-math-preview {
+  display: grid;
+  min-width: 0;
+  min-height: 88px;
+  grid-template-rows: auto 1fr;
+  border: 1px solid var(--tiptap-border, #404040);
+  border-radius: 4px;
+  background: var(--tiptap-toolbar-bg, #1a1a1a);
+}
+
+.tiptap-editor-math-preview-label {
+  padding: 5px 10px 0;
+  color: var(--tiptap-muted-fg, #b0b0b0);
+  font-size: 0.75rem;
+}
+
+.tiptap-editor-math-preview-body {
+  display: grid;
+  align-items: center;
+  min-width: 0;
+  max-height: 11rem;
+  padding: 8px 10px 12px;
+  overflow: auto;
+  font-size: 1.125rem;
+}
+
+.tiptap-editor-math-preview-body .katex-display {
+  min-width: max-content;
+  margin: 0;
+}
+
+.tiptap-editor-math-preview-error {
+  margin: 0;
+  padding: 8px 10px 12px;
+  color: var(--tiptap-fg, #e0e0e0);
+  font-size: 0.875rem;
 }
 
 .tiptap-editor-dialog-modes,

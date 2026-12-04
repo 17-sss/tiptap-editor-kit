@@ -8,6 +8,8 @@ const blockBrackets = /^ {0,3}\\\[((?:\\[\s\S]|[^\\])+?)\\\][ \t]*(?=\n|$)/;
 
 export const EditorInlineMath = InlineMath.extend({
   addInputRules: () => [],
+  // Explicit delimiters survive adjacent words and formulas when reopened.
+  renderMarkdown: (node) => `\\(${node.attrs?.latex ?? ''}\\)`,
   markdownTokenizer: {
     name: 'inlineMath',
     level: 'inline',

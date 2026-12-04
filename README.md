@@ -96,10 +96,10 @@ literal.
 
 Markdown import recognizes inline math (`$...$` and `\(...\)`) and standalone
 block math (`$$...$$` and `\[...\]`). Code blocks and inline code remain literal.
-Use the **Formula** toolbar button to insert a formula or edit a selected one.
-The editor stores the LaTeX in the document and renders it with KaTeX. To display
-the saved HTML outside the editor, the host needs its own math renderer for the
-`data-latex` attributes.
+Open **Insert options > Insert formula** to add a formula. Click an existing
+formula, or select it and press `Enter`, to edit it with a live KaTeX preview.
+The editor stores LaTeX in the document. The `onChange.html` fragment uses
+`data-latex`; the document toolbar's HTML file includes rendered MathML.
 
 ### Document toolbar
 

@@ -186,13 +186,15 @@ export interface TiptapEditorLabels {
   image: {label: string};
   dialog: {cancel: string; apply: string};
   math: {
-    label: string;
+    insertMenu: string;
     edit: string;
     insert: string;
     latex: string;
     mode: string;
     inline: string;
     block: string;
+    preview: string;
+    invalid: string;
   };
   markdown: {
     invalidContent: string;
