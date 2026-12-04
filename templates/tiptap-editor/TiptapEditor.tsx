@@ -2,6 +2,9 @@ import {forwardRef, useCallback} from 'react';
 import type {ChangeEvent, ClipboardEvent, CSSProperties, DragEvent, MouseEvent} from 'react';
 
 export type {
+  TiptapDocumentFormat,
+  TiptapDocumentSaveData,
+  TiptapDocumentSaveHandler,
   TiptapEditorChangePayload,
   TiptapEditorContentType,
   TiptapEditorProps,
@@ -62,6 +65,7 @@ import {
   TextColorIcon,
 } from './components/ColorToolbarButton';
 import {EditorEditabilityContext} from './components/EditorEditabilityContext';
+import {DocumentToolbar} from './components/DocumentToolbar';
 import {LinkPopover} from './components/LinkPopover';
 import {ImageUploadStatusList} from './components/ImageUploadStatusList';
 import {MarkdownPasteButton} from './components/MarkdownPasteButton';
@@ -100,6 +104,10 @@ export const TiptapEditor = forwardRef<HTMLDivElement, TiptapEditorProps>(functi
   content: providedContent,
   contentType = 'html',
   documentKey,
+  documentToolbar = false,
+  documentName,
+  onSave,
+  onSaveAs,
   editable = true,
   viewOnly = false,
   autofocus = false,
@@ -391,6 +399,18 @@ export const TiptapEditor = forwardRef<HTMLDivElement, TiptapEditorProps>(functi
       )}
       {...props}
     >
+      {documentToolbar && editor && !viewOnly ? (
+        <DocumentToolbar
+          editor={editor}
+          documentKey={documentKey}
+          documentName={documentName}
+          disabled={!editorCanEdit}
+          openContent={commands.openDocumentContent}
+          onSave={onSave}
+          onSaveAs={onSaveAs}
+          portalContainer={portalContainer}
+        />
+      ) : null}
       {shouldRenderToolbar ? (
         <div
           className={cx(toolbarCn, showMobileLinkToolbar && mobileLinkToolbarCn)}

@@ -7,11 +7,12 @@ interface EditorDialogProps {
   onClose: () => void;
   restoreFocus: () => void;
   title: string;
+  description?: string;
   portalContainer: HTMLElement | null;
   children: ReactNode;
 }
 
-export function EditorDialog({open, onClose, restoreFocus, title, portalContainer, children}: EditorDialogProps) {
+export function EditorDialog({open, onClose, restoreFocus, title, description, portalContainer, children}: EditorDialogProps) {
   if (!portalContainer) return null;
 
   return (
@@ -20,13 +21,14 @@ export function EditorDialog({open, onClose, restoreFocus, title, portalContaine
         <Dialog.Overlay className="tiptap-editor-dialog-overlay" />
         <Dialog.Content
           className="tiptap-editor-dialog"
-          aria-describedby={undefined}
+          {...(description ? {} : {'aria-describedby': undefined})}
           onCloseAutoFocus={(event) => {
             event.preventDefault();
             restoreFocus();
           }}
         >
           <Dialog.Title className="tiptap-editor-dialog-title">{title}</Dialog.Title>
+          {description ? <Dialog.Description className="tiptap-editor-dialog-description">{description}</Dialog.Description> : null}
           {children}
         </Dialog.Content>
       </Dialog.Portal>

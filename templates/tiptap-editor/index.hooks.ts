@@ -1,7 +1,7 @@
 import {useCallback, useEffect, useRef, useState} from 'react';
 import type {CSSProperties} from 'react';
 
-import type {EditorEvents} from '@tiptap/core';
+import type {EditorEvents, JSONContent} from '@tiptap/core';
 import {Highlight} from '@tiptap/extension-highlight';
 import {HorizontalRule} from '@tiptap/extension-horizontal-rule';
 import {Link} from '@tiptap/extension-link';
@@ -1045,6 +1045,22 @@ export function useTiptapEditor({
     }
   }, []);
 
+  const replaceDocumentContent = useCallback((target: Editor, nextContent: string | JSONContent, emitUpdate: boolean) => {
+    resetImageUploads();
+    lastSelectionRef.current = null;
+    setLinkSelection(null);
+    setLinkInputValue('');
+    setMobileView('main');
+    resetEditorHistory(target);
+    return target.chain().setMeta('addToHistory', false).setContent(nextContent, {emitUpdate}).run();
+  }, [resetImageUploads]);
+
+  const openDocumentContent = useCallback((nextContent: JSONContent) => {
+    if (!editor?.isEditable || editor.isDestroyed) return false;
+    setMarkdownContentError(false);
+    return replaceDocumentContent(editor, nextContent, true);
+  }, [editor, replaceDocumentContent]);
+
   useEffect(function manageImageUploadLifecycle() {
     imageUploadMountedRef.current = true;
 
@@ -1094,18 +1110,9 @@ export function useTiptapEditor({
       setMarkdownContentError(false);
       if (!documentChanged && getEditorContentSyncKeys(internalEditor).has(getContentSyncKey(nextContent))) return;
 
-      resetImageUploads();
-      lastSelectionRef.current = null;
-      setLinkSelection(null);
-      setLinkInputValue('');
-      setMobileView('main');
-      resetEditorHistory(internalEditor);
-      internalEditor.chain()
-        .setMeta('addToHistory', false)
-        .setContent(nextContent, {emitUpdate: false})
-        .run();
+      replaceDocumentContent(internalEditor, nextContent, false);
     },
-    [content, contentType, documentKey, externalEditor, internalEditor, isMarkdownContent, resetImageUploads],
+    [content, contentType, documentKey, externalEditor, internalEditor, isMarkdownContent, replaceDocumentContent],
   );
 
   useEffect(function watchMobileViewport() {
@@ -1150,6 +1157,7 @@ export function useTiptapEditor({
     markdownContentError,
     resolvedTheme,
     commands: {
+      openDocumentContent,
       focusEditor,
       rememberSelection,
       undo,

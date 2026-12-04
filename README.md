@@ -101,6 +101,35 @@ The editor stores the LaTeX in the document and renders it with KaTeX. To displa
 the saved HTML outside the editor, the host needs its own math renderer for the
 `data-latex` attributes.
 
+### Document toolbar
+
+The document toolbar is opt-in. It opens UTF-8 Markdown, Tiptap JSON, and HTML
+files up to 32 MiB. Opening replaces the document and clears its editing history;
+the editor confirms before discarding unsaved changes.
+
+```tsx
+<TiptapEditor documentToolbar documentName="Notes" />
+
+<TiptapEditor
+  documentToolbar
+  documentKey={note.id}
+  documentName={note.name}
+  onSave={(file) => saveNote(note.id, file.json)}
+  onSaveAs={(file) => createNote(file.fileName, file.json)}
+/>
+```
+
+`onSave` and `onSaveAs` independently replace the corresponding local action.
+Each receives `{fileName, format, markdown, html, json}` for the same revision;
+return a promise when the host saves asynchronously. Rejection leaves the
+document unsaved. `onChange` is still the editor change notification.
+
+With no handler, save writes to a browser file handle when available, or starts
+a download without replacing the original. Save As always asks for a new name
+and format in local mode. Use Tiptap JSON for a lossless editor round trip;
+Markdown cannot represent all rich formatting. HTML files contain static MathML
+and can be opened without an editor or CDN. External image URLs are not bundled.
+
 ### Style isolation
 
 `TiptapEditor.css` includes the basic ProseMirror editing styles scoped to `.tiptap-editor-root`. The editor instance created by the template disables Tiptap's automatic CSS injection into `document.head`. If you pass in your own editor instance, set `injectCSS: false` on that instance too to avoid global rules.

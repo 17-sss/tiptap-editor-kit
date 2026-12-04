@@ -1,0 +1,197 @@
+import {useEffect, useRef, useState} from 'react';
+import type {Editor, JSONContent} from '@tiptap/core';
+
+import {DocumentReadError, getDocumentFileFormat, readDocumentFile, serializeDocumentFile, type TiptapDocumentFormat} from '../documentFiles';
+import {
+  downloadDocumentFile,
+  getDocumentFileStem,
+  makeDocumentFileName,
+  pickDocumentFile,
+  pickSaveDocumentFile,
+  writeDocumentFile,
+  type DocumentFileHandle,
+} from '../documentLocalFiles';
+import type {TiptapEditorProps} from '../types';
+
+type FileLocation = {fileName: string; format: TiptapDocumentFormat; handle?: DocumentFileHandle};
+type OpenCandidate = {location: FileLocation; content: JSONContent};
+type DocumentNotice = 'unsupported' | 'oversized' | 'openFailed' | 'saveFailed' | 'saved' | 'downloaded';
+
+interface DocumentActionsOptions extends Pick<TiptapEditorProps, 'documentKey' | 'documentName' | 'onSave' | 'onSaveAs'> {
+  editor: Editor;
+  disabled: boolean;
+  untitled: string;
+  openContent: (content: JSONContent) => boolean;
+}
+
+export function useDocumentActions({editor, disabled, documentKey, documentName, onSave, onSaveAs, untitled, openContent}: DocumentActionsOptions) {
+  const inputRef = useRef<HTMLInputElement>(null);
+  const savedDoc = useRef(editor.state.doc);
+  const session = useRef(0);
+  const inFlight = useRef(false);
+  const editable = useRef(!disabled);
+  editable.current = !disabled;
+  const [location, setLocation] = useState<FileLocation>();
+  const [dirty, setDirty] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [notice, setNotice] = useState<DocumentNotice>();
+  const [opening, setOpening] = useState<OpenCandidate>();
+  const [saveForm, setSaveForm] = useState<{fileStem: string; format: TiptapDocumentFormat; saveAs: boolean}>();
+  const name = location?.fileName ?? documentName ?? untitled;
+  const format = location?.format ?? getDocumentFileFormat(name) ?? 'json';
+
+  useEffect(() => {
+    savedDoc.current = editor.state.doc;
+    inFlight.current = false;
+    setLocation(undefined);
+    setDirty(false);
+    setBusy(false);
+    setNotice(undefined);
+    setOpening(undefined);
+    setSaveForm(undefined);
+
+    const trackDirty = () => {
+      const changed = !editor.state.doc.eq(savedDoc.current);
+      setDirty(changed);
+      if (changed) setNotice((current) => current === 'saved' || current === 'downloaded' ? undefined : current);
+    };
+    editor.on('transaction', trackDirty);
+    return () => {
+      session.current += 1;
+      editor.off('transaction', trackDirty);
+    };
+  }, [editor, documentKey]);
+
+  function isEditable() {
+    return editable.current && !editor.isDestroyed && editor.isEditable;
+  }
+
+  function acceptOpen(candidate: OpenCandidate) {
+    if (!isEditable()) return;
+    try {
+      if (!openContent(candidate.content)) throw new Error('Could not replace the document.');
+      savedDoc.current = editor.state.doc;
+      setLocation(candidate.location);
+      setDirty(false);
+      setOpening(undefined);
+      setNotice(undefined);
+      editor.commands.focus('start');
+    } catch {
+      setOpening(undefined);
+      setNotice('openFailed');
+    }
+  }
+
+  async function run(action: (isCurrent: () => boolean) => Promise<void>, failure: 'openFailed' | 'saveFailed') {
+    if (!isEditable() || inFlight.current) return;
+    const initialSession = session.current;
+    const isCurrent = () => session.current === initialSession && !editor.isDestroyed;
+    inFlight.current = true;
+    setBusy(true);
+    setNotice(undefined);
+    try {
+      await action(isCurrent);
+    } catch (error) {
+      if (!isCurrent() || (error instanceof DOMException && error.name === 'AbortError')) return;
+      setNotice(error instanceof DocumentReadError ? error.reason : failure);
+    } finally {
+      if (isCurrent()) {
+        inFlight.current = false;
+        setBusy(false);
+      }
+    }
+  }
+
+  async function prepareOpen(file: File, isCurrent: () => boolean, handle?: DocumentFileHandle) {
+    const next = await readDocumentFile(editor, file);
+    if (!isCurrent() || !isEditable()) return;
+    const candidate = {location: {fileName: file.name, format: next.format, handle}, content: next.content};
+    if (!editor.state.doc.eq(savedDoc.current)) setOpening(candidate);
+    else acceptOpen(candidate);
+  }
+
+  function open() {
+    void run(async (isCurrent) => {
+      let handle: DocumentFileHandle | undefined;
+      try {
+        const picker = pickDocumentFile();
+        if (picker) [handle] = await picker;
+      } catch (error) {
+        if (!(error instanceof DOMException && error.name === 'SecurityError')) throw error;
+      }
+      if (!isCurrent()) return;
+      if (handle) await prepareOpen(await handle.getFile(), isCurrent, handle);
+      else inputRef.current?.click();
+    }, 'openFailed');
+  }
+
+  function openFile(file: File) {
+    void run((isCurrent) => prepareOpen(file, isCurrent), 'openFailed');
+  }
+
+  function save(saveAs: boolean, target: FileLocation) {
+    setSaveForm(undefined);
+    void run(async (isCurrent) => {
+      const revision = editor.state.doc;
+      const handler = saveAs ? onSaveAs : onSave;
+      let next = target;
+      let downloaded = false;
+      if (handler) {
+        await handler({
+          fileName: target.fileName,
+          format: target.format,
+          markdown: serializeDocumentFile(editor, 'markdown', target.fileName),
+          html: serializeDocumentFile(editor, 'html', target.fileName),
+          json: editor.getJSON(),
+        });
+      } else {
+        const source = serializeDocumentFile(editor, target.format, target.fileName);
+        let handle = target.handle;
+        if (!handle && (saveAs || !location)) {
+          try {
+            handle = await pickSaveDocumentFile(target.fileName, target.format);
+          } catch (error) {
+            if (!(error instanceof DOMException && error.name === 'SecurityError')) throw error;
+          }
+        }
+        if (!isCurrent()) return;
+        if (handle) {
+          await writeDocumentFile(handle, source);
+          next = {...target, fileName: handle.name, handle};
+        } else {
+          downloadDocumentFile(target.fileName, target.format, source);
+          downloaded = true;
+        }
+      }
+      if (!isCurrent()) return;
+      savedDoc.current = revision;
+      const stillChanged = !editor.state.doc.eq(revision);
+      setDirty(stillChanged);
+      if (!handler) setLocation(next);
+      setNotice(downloaded ? 'downloaded' : stillChanged ? undefined : 'saved');
+    }, 'saveFailed');
+  }
+
+  function requestSave(saveAs: boolean) {
+    if (!isEditable() || inFlight.current || opening || saveForm) return;
+    const handler = saveAs ? onSaveAs : onSave;
+    if (handler || (!saveAs && location)) {
+      save(saveAs, location ?? {fileName: makeDocumentFileName(name, format, untitled), format});
+    } else {
+      setSaveForm({fileStem: getDocumentFileStem(name), format, saveAs});
+    }
+  }
+
+  return {
+    inputRef, name, dirty, busy, notice, opening, saveForm, open, openFile, requestSave,
+    confirmOpen: () => { if (opening) acceptOpen(opening); },
+    cancelOpen: () => setOpening(undefined),
+    setSaveForm,
+    confirmSave: () => {
+      if (saveForm) save(saveForm.saveAs, {
+        fileName: makeDocumentFileName(saveForm.fileStem, saveForm.format, untitled),
+        format: saveForm.format,
+      });
+    },
+  };
+}

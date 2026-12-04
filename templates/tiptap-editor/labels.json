@@ -1,5 +1,26 @@
 {
   "ko": {
+    "document": {
+      "label": "문서",
+      "open": "열기",
+      "save": "저장",
+      "saveAs": "다른 이름으로 저장",
+      "more": "저장 옵션",
+      "untitled": "제목 없음",
+      "unsaved": "저장하지 않은 변경 사항",
+      "saved": "저장됨",
+      "downloaded": "다운로드를 시작했습니다.",
+      "fileName": "파일 이름",
+      "format": "형식",
+      "discardTitle": "저장하지 않은 변경 사항",
+      "discardDescription": "지금 문서의 변경 사항을 버리고 선택한 파일을 열까요?",
+      "discard": "변경 사항 버리고 열기",
+      "unsupported": ".md, .json 또는 .html 파일을 선택해 주세요.",
+      "oversized": "문서 파일은 32 MiB 이하여야 합니다.",
+      "openFailed": "파일을 열지 못했습니다.",
+      "saveFailed": "문서를 저장하지 못했습니다.",
+      "markdownLoss": "일부 서식은 Markdown에 저장되지 않습니다. 모든 편집 데이터를 보존하려면 Tiptap JSON을 선택하세요."
+    },
     "placeholder": "내용을 입력하세요.",
     "toolbar": {
       "ariaLabel": "텍스트 편집 도구"
@@ -177,6 +198,27 @@
     }
   },
   "en": {
+    "document": {
+      "label": "Document",
+      "open": "Open",
+      "save": "Save",
+      "saveAs": "Save as",
+      "more": "Save options",
+      "untitled": "Untitled",
+      "unsaved": "Unsaved changes",
+      "saved": "Saved",
+      "downloaded": "Download started.",
+      "fileName": "File name",
+      "format": "Format",
+      "discardTitle": "Unsaved changes",
+      "discardDescription": "Discard changes to this document and open the selected file?",
+      "discard": "Discard and open",
+      "unsupported": "Choose a .md, .json, or .html file.",
+      "oversized": "Document files must be 32 MiB or less.",
+      "openFailed": "Could not open the file.",
+      "saveFailed": "Could not save the document.",
+      "markdownLoss": "Markdown does not preserve all formatting. Choose Tiptap JSON to keep the full editor document."
+    },
     "placeholder": "Enter content.",
     "toolbar": {
       "ariaLabel": "Text editing tools"

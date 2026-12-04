@@ -1,11 +1,23 @@
 import type {ComponentPropsWithRef, CSSProperties, ReactNode} from 'react';
 
 import type {Editor, EditorContentProps, JSONContent} from '@tiptap/react';
+import type {TiptapDocumentFormat} from './documentFiles';
 
 export type TiptapEditorTheme = 'light' | 'dark';
 export type TiptapEditorContentType = 'html' | 'markdown';
 export type TiptapEditorLocale = 'ko' | 'en';
 export type TiptapEditorMobileView = 'main' | 'link';
+export type {TiptapDocumentFormat} from './documentFiles';
+
+export interface TiptapDocumentSaveData {
+  fileName: string;
+  format: TiptapDocumentFormat;
+  markdown: string;
+  html: string;
+  json: JSONContent;
+}
+
+export type TiptapDocumentSaveHandler = (data: TiptapDocumentSaveData) => void | Promise<void>;
 
 export interface TiptapDensityScale {
   fontScale?: number;
@@ -81,6 +93,27 @@ export interface TiptapEditorLabels {
   placeholder: string;
   toolbar: {
     ariaLabel: string;
+  };
+  document: {
+    label: string;
+    open: string;
+    save: string;
+    saveAs: string;
+    more: string;
+    untitled: string;
+    unsaved: string;
+    saved: string;
+    downloaded: string;
+    fileName: string;
+    format: string;
+    discardTitle: string;
+    discardDescription: string;
+    discard: string;
+    unsupported: string;
+    oversized: string;
+    openFailed: string;
+    saveFailed: string;
+    markdownLoss: string;
   };
   groups: {
     history: string;
@@ -244,6 +277,10 @@ export interface TiptapEditorProps extends Omit<
   content?: string | JSONContent;
   contentType?: TiptapEditorContentType;
   documentKey?: string | number;
+  documentToolbar?: boolean;
+  documentName?: string;
+  onSave?: TiptapDocumentSaveHandler;
+  onSaveAs?: TiptapDocumentSaveHandler;
   editor?: Editor | null;
   editable?: boolean;
   viewOnly?: boolean;

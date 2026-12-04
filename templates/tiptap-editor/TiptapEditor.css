@@ -600,6 +600,104 @@
   line-height: 1.4;
 }
 
+.tiptap-editor-dialog-description {
+  margin: 0 0 12px;
+  color: var(--tiptap-muted-fg, #b0b0b0);
+  font-size: 0.875rem;
+  line-height: 1.5;
+}
+
+.tiptap-editor-document-bar {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto auto;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  padding: 6px 8px;
+  border: 1px solid var(--tiptap-border, #404040);
+  border-bottom: 0;
+  border-radius: 6px 6px 0 0;
+  background: var(--tiptap-toolbar-bg, #1a1a1a);
+  color: var(--tiptap-fg, #e0e0e0);
+  font-size: 0.875rem;
+}
+
+.tiptap-editor-document-bar ~ .tiptap-editor-toolbar {
+  border-start-start-radius: 0;
+  border-start-end-radius: 0;
+}
+
+.tiptap-editor-document-name {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  min-width: 0;
+  padding-inline: 4px;
+}
+
+.tiptap-editor-document-name > span:first-child {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.tiptap-editor-document-dirty {
+  flex: none;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--tiptap-link, #3498db);
+}
+
+.tiptap-editor-document-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  min-width: 32px;
+  min-height: 32px;
+  padding-inline: 6px;
+  border: 1px solid transparent;
+  border-radius: 4px;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.tiptap-editor-document-button svg { width: 16px; height: 16px; }
+.tiptap-editor-document-button:hover:not(:disabled) { border-color: var(--tiptap-border, #404040); }
+.tiptap-editor-document-button:disabled { opacity: 0.5; cursor: default; }
+
+.tiptap-editor-document-notice {
+  padding: 6px 12px;
+  border-inline: 1px solid var(--tiptap-border, #404040);
+  background: var(--tiptap-toolbar-bg, #1a1a1a);
+  color: var(--tiptap-fg, #e0e0e0);
+  font-size: 0.875rem;
+}
+
+.tiptap-editor-document-notice[role="alert"] { border-inline-start: 3px solid #c85146; }
+
+.tiptap-editor-document-form label {
+  display: grid;
+  gap: 4px;
+  min-width: 0;
+  font-size: 0.875rem;
+}
+
+.tiptap-editor-document-form :is(input, select) {
+  box-sizing: border-box;
+  width: 100%;
+  border: 1px solid var(--tiptap-border, #404040);
+  border-radius: 4px;
+  padding: 8px;
+  background: var(--tiptap-content-bg, #1a1a1a);
+  color: inherit;
+  font: inherit;
+}
+
 .tiptap-editor-dialog-form {
   display: grid;
   gap: 12px;

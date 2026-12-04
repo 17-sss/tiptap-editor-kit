@@ -1,11 +1,14 @@
 import {useState, type ComponentProps} from 'react';
 import {createRoot} from 'react-dom/client';
 
-import {TiptapEditor, type TiptapEditorChangePayload, type TiptapEditorContentType} from './components/TiptapEditor';
+import {TiptapEditor, type TiptapDocumentSaveData, type TiptapEditorChangePayload, type TiptapEditorContentType} from './components/TiptapEditor';
 import './components/TiptapEditor/TiptapEditor.css';
 
 function MarkdownFixture() {
-  const initialMarkdown = new URLSearchParams(window.location.search).has('initial');
+  const params = new URLSearchParams(window.location.search);
+  const initialMarkdown = params.has('initial');
+  const files = params.has('files');
+  const host = params.get('host');
   const [source, setSource] = useState('');
   const [contentType, setContentType] = useState<TiptapEditorContentType>(initialMarkdown ? 'markdown' : 'html');
   const [content, setContent] = useState<ComponentProps<typeof TiptapEditor>['content']>(
@@ -13,6 +16,7 @@ function MarkdownFixture() {
   );
   const [documentKey, setDocumentKey] = useState(0);
   const [change, setChange] = useState<TiptapEditorChangePayload>();
+  const [hostResult, setHostResult] = useState<{action: 'save' | 'saveAs'; data: TiptapDocumentSaveData}>();
 
   function load(nextContent: typeof content, type: TiptapEditorContentType = 'html') {
     setContent(nextContent);
@@ -29,6 +33,14 @@ function MarkdownFixture() {
     if (saved) load(JSON.parse(saved)[format]);
   }
 
+  async function saveToHost(action: 'save' | 'saveAs', data: TiptapDocumentSaveData) {
+    setHostResult({action, data});
+    if (host === 'reject') throw new Error('The smoke host rejected the save.');
+    if (host === 'defer') {
+      await new Promise<void>((resolve) => window.addEventListener('test-finish-save', () => resolve(), {once: true}));
+    }
+  }
+
   return (
     <main style={{padding: 16, background: '#101217'}}>
       <textarea aria-label="Markdown source" value={source} onChange={(event) => setSource(event.target.value)} />
@@ -43,12 +55,17 @@ function MarkdownFixture() {
         content={content}
         contentType={contentType}
         documentKey={documentKey}
+        documentToolbar={files || Boolean(host)}
+        documentName={host ? 'Hosted document' : undefined}
+        onSave={host ? (data) => saveToHost('save', data) : undefined}
+        onSaveAs={host ? (data) => saveToHost('saveAs', data) : undefined}
         defaultTheme="dark"
         locale="en"
         onChange={setChange}
       />
       <output data-testid="markdown-html" hidden>{change?.html}</output>
       <output data-testid="markdown-json" hidden>{change && JSON.stringify(change.json)}</output>
+      <output data-testid="document-host-save" hidden>{hostResult && JSON.stringify(hostResult)}</output>
     </main>
   );
 }
