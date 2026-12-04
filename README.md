@@ -56,6 +56,8 @@ tiptap-editor add \
 
 When `apps/admin/package.json` exists, that file is updated instead of the workspace root manifest. Use `--package-json <path>` when the destination does not provide enough information to select the intended manifest.
 
+The install hint includes the directory to run it from. Starting at the updated package, the CLI checks parent directories for package-manager markers up to the Git root. A pnpm workspace is recognized via `pnpm-workspace.yaml` even before its first lockfile is generated.
+
 After copying and installing dependencies, import the editor and CSS from the generated folder:
 
 ```tsx

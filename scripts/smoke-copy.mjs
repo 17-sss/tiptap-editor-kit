@@ -38,6 +38,12 @@ function assertOk(result, label) {
   if (result.status !== 0) throw new Error(`${label} failed:\n${result.stderr}\n${result.stdout}`);
 }
 
+function assertInstallHint(result, command, directory) {
+  if (!result.stdout.includes(`Install dependencies after this command:\n  ${command}\n  Run from: ${directory}`)) {
+    throw new Error(`expected ${command} from ${directory}:\n${result.stdout}`);
+  }
+}
+
 fs.rmSync(tmpRoot, {recursive: true, force: true});
 fs.mkdirSync(tmpRoot, {recursive: true});
 fs.writeFileSync(path.join(tmpRoot, 'pnpm-lock.yaml'), 'lockfileVersion: 9.0\n');
@@ -109,6 +115,7 @@ fs.writeFileSync(
 );
 const monorepoCopy = run(['add', '--cwd', monorepoRoot, '--path', 'apps/admin/src/components/TiptapEditor']);
 assertOk(monorepoCopy, 'monorepo copy');
+assertInstallHint(monorepoCopy, 'pnpm install', monorepoRoot);
 if (!monorepoCopy.stdout.includes('target: apps/admin/package.json')) {
   throw new Error('monorepo copy did not report the nested package.json target.');
 }
@@ -125,6 +132,23 @@ for (const dependencyName of Object.keys(requiredDependencies)) {
     throw new Error(`nested package is missing dependency: ${dependencyName}`);
   }
 }
+
+const nestedDryRun = run(['add', '--cwd', monorepoAppRoot, '--overwrite', '--dry-run']);
+assertOk(nestedDryRun, 'nested pnpm dry-run');
+assertInstallHint(nestedDryRun, 'pnpm install', monorepoRoot);
+
+fs.unlinkSync(path.join(monorepoRoot, 'pnpm-lock.yaml'));
+fs.writeFileSync(path.join(monorepoRoot, 'pnpm-workspace.yaml'), 'packages:\n  - apps/*\n');
+const locklessWorkspace = run(['add', '--overwrite', '--dry-run'], {cwd: monorepoAppRoot});
+assertOk(locklessWorkspace, 'pnpm workspace with no lockfile');
+assertInstallHint(locklessWorkspace, 'pnpm install', monorepoRoot);
+
+const standaloneRoot = path.join(monorepoRoot, 'standalone');
+fs.mkdirSync(path.join(standaloneRoot, '.git'), {recursive: true});
+fs.writeFileSync(path.join(standaloneRoot, 'package.json'), '{"name":"standalone"}\n');
+const standaloneDryRun = run(['add', '--cwd', standaloneRoot, '--dry-run']);
+assertOk(standaloneDryRun, 'standalone repo');
+assertInstallHint(standaloneDryRun, 'npm install', standaloneRoot);
 
 const incompatibleRoot = path.join(tmpRoot, 'incompatible');
 const incompatibleManifest = path.join(incompatibleRoot, 'package.json');
@@ -170,4 +194,4 @@ const symlinkEscape = run(['add', '--cwd', tmpRoot, '--path', 'linked-outside/Ti
 if (symlinkEscape.status === 0) throw new Error('copy through symlink should fail.');
 if (fs.existsSync(path.join(outsideRoot, 'TiptapEditor'))) throw new Error('symlink escape wrote outside cwd.');
 
-console.log('[smoke-copy] dry-run, recursive copy, package.json mutation, monorepo package selection, conflict, overwrite, symlink guard validated.');
+console.log('[smoke-copy] dry-run, recursive copy, package.json mutation, monorepo package selection and install hint, conflict, overwrite, symlink guard validated.');

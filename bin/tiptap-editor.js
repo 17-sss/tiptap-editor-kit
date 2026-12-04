@@ -101,13 +101,27 @@ function readDependencyMetadata() {
   };
 }
 
-function getInstallCommand(cwd) {
-  if (fs.existsSync(path.join(cwd, 'pnpm-lock.yaml'))) return 'pnpm install';
-  if (fs.existsSync(path.join(cwd, 'yarn.lock'))) return 'yarn install';
-  if (fs.existsSync(path.join(cwd, 'bun.lockb')) || fs.existsSync(path.join(cwd, 'bun.lock'))) {
-    return 'bun install';
+function getInstallPlan(packageDir) {
+  const markers = [
+    ['pnpm install', ['pnpm-workspace.yaml', 'pnpm-lock.yaml']],
+    ['yarn install', ['yarn.lock']],
+    ['bun install', ['bun.lockb', 'bun.lock']],
+    ['npm install', ['package-lock.json', 'npm-shrinkwrap.json']],
+  ];
+
+  let directory = packageDir;
+  while (true) {
+    for (const [command, files] of markers) {
+      if (files.some((file) => fs.existsSync(path.join(directory, file)))) {
+        return {command, directory};
+      }
+    }
+
+    const parent = path.dirname(directory);
+    if (parent === directory || fs.existsSync(path.join(directory, '.git'))) break;
+    directory = parent;
   }
-  return 'npm install';
+  return {command: 'npm install', directory: packageDir};
 }
 
 function isInsidePath(parent, child) {
@@ -327,10 +341,12 @@ function add(options) {
     if (formatted !== packageJson.raw) fs.writeFileSync(packageJson.path, formatted);
   }
 
-  console.log('\nInstall dependencies after this command:');
-  console.log(`  ${getInstallCommand(cwd)}`);
-  console.log('\nUse it in React:');
   const packageDir = path.dirname(packageJson.path);
+  const install = getInstallPlan(packageDir);
+  console.log('\nInstall dependencies after this command:');
+  console.log(`  ${install.command}`);
+  console.log(`  Run from: ${install.directory}`);
+  console.log('\nUse it in React:');
   const importPath = path.relative(packageDir, targetRoot).replace(/\\/g, '/');
   console.log(`  import { TiptapEditor } from './${importPath}';`);
   console.log(`  import './${importPath}/TiptapEditor.css';`);
