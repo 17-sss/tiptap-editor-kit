@@ -667,6 +667,34 @@ function smokeWithPlaywright(url) {
       throw new Error('light theme code language hover colors are unreadable: ' + JSON.stringify(lightThemeCodeLanguageHoverState));
     }
     await page.keyboard.press('Escape');
+
+    await selectNodeContents(initialParagraph);
+    await page.getByTitle('링크', {exact:true}).click();
+    await linkInput.fill('/contrast');
+    await page.getByRole('button', {name:'적용', exact:true}).click();
+    const bodyLink = editor.locator('p a[href="/contrast"]');
+    const readLinkContrast = () => bodyLink.evaluate((element) => {
+      const luminance = (color) => color.match(/[0-9.]+/g).slice(0, 3)
+        .map((channel) => Number(channel) / 255)
+        .map((channel) => channel <= 0.04045 ? channel / 12.92 : ((channel + 0.055) / 1.055) ** 2.4)
+        .reduce((value, channel, index) => value + channel * [0.2126, 0.7152, 0.0722][index], 0);
+      const color = getComputedStyle(element).color;
+      const background = getComputedStyle(element.closest('.tiptap-editor-content-box')).backgroundColor;
+      const [lighter, darker] = [luminance(color), luminance(background)].sort((a, b) => b - a);
+      return {color, background, ratio:(lighter + 0.05) / (darker + 0.05)};
+    });
+    const normalLink = await readLinkContrast();
+    await bodyLink.hover();
+    await bodyLink.evaluate(async (element) => {
+      getComputedStyle(element).color;
+      await Promise.allSettled(element.getAnimations().map((animation) => animation.finished));
+    });
+    const hoveredLink = await readLinkContrast();
+    if (normalLink.ratio < 4.5 || hoveredLink.ratio < 4.5 || normalLink.color === hoveredLink.color) {
+      throw new Error('light theme body link contrast failed: ' + JSON.stringify({normalLink, hoveredLink}));
+    }
+    if (artifactDir) await root.screenshot({path:artifactDir + '/light-link-contrast.png'});
+
     await page.getByTitle('다크 테마로 전환').click();
     await page.waitForSelector('.tiptap-editor-root[data-theme="dark"]', { timeout: 5000 });
 
