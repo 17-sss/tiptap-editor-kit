@@ -149,6 +149,16 @@ export interface TiptapEditorLabels {
   };
   table: Record<Exclude<TiptapTableAction, 'insertTable'> | 'insertTable' | 'insert' | 'label', string>;
   image: {label: string};
+  dialog: {cancel: string; apply: string};
+  math: {
+    label: string;
+    edit: string;
+    insert: string;
+    latex: string;
+    mode: string;
+    inline: string;
+    block: string;
+  };
   markdown: {
     open: string;
     reading: string;

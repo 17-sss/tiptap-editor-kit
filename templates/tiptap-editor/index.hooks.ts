@@ -26,6 +26,7 @@ import {AlignableImage} from './extensions/AlignableImage';
 import {AlignableTableView} from './extensions/AlignableTableView';
 import {Callout, TIPTAP_CALLOUT_NODE_NAME} from './extensions/Callout';
 import {CodeBlockWithCopy} from './extensions/CodeBlockWithCopy';
+import {EditorBlockMath, EditorInlineMath} from './extensions/EditorMath';
 import {EditorMarkdown} from './extensions/EditorMarkdown';
 import {PasteMarkdown} from './extensions/PasteMarkdown';
 import {
@@ -311,6 +312,8 @@ const tiptapEditorExtensions = [
 
   ActiveTableDecoration,
   Callout,
+  EditorInlineMath,
+  EditorBlockMath,
   EditorMarkdown,
   PasteMarkdown,
 ];

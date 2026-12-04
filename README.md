@@ -88,6 +88,13 @@ The **Insert Markdown file** toolbar button inserts one UTF-8 `.md` or `.markdow
 file (up to 2 MiB) at the current selection, without uploading it. Relative links
 and image URLs are not rewritten. The editor's `onChange` still returns HTML and JSON.
 
+Markdown import recognizes inline math (`$...$` and `\(...\)`) and standalone
+block math (`$$...$$` and `\[...\]`). Code blocks and inline code remain literal.
+Use the **Formula** toolbar button to insert a formula or edit a selected one.
+The editor stores the LaTeX in the document and renders it with KaTeX. To display
+the saved HTML outside the editor, the host needs its own math renderer for the
+`data-latex` attributes.
+
 ### Style isolation
 
 `TiptapEditor.css` includes the basic ProseMirror editing styles scoped to `.tiptap-editor-root`. The editor instance created by the template disables Tiptap's automatic CSS injection into `document.head`. If you pass in your own editor instance, set `injectCSS: false` on that instance too to avoid global rules.

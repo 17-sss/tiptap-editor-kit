@@ -552,6 +552,103 @@
   overflow-x: auto;
 }
 
+.tiptap-editor-content .tiptap-mathematics-render[data-type="inline-math"] {
+  display: inline-block;
+}
+
+.tiptap-editor-content .tiptap-mathematics-render--editable {
+  cursor: pointer;
+}
+
+.tiptap-editor-content .tiptap-mathematics-render[data-type="block-math"] {
+  max-width: 100%;
+  overflow-x: auto;
+}
+
+.tiptap-editor-content .tiptap-mathematics-render.ProseMirror-selectednode {
+  outline: 2px solid var(--tiptap-link, #3498db);
+  outline-offset: 2px;
+}
+
+.tiptap-editor-dialog-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 1299;
+  background: rgba(0, 0, 0, 0.45);
+}
+
+.tiptap-editor-dialog {
+  position: fixed;
+  z-index: 1300;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  box-sizing: border-box;
+  width: min(28rem, calc(100% - 32px));
+  max-height: calc(100dvh - 32px);
+  overflow: auto;
+  padding: 16px;
+  border: 1px solid var(--tiptap-border, #404040);
+  border-radius: 8px;
+  background: var(--tiptap-content-bg, #1a1a1a);
+  color: var(--tiptap-fg, #e0e0e0);
+}
+
+.tiptap-editor-dialog-title {
+  margin: 0 0 12px;
+  font-size: 1rem;
+  line-height: 1.4;
+}
+
+.tiptap-editor-dialog-form {
+  display: grid;
+  gap: 12px;
+  min-width: 0;
+}
+
+.tiptap-editor-dialog-form textarea {
+  box-sizing: border-box;
+  width: 100%;
+  resize: vertical;
+  border: 1px solid var(--tiptap-border, #404040);
+  border-radius: 4px;
+  padding: 8px;
+  background: transparent;
+  color: inherit;
+  font: 0.875rem/1.5 monospace;
+}
+
+.tiptap-editor-dialog-modes,
+.tiptap-editor-dialog-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.tiptap-editor-dialog-actions {
+  justify-content: flex-end;
+}
+
+.tiptap-editor-dialog-form button {
+  border: 1px solid var(--tiptap-border, #404040);
+  border-radius: 4px;
+  padding: 5px 10px;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+
+.tiptap-editor-dialog-form button[aria-pressed="true"],
+.tiptap-editor-dialog-form button[type="submit"]:not(:disabled) {
+  border-color: var(--tiptap-link, #3498db);
+}
+
+.tiptap-editor-dialog-form button:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
 /*!
  * Scoped editing styles adapted from @tiptap/core (src/style.ts).
  *

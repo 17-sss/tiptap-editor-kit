@@ -87,6 +87,16 @@
     "image": {
       "label": "이미지"
     },
+    "dialog": {"cancel": "취소", "apply": "적용"},
+    "math": {
+      "label": "수식",
+      "edit": "수식 편집",
+      "insert": "수식 삽입",
+      "latex": "LaTeX 수식",
+      "mode": "수식 배치",
+      "inline": "인라인",
+      "block": "블록"
+    },
     "markdown": {
       "open": "Markdown 파일 삽입",
       "reading": "Markdown 읽는 중",
@@ -250,6 +260,16 @@
     },
     "image": {
       "label": "Image"
+    },
+    "dialog": {"cancel": "Cancel", "apply": "Apply"},
+    "math": {
+      "label": "Formula",
+      "edit": "Edit formula",
+      "insert": "Insert formula",
+      "latex": "LaTeX formula",
+      "mode": "Formula layout",
+      "inline": "Inline",
+      "block": "Block"
     },
     "markdown": {
       "open": "Insert Markdown file",
