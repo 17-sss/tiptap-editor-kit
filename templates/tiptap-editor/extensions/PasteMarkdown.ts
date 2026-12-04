@@ -53,6 +53,6 @@ function looksLikeMarkdown(text: string) {
     /^[-*+]\s/m.test(text) || // list
     /^\d+\.\s/m.test(text) || // ordered list
     /^>\s/m.test(text) || // quote
-    /^```/m.test(text) // code block
+    /^ {0,3}(?:`{3,}|~{3,})/m.test(text) // fenced code block
   );
 }

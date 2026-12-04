@@ -33,6 +33,12 @@ const getCurrentCodeBlockTextRange = (editor: Editor): CodeBlockTextRange | null
 export const CodeBlockWithCopy = CodeBlockLowlight.extend({
   priority: 1000,
 
+  parseMarkdown(token, helpers) {
+    // The base handler checks for a fence at the start of the raw token.
+    const raw = token.raw?.replace(/^ {1,3}(?=`{3,}|~{3,})/, '');
+    return this.parent?.({...token, raw}, helpers) ?? [];
+  },
+
   addKeyboardShortcuts() {
     const parentShortcuts = this.parent?.() ?? {};
 

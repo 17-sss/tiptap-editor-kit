@@ -503,6 +503,17 @@ function smokeWithPlaywright(url) {
       throw new Error('Markdown did not preserve literal tildes: ' + tildeHtml);
     }
 
+    const fenceSource = ['cd ~/lab', "printf '%s' '$& $$'"];
+    for (const [fence, newline] of [['~~~', '\\n'], ['  ~~~~', '\\r\\n'], [String.fromCharCode(96).repeat(3), '\\n']]) {
+      await page.getByTestId('empty-reset').click();
+      await editor.focus();
+      await pasteText([fence + 'bash', ...fenceSource, fence].join(newline));
+      const code = await editor.locator('pre code.language-bash').textContent({timeout: 5000});
+      if (code !== fenceSource.join('\\n')) {
+        throw new Error('fenced Markdown paste changed code text: ' + JSON.stringify({fence, code}));
+      }
+    }
+
     await resetSample();
     const copyButton = editor.locator('.tiptap-code-copy-button').first();
     await page.evaluate(() => {
