@@ -724,6 +724,29 @@ function smokeWithPlaywright(url) {
       throw new Error('an upload cancelled in read-only mode changed the document or started the next upload');
     }
 
+    await page.goto(editorLifecycleUrl + '?mermaid');
+    const diagrams = changeEditor.locator('.tiptap-mermaid-preview > svg');
+    const startLabel = diagrams.first().getByText('Start', {exact: true});
+    await startLabel.waitFor({timeout: 15000});
+    await diagrams.first().getByText('Finish', {exact: true}).waitFor();
+    if (await startLabel.evaluate((label) => getComputedStyle(label).color) !== 'rgb(51, 51, 51)') {
+      throw new Error('dark editor theme overrides the Mermaid label color');
+    }
+    const linkPath = await diagrams.first().locator('path.flowchart-link').getAttribute('d');
+    if (!linkPath) throw new Error('Mermaid did not draw a connection between the nodes');
+    const mathDiagram = diagrams.nth(1);
+    await mathDiagram.getByText('Result', {exact: true}).waitFor();
+    const equation = mathDiagram.locator('.katex math');
+    await equation.waitFor();
+    const exponent = await equation.locator('msup').textContent();
+    if (exponent !== 'x2' || await equation.textContent() !== 'x2+1' ||
+        await changeEditor.locator('.tiptap-mermaid-error').count()) {
+      throw new Error('Mermaid did not render the expected KaTeX equation');
+    }
+    if (artifactDir) {
+      await page.screenshot({path: artifactDir + '/mermaid-diagrams.png', fullPage: true});
+    }
+
     await browser.close();
   `;
   const result = spawnSync(process.execPath, ['--input-type=module', '-e', script], {

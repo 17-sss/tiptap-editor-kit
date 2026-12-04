@@ -11,6 +11,11 @@ import './components/TiptapEditor/TiptapEditor.css';
 
 const query = new URLSearchParams(location.search);
 
+const mermaidContent = [
+  '<pre><code class="language-mermaid">flowchart LR\n  A[Start] --&gt; B[Finish]</code></pre>',
+  '<pre><code class="language-mermaid">flowchart LR\n  A["$$x^2 + 1$$"] --&gt; B[Result]</code></pre>',
+].join('');
+
 function ExternalEditor({onChange}: Pick<TiptapEditorProps, 'onChange'>) {
   const [updateCount, setUpdateCount] = useState(0);
   const editor = useEditor({
@@ -88,5 +93,6 @@ function EditorChangeFixture() {
 }
 
 createRoot(document.getElementById('root')!).render(
-  query.has('uploads') ? <ReadOnlyUploadFixture /> : <EditorChangeFixture />,
+  query.has('mermaid') ? <TiptapEditor content={mermaidContent} theme="dark" /> :
+    query.has('uploads') ? <ReadOnlyUploadFixture /> : <EditorChangeFixture />,
 );
