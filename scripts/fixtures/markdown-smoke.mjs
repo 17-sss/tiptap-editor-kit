@@ -10,6 +10,96 @@ const formulas = [
   '```text\n$$ $& ~literal~\n```',
 ].join('\n\n');
 
+const roundTripSource = [
+  source,
+  formulas,
+  '| Name | Score |\n| --- | ---: |\n| Ada | 10 |',
+  '- [x] Done\n- [ ] Next',
+  '~~~bash\nprintf \'%s\' \'$& $$\'\n~~~',
+].join('\n\n');
+
+const snapshot = (editor) => editor.evaluate(({editor: instance}) => ({html: instance.getHTML(), json: instance.getJSON()}));
+
+async function copyMarkdown(page, source) {
+  const field = page.getByLabel('Markdown source', {exact: true});
+  await field.fill(source);
+  await field.press('ControlOrMeta+a');
+  await field.press('ControlOrMeta+c');
+  assert.equal((await page.evaluate(() => navigator.clipboard.readText())).replace(/\r\n/g, '\n'), source.replace(/\r\n/g, '\n'));
+}
+
+async function verifyReopen(page, editor, expected) {
+  assert.equal(await page.getByTestId('markdown-html').textContent(), expected.html);
+  assert.deepEqual(JSON.parse(await page.getByTestId('markdown-json').textContent()), expected.json);
+  await page.getByRole('button', {name: 'Save HTML and JSON'}).click();
+  for (const format of ['HTML', 'JSON']) {
+    await page.reload();
+    await editor.getByText('Existing content').waitFor();
+    await page.getByRole('button', {name: `Reopen ${format}`}).click();
+    await editor.getByRole('heading', {name: 'Markdown document'}).waitFor();
+    assert.deepEqual(await snapshot(editor), expected, `${format} reopened with different content`);
+    assert.equal(await editor.locator('.tiptap-mathematics-render .katex math').count(), 4);
+  }
+}
+
+async function checkPasteAndReopen(page, editor, fileButton, fixture) {
+  await page.context().grantPermissions(['clipboard-read', 'clipboard-write'], {origin: fixture.origin});
+  async function newDocument() {
+    await page.getByRole('button', {name: 'New blank document'}).click();
+    await editor.getByRole('heading').first().waitFor({state: 'detached'});
+    await editor.focus();
+  }
+
+  await newDocument();
+  const [chooser] = await Promise.all([page.waitForEvent('filechooser'), fileButton.click()]);
+  await chooser.setFiles({name: 'round-trip.md', mimeType: 'text/markdown', buffer: Buffer.from(roundTripSource)});
+  await editor.getByRole('heading', {name: 'Markdown document'}).waitFor();
+  const imported = await snapshot(editor);
+  assert.equal(await editor.getByRole('link', {name: 'docs'}).getAttribute('href'), '/guide');
+  assert.equal(await editor.locator('p br:not(.ProseMirror-trailingBreak)').count(), 1);
+  assert.equal(await editor.locator('table tr').count(), 2);
+  const tasks = editor.getByRole('checkbox');
+  assert.equal(await tasks.count(), 2);
+  assert.equal(await tasks.nth(0).isChecked(), true);
+  assert.equal(await tasks.nth(1).isChecked(), false);
+  assert.equal(await editor.locator('pre code.language-bash').textContent(), "printf '%s' '$& $$'");
+  await verifyReopen(page, editor, imported);
+
+  await newDocument();
+  await copyMarkdown(page, roundTripSource);
+  await editor.focus();
+  await page.keyboard.press('ControlOrMeta+v');
+  await editor.getByRole('heading', {name: 'Markdown document'}).waitFor();
+  assert.deepEqual(await snapshot(editor), imported, 'file and native clipboard produced different documents');
+  await verifyReopen(page, editor, imported);
+
+  await newDocument();
+  await copyMarkdown(page, roundTripSource);
+  await page.getByRole('button', {name: 'Paste Markdown'}).click();
+  const dialog = page.getByRole('dialog', {name: 'Paste Markdown'});
+  const box = await dialog.boundingBox();
+  assert.ok(box && box.x >= 0 && box.x + box.width <= 320);
+  await dialog.getByRole('textbox', {name: 'Markdown source text'}).press('ControlOrMeta+v');
+  await dialog.getByRole('button', {name: 'Apply'}).click();
+  await dialog.waitFor({state: 'hidden'});
+  await editor.getByRole('heading', {name: 'Markdown document'}).waitFor();
+  assert.deepEqual(await snapshot(editor), imported, 'explicit paste and file produced different documents');
+
+  for (const [fragment, expected] of [
+    ['[docs][guide]\n\n[guide]: /guide', '<a'],
+    ['First line  \nsecond line', 'First line<br>second line'],
+    ['Math $x^2$', 'data-latex="x^2"'],
+    ['First line\nsecond line', '<p>First line</p><p>second line</p>'],
+    ['<strong>literal tag</strong>', '&lt;strong&gt;literal tag&lt;/strong&gt;'],
+  ]) {
+    await newDocument();
+    await copyMarkdown(page, fragment);
+    await editor.focus();
+    await page.keyboard.press('ControlOrMeta+v');
+    await page.waitForFunction((html) => document.querySelector('.ProseMirror')?.editor.getHTML().includes(html), expected, {timeout: 5000});
+  }
+}
+
 export async function smokeMarkdown(browser, url) {
   const page = await browser.newPage();
   try {
@@ -68,6 +158,7 @@ export async function smokeMarkdown(browser, url) {
     await inlineMath.locator('math msup').getByText('3', {exact: true}).waitFor();
     assert.match(await page.getByTestId('markdown-html').textContent(), /data-latex="x\^3"/);
     assert.match(await page.getByTestId('markdown-json').textContent(), /"latex":"x\^3"/);
+    await checkPasteAndReopen(page, editor, fileButton, fixture);
   } finally {
     await page.close();
   }

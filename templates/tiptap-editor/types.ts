@@ -161,9 +161,12 @@ export interface TiptapEditorLabels {
   };
   markdown: {
     open: string;
+    paste: string;
+    source: string;
     reading: string;
     invalidFile: string;
     oversized: string;
+    oversizedPaste: string;
     invalidContent: string;
     documentChanged: string;
   };

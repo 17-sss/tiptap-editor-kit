@@ -2,10 +2,9 @@ import {useEffect, useRef, useState, type ChangeEvent} from 'react';
 
 import type {Editor} from '@tiptap/core';
 
-import {insertMarkdownBlocks, parseMarkdownDocument} from '../markdown';
+import {insertMarkdownBlocks, MAX_MARKDOWN_IMPORT_SIZE, parseMarkdownDocument} from '../markdown';
 import type {TiptapEditorProps} from '../types';
 
-export const MAX_MARKDOWN_FILE_SIZE_MB = 2;
 type ImportError = 'invalidFile' | 'oversized' | 'invalidContent' | 'documentChanged';
 
 export function useMarkdownFileImport(editor: Editor | null, editable: boolean, documentKey: TiptapEditorProps['documentKey']) {
@@ -32,7 +31,7 @@ export function useMarkdownFileImport(editor: Editor | null, editable: boolean, 
       setError('invalidFile');
       return;
     }
-    if (file.size > MAX_MARKDOWN_FILE_SIZE_MB * 1024 * 1024) {
+    if (file.size > MAX_MARKDOWN_IMPORT_SIZE) {
       setError('oversized');
       return;
     }

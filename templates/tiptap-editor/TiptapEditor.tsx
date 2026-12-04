@@ -64,12 +64,13 @@ import {
 import {EditorEditabilityContext} from './components/EditorEditabilityContext';
 import {LinkPopover} from './components/LinkPopover';
 import {ImageUploadStatusList} from './components/ImageUploadStatusList';
+import {MarkdownPasteButton} from './components/MarkdownPasteButton';
 import {MathToolbarButton} from './components/MathToolbarButton';
 import {MobileSubToolbar} from './components/MobileSubToolbar';
 import {ToolbarButton} from './components/ToolbarButton';
 import {ToolbarDropdown} from './components/ToolbarDropdown';
 import {ToolbarSeparator} from './components/ToolbarSeparator';
-import {MAX_MARKDOWN_FILE_SIZE_MB, useMarkdownFileImport} from './components/useMarkdownFileImport';
+import {useMarkdownFileImport} from './components/useMarkdownFileImport';
 import {
   DEFAULT_TIPTAP_CALLOUT_BORDER_WIDTH,
   DEFAULT_TIPTAP_CONTENT,
@@ -81,6 +82,7 @@ import {
   TIPTAP_HEADING_LEVELS,
 } from './constants';
 import {useFixedInEditorArea, useTiptapEditor} from './index.hooks';
+import {MAX_MARKDOWN_FILE_SIZE_MB} from './markdown';
 import {
   DEFAULT_TIPTAP_CALLOUT_BORDER_COLOR,
   DEFAULT_TIPTAP_DARK_CALLOUT_BACKGROUND_COLOR,
@@ -689,6 +691,12 @@ export const TiptapEditor = forwardRef<HTMLDivElement, TiptapEditorProps>(functi
                   icon={<FileUpIcon aria-hidden="true" />}
                   disabled={isDisabled || !editor?.markdown || markdownFile.reading}
                   onClick={() => markdownFile.inputRef.current?.click()}
+                />
+                <MarkdownPasteButton
+                  editor={editor}
+                  disabled={isDisabled}
+                  documentKey={documentKey}
+                  portalContainer={portalContainer}
                 />
                 <MathToolbarButton
                   editor={editor}

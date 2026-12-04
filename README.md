@@ -88,6 +88,12 @@ The **Insert Markdown file** toolbar button inserts one UTF-8 `.md` or `.markdow
 file (up to 2 MiB) at the current selection, without uploading it. Relative links
 and image URLs are not rewritten. The editor's `onChange` still returns HTML and JSON.
 
+Copy Markdown source from a plain-text editor and paste it into the editor with
+`Ctrl+V` (or `Cmd+V` on macOS). Recognizable Markdown becomes editor content;
+rich HTML takes priority when present, and paste inside a code block stays
+literal. To interpret the clipboard as Markdown regardless of its rich format,
+open **Paste Markdown**, paste the source into the text field, then apply.
+
 Markdown import recognizes inline math (`$...$` and `\(...\)`) and standalone
 block math (`$$...$$` and `\[...\]`). Code blocks and inline code remain literal.
 Use the **Formula** toolbar button to insert a formula or edit a selected one.
@@ -99,7 +105,7 @@ the saved HTML outside the editor, the host needs its own math renderer for the
 
 `TiptapEditor.css` includes the basic ProseMirror editing styles scoped to `.tiptap-editor-root`. The editor instance created by the template disables Tiptap's automatic CSS injection into `document.head`. If you pass in your own editor instance, set `injectCSS: false` on that instance too to avoid global rules.
 
-The template uses the regular DOM by default, so host CSS can still style elements inside the editor. A consumer that needs a Shadow DOM boundary must load `TiptapEditor.css` inside its shadow root.
+The template uses the regular DOM by default, so host CSS can still style elements inside the editor. A consumer that needs a Shadow DOM boundary must load `TiptapEditor.css` and the KaTeX stylesheet (`katex/dist/katex.min.css`) inside its shadow root.
 
 ### Locale labels
 
@@ -165,8 +171,8 @@ src/components/TiptapEditor/
 The dependency list is stored in `templates/tiptap-editor/dependencies.json` and includes:
 
 - Tiptap core and runtime packages.
-- Extensions for code blocks, highlights, horizontal rules, images, links, lists, tables, text alignment, typography, and Markdown.
-- `radix-ui`, `lowlight`, `highlight.js`, and `mermaid` for editor controls and rich content rendering.
+- Extensions for code blocks, highlights, horizontal rules, images, links, lists, tables, text alignment, typography, Markdown, and mathematics.
+- `radix-ui`, `lowlight`, `highlight.js`, `mermaid`, and `katex` for editor controls and rich content rendering.
 
 Use Node.js 22.12 or later to install and build the generated editor with Mermaid 12. The source-copy CLI itself still supports Node.js 20 or later.
 
@@ -187,7 +193,7 @@ same release when installing.
 - Text color and highlight controls.
 - Link editing and opening in a new tab.
 - Sequential image uploads with file validation, progress, cancellation, and a base64 fallback. Custom `onImageUpload` handlers can report progress and receive an `AbortSignal`.
-- Markdown paste handling.
+- Markdown import from files, strings, and the clipboard, with editable inline and block formulas.
 - Alignable images and tables.
 - Table actions and active-table decoration.
 - Code blocks with lowlight languages, copy action, language selection, and Mermaid preview.
