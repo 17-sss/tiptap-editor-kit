@@ -355,6 +355,26 @@ function smokeWithPlaywright(url) {
       throw new Error('code block select-all escaped the active block: ' + JSON.stringify(selectedCodeText));
     }
 
+    const pasteText = (text) => editor.evaluate((element, text) => {
+      const data = new DataTransfer();
+      data.setData('text/plain', text);
+      element.dispatchEvent(new ClipboardEvent('paste', {
+        clipboardData: data, bubbles: true, cancelable: true,
+      }));
+    }, text);
+    const literalCode = '# comment\\n\\n  **literal**';
+    await pasteText(literalCode);
+    const pastedCode = editor.locator('pre code.language-python');
+    if (await pastedCode.textContent({timeout: 5000}) !== literalCode) {
+      throw new Error('Markdown-looking source was not pasted verbatim into the code block');
+    }
+
+    await resetSample();
+    await initialParagraph.click();
+    await page.keyboard.press('End');
+    await pasteText(' **formatted paste**');
+    await editor.locator('strong', {hasText: 'formatted paste'}).waitFor({timeout: 5000});
+
     await resetSample();
     await initialParagraph.click();
     await page.keyboard.press('End');

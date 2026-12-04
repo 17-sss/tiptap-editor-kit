@@ -12,7 +12,9 @@ export const PasteMarkdown = Extension.create({
     return [
       new Plugin({
         props: {
-          handlePaste(_view, event) {
+          handlePaste(view, event) {
+            if (view.state.selection.$from.parent.type.spec.code) return false;
+
             const text = event.clipboardData?.getData('text/plain');
             if (!text || !looksLikeMarkdown(text)) {
               return false;
