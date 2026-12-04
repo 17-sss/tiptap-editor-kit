@@ -372,6 +372,8 @@ export function useTiptapEditor({
     immediatelyRender: false,
     shouldRerenderOnTransaction: false,
     injectCSS: false,
+    // PasteMarkdown owns formatting shortcuts; keep URL detection on paste.
+    enablePasteRules: [Link],
     autofocus,
     editable,
     extensions: tiptapEditorExtensions,

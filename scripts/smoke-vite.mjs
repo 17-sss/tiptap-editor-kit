@@ -412,13 +412,14 @@ function smokeWithPlaywright(url) {
       throw new Error('code block select-all escaped the active block: ' + JSON.stringify(selectedCodeText));
     }
 
-    const pasteText = (text) => editor.evaluate((element, text) => {
+    const pasteText = (text, html) => editor.evaluate((element, {text, html}) => {
       const data = new DataTransfer();
       data.setData('text/plain', text);
+      if (html) data.setData('text/html', html);
       element.dispatchEvent(new ClipboardEvent('paste', {
         clipboardData: data, bubbles: true, cancelable: true,
       }));
-    }, text);
+    }, {text, html});
     const literalCode = '# comment\\n\\n  **literal**';
     await pasteText(literalCode);
     const pastedCode = editor.locator('pre code.language-python');
@@ -431,6 +432,14 @@ function smokeWithPlaywright(url) {
     await page.keyboard.press('End');
     await pasteText(' **formatted paste**');
     await editor.locator('strong', {hasText: 'formatted paste'}).waitFor({timeout: 5000});
+
+    await pasteText(' **literal markers**', '<p><u> **literal markers**</u></p>');
+    await editor.locator('u', {hasText: '**literal markers**'}).waitFor({timeout: 5000});
+    if (await editor.locator('strong', {hasText: 'literal markers'}).count()) {
+      throw new Error('rich clipboard content was replaced with Markdown from its plain-text fallback');
+    }
+    await pasteText(' ~~plain strike~~');
+    await editor.locator('s', {hasText: 'plain strike'}).waitFor({timeout: 5000});
 
     await resetSample();
     const copyButton = editor.locator('.tiptap-code-copy-button').first();
