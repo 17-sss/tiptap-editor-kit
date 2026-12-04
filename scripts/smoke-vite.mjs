@@ -376,6 +376,43 @@ function smokeWithPlaywright(url) {
     await editor.locator('strong', {hasText: 'formatted paste'}).waitFor({timeout: 5000});
 
     await resetSample();
+    const copyButton = editor.locator('.tiptap-code-copy-button').first();
+    await page.evaluate(() => {
+      Object.defineProperty(navigator, 'clipboard', {
+        configurable: true,
+        value: {writeText: async () => { throw new DOMException('Copy denied', 'NotAllowedError'); }},
+      });
+    });
+    await copyButton.click();
+    const copyFailed = copyButton.and(page.locator('[data-copy-state="failure"]'));
+    await copyFailed.waitFor({timeout: 5000});
+    if (await copyFailed.textContent() !== '실패') throw new Error('copy failure is not visible');
+    await copyButton.and(page.locator('[data-copy-state="idle"]')).waitFor({timeout: 5000});
+
+    await page.evaluate(() => {
+      Object.defineProperty(navigator, 'clipboard', {configurable: true, value: undefined});
+      document.execCommand = () => { throw new Error('Legacy copy unavailable'); };
+    });
+    await copyButton.click();
+    await copyFailed.waitFor({timeout: 5000});
+    if (await page.locator('body > textarea').count() !== 0) {
+      throw new Error('legacy copy did not remove its temporary textarea');
+    }
+
+    await page.evaluate(() => {
+      Reflect.deleteProperty(document, 'execCommand');
+      Object.defineProperty(navigator, 'clipboard', {
+        configurable: true,
+        value: {writeText: async (text) => {
+          if (text !== "print('hello')") throw new Error('wrong clipboard content: ' + text);
+        }},
+      });
+    });
+    await copyButton.click();
+    await copyButton.and(page.locator('[data-copy-state="success"]')).waitFor({timeout: 5000});
+    await page.evaluate(() => Reflect.deleteProperty(navigator, 'clipboard'));
+
+    await resetSample();
     await initialParagraph.click();
     await page.keyboard.press('End');
     await page.keyboard.insertText(' 가나다');

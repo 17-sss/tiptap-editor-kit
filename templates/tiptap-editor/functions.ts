@@ -216,8 +216,12 @@ export function getImageUploadValidationError(
 
 export async function copyTextToClipboard(text: string) {
   if (typeof navigator !== 'undefined' && navigator.clipboard?.writeText) {
-    await navigator.clipboard.writeText(text);
-    return true;
+    try {
+      await navigator.clipboard.writeText(text);
+      return true;
+    } catch {
+      return false;
+    }
   }
 
   if (typeof document === 'undefined') return false;
@@ -228,11 +232,12 @@ export async function copyTextToClipboard(text: string) {
   textarea.style.position = 'fixed';
   textarea.style.top = '-9999px';
   textarea.style.left = '-9999px';
-  document.body.appendChild(textarea);
-  textarea.select();
-
   try {
+    document.body.appendChild(textarea);
+    textarea.select();
     return document.execCommand('copy');
+  } catch {
+    return false;
   } finally {
     textarea.remove();
   }
