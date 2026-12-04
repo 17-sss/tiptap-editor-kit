@@ -7,6 +7,7 @@ import {cx, makeRecipe} from '../utils';
 
 import type {ToolbarMenuItem} from '../types';
 import {ToolbarButton} from './ToolbarButton';
+import {useRestoreFocusOnEscape} from './useRestoreFocusOnEscape';
 
 interface ToolbarDropdownProps {
   label: string;
@@ -29,6 +30,7 @@ export function ToolbarDropdown({
   onOpen,
   onClick,
 }: ToolbarDropdownProps) {
+  const focusHandlers = useRestoreFocusOnEscape();
   const handleTriggerMouseDown = (event: MouseEvent<HTMLButtonElement>) => {
     event.preventDefault();
   };
@@ -65,7 +67,7 @@ export function ToolbarDropdown({
         className={dropdownContentCn}
         sideOffset={6}
         align="start"
-        onCloseAutoFocus={(event) => event.preventDefault()}
+        {...focusHandlers}
       >
         {items.map(
           ({key, label: itemLabel, icon: itemIcon, active: itemActive, disabled, onSelect}) => (

@@ -14,6 +14,7 @@ import {ClearIcon} from '../icons';
 import {cx, makeRecipe} from '../utils';
 
 import type {TiptapCalloutBorderWidth} from '../types';
+import {useRestoreFocusOnEscape} from './useRestoreFocusOnEscape';
 
 interface CalloutBorderWidthOption {
   label: string;
@@ -75,6 +76,7 @@ export function CalloutToolbarButton({
   onBorderWidthSelect,
   onUnset,
 }: CalloutToolbarButtonProps) {
+  const focusHandlers = useRestoreFocusOnEscape();
   const borderColorValue = getColorInputValue(borderColor, fallbackBorderColor);
   const backgroundColorValue = getColorInputValue(backgroundColor, fallbackBackgroundColor);
   const selectedBorderWidth = borderWidth || fallbackBorderWidth;
@@ -188,7 +190,7 @@ export function CalloutToolbarButton({
           className={calloutControlPanelCn}
           sideOffset={6}
           align="start"
-          onCloseAutoFocus={(event) => event.preventDefault()}
+          {...focusHandlers}
           onPointerDownCapture={handleControlPanelPointerDownCapture}
           onFocusOutside={(event) => {
             if (colorPickerInteractionRef.current) event.preventDefault();

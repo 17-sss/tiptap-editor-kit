@@ -195,8 +195,9 @@ function smokeWithPlaywright(url) {
     await page.getByRole('toolbar', { name: '텍스트 편집 도구' }).waitFor({ timeout: 5000 });
     await page.locator('.tiptap-editor-toolbar [title="제목"]').waitFor({ timeout: 5000 });
 
-    async function assertVisibleOverlay(name, openAction, selector) {
-      await openAction();
+    async function assertOverlayKeyboardFocus(name, trigger, selector) {
+      await trigger.focus();
+      await page.keyboard.press('Enter');
       const overlay = page.locator(selector).first();
       await overlay.waitFor({ state: 'visible', timeout: 5000 });
       const box = await overlay.boundingBox();
@@ -204,15 +205,17 @@ function smokeWithPlaywright(url) {
         throw new Error(name + ' overlay is not visible: ' + JSON.stringify(box));
       }
       await page.keyboard.press('Escape');
-      await page.waitForTimeout(100);
+      await overlay.waitFor({state: 'detached', timeout: 5000});
+      await trigger.and(page.locator(':focus')).waitFor({timeout: 5000});
     }
 
-    await assertVisibleOverlay('heading dropdown', () => page.getByTitle('제목').click(), '.tiptap-editor-dropdown-content');
-    await assertVisibleOverlay('list dropdown', () => page.getByTitle('목록').click(), '.tiptap-editor-dropdown-content');
-    await assertVisibleOverlay('code block dropdown', () => page.getByTitle('코드 블록').nth(1).click(), '.tiptap-editor-dropdown-content');
-    await assertVisibleOverlay('table dropdown', () => page.getByTitle('표').nth(1).click(), '.tiptap-editor-dropdown-content');
-    await assertVisibleOverlay('link popover', () => page.getByTitle('링크').click(), '.tiptap-editor-popover-content');
-    await assertVisibleOverlay('callout popover', () => page.getByTitle('콜아웃').click(), '.tiptap-editor-callout-control-panel');
+    await assertOverlayKeyboardFocus('heading dropdown', page.getByTitle('제목'), '.tiptap-editor-dropdown-content');
+    await assertOverlayKeyboardFocus('list dropdown', page.getByTitle('목록'), '.tiptap-editor-dropdown-content');
+    await assertOverlayKeyboardFocus('code block dropdown', page.getByTitle('코드 블록').nth(1), '.tiptap-editor-dropdown-content');
+    await assertOverlayKeyboardFocus('table dropdown', page.getByTitle('표').nth(1), '.tiptap-editor-dropdown-content');
+    await assertOverlayKeyboardFocus('link popover', page.getByTitle('링크'), '.tiptap-editor-popover-content');
+    await assertOverlayKeyboardFocus('callout popover', page.getByTitle('콜아웃'), '.tiptap-editor-callout-control-panel');
+    await assertOverlayKeyboardFocus('code language menu', root.locator('.ProseMirror .tiptap-editor-code-block-language-trigger').first(), '.tiptap-editor-code-block-language-content');
 
     const editor = page.locator('.ProseMirror');
     await editor.click();
@@ -288,6 +291,7 @@ function smokeWithPlaywright(url) {
     await page.getByText('문단', { exact: true }).last().click();
     await page.locator('.ProseMirror h1', { hasText: 'Editor smoke' }).waitFor({ state: 'detached', timeout: 5000 });
     await page.locator('.ProseMirror p', { hasText: 'Editor smoke' }).waitFor({ timeout: 5000 });
+    await editor.and(page.locator(':focus')).waitFor({timeout: 5000});
 
     await resetSample();
     await initialParagraph.click();

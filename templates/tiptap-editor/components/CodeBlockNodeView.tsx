@@ -12,6 +12,7 @@ import {getTiptapCodeControlDynamicValues} from '../palette';
 import type {TiptapCodeBlockLanguage} from '../types';
 import {EditorEditabilityContext} from './EditorEditabilityContext';
 import {MermaidPreview} from './MermaidPreview';
+import {useRestoreFocusOnEscape} from './useRestoreFocusOnEscape';
 
 type CopyState = 'idle' | 'success' | 'failure';
 
@@ -195,6 +196,7 @@ function CodeBlockLanguageDropdown({
   onOpen,
   onValueChange,
 }: CodeBlockLanguageDropdownProps) {
+  const focusHandlers = useRestoreFocusOnEscape();
   const selectedOption = getCodeBlockLanguageSelectOption(value);
 
   const handleTriggerMouseDown = (event: MouseEvent<HTMLButtonElement>) => {
@@ -235,7 +237,7 @@ function CodeBlockLanguageDropdown({
           data-tiptap-code-control="true"
           sideOffset={4}
           align="start"
-          onCloseAutoFocus={(event) => event.preventDefault()}
+          {...focusHandlers}
         >
           {codeBlockLanguageSelectOptions.map((option) => {
             const isSelected = option.value === value;
