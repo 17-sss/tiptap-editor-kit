@@ -494,6 +494,15 @@ function smokeWithPlaywright(url) {
       throw new Error('multiline Markdown lost its list structure');
     }
 
+    await page.getByTestId('empty-reset').click();
+    await editor.focus();
+    await pasteText('~literal~ and 1~3 with ~~strike~~ and ' + String.fromCharCode(96) + '~code~ ~~code~~' + String.fromCharCode(96));
+    const tildeParagraph = editor.locator('p', {hasText: 'strike'});
+    const tildeHtml = await tildeParagraph.innerHTML();
+    if (tildeHtml !== '~literal~ and 1~3 with <s>strike</s> and <code>~code~ ~~code~~</code>') {
+      throw new Error('Markdown did not preserve literal tildes: ' + tildeHtml);
+    }
+
     await resetSample();
     const copyButton = editor.locator('.tiptap-code-copy-button').first();
     await page.evaluate(() => {

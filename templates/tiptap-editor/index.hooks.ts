@@ -13,7 +13,6 @@ import {TextAlign} from '@tiptap/extension-text-align';
 import {Color, TextStyle} from '@tiptap/extension-text-style';
 import {Typography} from '@tiptap/extension-typography';
 import {Selection} from '@tiptap/extensions';
-import {Markdown} from '@tiptap/markdown';
 import {history} from '@tiptap/pm/history';
 import {NodeSelection} from '@tiptap/pm/state';
 import {CellSelection} from '@tiptap/pm/tables';
@@ -27,6 +26,7 @@ import {AlignableImage} from './extensions/AlignableImage';
 import {AlignableTableView} from './extensions/AlignableTableView';
 import {Callout, TIPTAP_CALLOUT_NODE_NAME} from './extensions/Callout';
 import {CodeBlockWithCopy} from './extensions/CodeBlockWithCopy';
+import {EditorMarkdown} from './extensions/EditorMarkdown';
 import {PasteMarkdown} from './extensions/PasteMarkdown';
 import {
   canUseLinkHref,
@@ -308,7 +308,7 @@ const tiptapEditorExtensions = [
 
   ActiveTableDecoration,
   Callout,
-  Markdown,
+  EditorMarkdown,
   PasteMarkdown,
 ];
 
