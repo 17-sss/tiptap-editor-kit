@@ -29,6 +29,7 @@ import {Callout, TIPTAP_CALLOUT_NODE_NAME} from './extensions/Callout';
 import {CodeBlockWithCopy} from './extensions/CodeBlockWithCopy';
 import {PasteMarkdown} from './extensions/PasteMarkdown';
 import {
+  canUseLinkHref,
   deriveTiptapEditorState,
   fileToDataUrl,
   getImageUploadValidationError,
@@ -269,6 +270,7 @@ const tiptapEditorExtensions = [
     openOnClick: true,
     autolink: true,
     linkOnPaste: true,
+    isAllowedUri: (url, {protocols}) => isSafeHref(url, protocols),
     HTMLAttributes: {
       target: '_blank',
       rel: 'noopener noreferrer nofollow',
@@ -402,7 +404,7 @@ export function useTiptapEditor({
 
   const resolvedTheme = theme ?? uncontrolledTheme;
   const resolvedEditorState = editorState ?? emptyTiptapEditorState;
-  const canOpenLink = isSafeHref(linkInputValue.trim());
+  const canOpenLink = canUseLinkHref(editor, linkInputValue);
   const uploading = imageUploads.some(
     (item) => item.status === 'pending' || item.status === 'uploading',
   );
@@ -728,14 +730,14 @@ export function useTiptapEditor({
   const applyLink = useCallback(() => {
     runCommand((editor) => {
       const href = linkInputValue.trim();
+      if (href && !canUseLinkHref(editor, href)) return;
       const command = restoreEditorSelection(editor, linkSelection);
       if (!href) {
         command.extendMarkRange('link').unsetLink().run();
         setLinkSelection(null);
         return;
       }
-      if (!isSafeHref(href)) return;
-      command.extendMarkRange('link').setLink({href}).run();
+      if (!command.extendMarkRange('link').setLink({href}).run()) return;
       setLinkSelection(null);
       setMobileView('main');
     });
@@ -743,11 +745,11 @@ export function useTiptapEditor({
 
   const openLink = useCallback(() => {
     const href = linkInputValue.trim();
-    if (typeof window === 'undefined' || !isSafeHref(href)) return;
+    if (typeof window === 'undefined' || !canUseLinkHref(editor, href)) return;
 
     const openedWindow = window.open(href, '_blank', 'noopener,noreferrer');
     if (openedWindow) openedWindow.opener = null;
-  }, [linkInputValue]);
+  }, [editor, linkInputValue]);
 
   const unsetLink = useCallback(() => {
     runCommand((editor) => {

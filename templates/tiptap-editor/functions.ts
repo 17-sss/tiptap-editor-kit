@@ -1,3 +1,5 @@
+import {isAllowedUri} from '@tiptap/extension-link';
+import type {LinkOptions} from '@tiptap/extension-link';
 import type {Editor, JSONContent} from '@tiptap/react';
 import {
   TIPTAP_CALLOUT_BORDER_WIDTH_OPTIONS,
@@ -193,10 +195,27 @@ export async function fileToDataUrl(file: File, errorMessage: string) {
   });
 }
 
-export function isSafeHref(href: string) {
+export function isSafeHref(href: string, protocols?: LinkOptions['protocols']) {
   const trimmed = href.trim();
-  if (!trimmed) return false;
-  return !/^javascript:/i.test(trimmed);
+  if (!trimmed || !isAllowedUri(trimmed, protocols)) return false;
+  try {
+    const url = new URL(trimmed, 'https://tiptap-editor.invalid/');
+    return Boolean(isAllowedUri(url.href, protocols));
+  } catch {
+    return false;
+  }
+}
+
+export function canUseLinkHref(editor: Editor | null, href: string) {
+  const link = editor?.extensionManager.extensions.find(({name}) => name === 'link');
+  if (!link) return false;
+
+  const options = link.options as LinkOptions;
+  return isSafeHref(href, options.protocols) && options.isAllowedUri(href.trim(), {
+    protocols: options.protocols,
+    defaultProtocol: options.defaultProtocol,
+    defaultValidate: (url) => isSafeHref(url, options.protocols),
+  });
 }
 
 export function getImageUploadValidationError(

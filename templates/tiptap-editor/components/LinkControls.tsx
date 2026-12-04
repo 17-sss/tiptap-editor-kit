@@ -33,8 +33,11 @@ export function LinkControls({
   onApply,
   onUnset,
 }: LinkControlsProps) {
+  const canApply = !disabled && (canOpen || !value.trim());
   const handleInputKeyDown = (event: KeyboardEvent<HTMLInputElement>) => {
-    if (event.key === 'Enter') onApply();
+    if (event.key !== 'Enter' || event.nativeEvent.isComposing) return;
+    event.preventDefault();
+    if (canApply) onApply();
   };
 
   return (
@@ -61,7 +64,7 @@ export function LinkControls({
           <button
             type="button"
             className={linkActionButtonCn}
-            disabled={disabled}
+            disabled={!canApply}
             onClick={onApply}
           >
             {labels.apply}

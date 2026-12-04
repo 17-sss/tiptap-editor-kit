@@ -397,9 +397,22 @@ function smokeWithPlaywright(url) {
     ) {
       throw new Error('open link action did not use a safe new window: ' + JSON.stringify(openCalls));
     }
-    await linkInput.fill('javascript:alert(1)');
-    if (!(await page.getByRole('button', { name: '링크 열기', exact: true }).isDisabled())) {
-      throw new Error('unsafe link should disable the open action');
+    for (const url of ['javascript:alert(1)', 'unsupported:example', 'https://[']) {
+      await linkInput.fill(url);
+      if (!(await page.getByRole('button', {name: '링크 열기', exact: true}).isDisabled()) ||
+          !(await page.getByRole('button', {name: '적용', exact: true}).isDisabled())) {
+        throw new Error('an invalid link must disable both open and apply');
+      }
+      await linkInput.press('Enter');
+    }
+    if (await linkedParagraph.getAttribute('href') !== 'https://example.com/docs' ||
+        await page.evaluate(() => globalThis.__tiptapOpenCalls.length) !== 1) {
+      throw new Error('an invalid URL changed the document or opened a window');
+    }
+    await linkInput.fill('/relative-docs');
+    if (await page.getByRole('button', {name: '링크 열기', exact: true}).isDisabled() ||
+        await page.getByRole('button', {name: '적용', exact: true}).isDisabled()) {
+      throw new Error('a relative URL must remain valid for both link actions');
     }
     await page.keyboard.press('Escape');
 
