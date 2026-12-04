@@ -349,6 +349,20 @@
   cursor: pointer;
 }
 
+.tiptap-editor-toolbar--mobile-link {
+  overflow: visible;
+}
+
+.tiptap-editor-toolbar--mobile-link .tiptap-editor-link-controls {
+  flex: 1 1 0;
+  min-width: 0;
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.tiptap-editor-toolbar--mobile-link .tiptap-editor-link-action-row {
+  flex-wrap: wrap;
+}
+
 @media (hover: hover) and (pointer: fine) {
   .tiptap-editor-link-action-button:not(:disabled):hover {
     background: var(--tiptap-control-hover-bg, #333333);

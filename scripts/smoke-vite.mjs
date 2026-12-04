@@ -721,6 +721,46 @@ function smokeWithPlaywright(url) {
       await visualUploadItem.waitFor({ state: 'detached', timeout: 5000 });
     }
 
+    await page.setViewportSize({width:320, height:720});
+    const toolbar = page.locator('.tiptap-editor-toolbar');
+    for (const [locale, title, inputName, backTitle] of [
+      ['ko', '링크', '링크 URL', '뒤로'],
+      ['en', 'Link', 'Link URL', 'Back'],
+    ]) {
+      if (locale === 'en') await page.getByTestId('locale-toggle').click();
+      const trigger = page.getByTitle(title, {exact:true});
+      await trigger.scrollIntoViewIfNeeded();
+      if (await toolbar.evaluate((element) => element.scrollLeft) <= 0) {
+        throw new Error('narrow toolbar did not scroll before opening link controls');
+      }
+      await trigger.click();
+      await page.getByRole('textbox', {name:inputName, exact:true}).fill('/small-screen');
+      const layout = await page.getByTitle(backTitle, {exact:true}).evaluate((back) => {
+        const toolbar = back.closest('[role="toolbar"]');
+        const bounds = toolbar.getBoundingClientRect();
+        const backRect = back.getBoundingClientRect();
+        return {
+          controlsFit: [...toolbar.querySelectorAll('button, input')].every((control) => {
+            const rect = control.getBoundingClientRect();
+            return rect.left >= bounds.left && rect.right <= bounds.right;
+          }),
+          backIsClickable: back.contains(document.elementFromPoint(
+            backRect.left + backRect.width / 2, backRect.top + backRect.height / 2,
+          )),
+          pageFits: document.documentElement.scrollWidth <= innerWidth,
+        };
+      });
+      if (!layout.controlsFit || !layout.backIsClickable || !layout.pageFits) {
+        throw new Error('320px link toolbar is clipped (' + locale + '): ' + JSON.stringify(layout));
+      }
+      if (artifactDir) {
+        await page.screenshot({path:artifactDir + '/mobile-link-320-' + locale + '.png'});
+      }
+      await page.getByTitle(backTitle, {exact:true}).click();
+      await trigger.waitFor({state:'attached'});
+    }
+    await page.getByTestId('locale-toggle').click();
+
     await page.setViewportSize({width: 1280, height: 900});
     const editorLifecycleUrl = new URL('editor-lifecycle.html', ${JSON.stringify(url)}).href;
     const changeEditor = page.locator('.tiptap-editor-root .ProseMirror');

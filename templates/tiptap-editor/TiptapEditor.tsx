@@ -168,6 +168,7 @@ export const TiptapEditor = forwardRef<HTMLDivElement, TiptapEditorProps>(functi
   const editorCanEdit = Boolean(editor && editorEditable);
   const isDisabled = !editorCanEdit;
   const shouldRenderToolbar = !viewOnly;
+  const showMobileLinkToolbar = isMobile && mobileView === 'link';
   const themeToggleLabel = t(
     resolvedTheme === 'dark' ? 'theme.switchToLight' : 'theme.switchToDark',
   );
@@ -381,11 +382,11 @@ export const TiptapEditor = forwardRef<HTMLDivElement, TiptapEditorProps>(functi
     >
       {shouldRenderToolbar ? (
         <div
-          className={toolbarCn}
+          className={cx(toolbarCn, showMobileLinkToolbar && mobileLinkToolbarCn)}
           role="toolbar"
           aria-label={t('toolbar.ariaLabel')}
         >
-          {isMobile && mobileView !== 'main' ? (
+          {showMobileLinkToolbar ? (
             <MobileSubToolbar
               labels={{
                 back: t('link.back'),
@@ -794,6 +795,8 @@ function getTiptapDensityVariables(value?: TiptapDensity) {
 const rootCn = 'tiptap-editor-root';
 
 const toolbarCn = 'tiptap-editor-toolbar';
+
+const mobileLinkToolbarCn = 'tiptap-editor-toolbar--mobile-link';
 
 const toolbarGroupCn = 'tiptap-editor-toolbar-group';
 
