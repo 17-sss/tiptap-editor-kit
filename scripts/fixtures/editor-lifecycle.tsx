@@ -31,6 +31,40 @@ function ExternalEditor({onChange}: Pick<TiptapEditorProps, 'onChange'>) {
   );
 }
 
+function ReadOnlyUploadFixture() {
+  const [viewOnly, setViewOnly] = useState(false);
+  const [events, setEvents] = useState<string[]>([]);
+  const [finish, setFinish] = useState<(() => void) | null>(null);
+  const [html, setHtml] = useState('<p>Seed</p>');
+  const onImageUpload: NonNullable<TiptapEditorProps['onImageUpload']> = (file, _report, signal) =>
+    new Promise((resolve) => {
+      setEvents((previous) => [...previous, `start:${file.name}`]);
+      signal?.addEventListener('abort', () => {
+        setEvents((previous) => [...previous, `abort:${file.name}`]);
+      }, {once: true});
+      // This uploader deliberately returns a result even after receiving an abort signal.
+      setFinish(() => () => {
+        setEvents((previous) => [...previous, `finish:${file.name}`]);
+        resolve('data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7');
+      });
+    });
+
+  return (
+    <>
+      <button onClick={() => setViewOnly((current) => !current)}>Toggle view-only</button>
+      <button disabled={!finish} onClick={() => finish?.()}>Finish upload</button>
+      <TiptapEditor
+        content="<p>Seed</p>"
+        viewOnly={viewOnly}
+        onImageUpload={onImageUpload}
+        onChange={(change) => setHtml(change.html)}
+      />
+      <output data-testid="upload-events">{JSON.stringify(events)}</output>
+      <output data-testid="html-output">{html}</output>
+    </>
+  );
+}
+
 function EditorChangeFixture() {
   const [content, setContent] = useState<TiptapEditorProps['content']>('<p>Seed</p>');
   const [events, setEvents] = useState<TiptapEditorChangePayload['html'][]>([]);
@@ -53,4 +87,6 @@ function EditorChangeFixture() {
   );
 }
 
-createRoot(document.getElementById('root')!).render(<EditorChangeFixture />);
+createRoot(document.getElementById('root')!).render(
+  query.has('uploads') ? <ReadOnlyUploadFixture /> : <EditorChangeFixture />,
+);

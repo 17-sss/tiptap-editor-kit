@@ -1,4 +1,4 @@
-import {useCallback, useEffect, useRef, useState} from 'react';
+import {useCallback, useContext, useEffect, useRef, useState} from 'react';
 import type {MouseEvent} from 'react';
 
 import {CheckIcon, RadixChevronDownIcon as ChevronDownIcon} from '../icons';
@@ -10,6 +10,7 @@ import {TIPTAP_CODE_BLOCK_LANGUAGE_OPTIONS} from '../constants';
 import {copyTextToClipboard, toTiptapCodeBlockLanguage} from '../functions';
 import {getTiptapCodeControlDynamicValues} from '../palette';
 import type {TiptapCodeBlockLanguage} from '../types';
+import {EditorEditabilityContext} from './EditorEditabilityContext';
 import {MermaidPreview} from './MermaidPreview';
 
 type CopyState = 'idle' | 'success' | 'failure';
@@ -20,8 +21,9 @@ const codeBlockLanguageSelectOptions = TIPTAP_CODE_BLOCK_LANGUAGE_OPTIONS.map(({
   value,
 }));
 
-export function CodeBlockNodeView({node, updateAttributes}: NodeViewProps) {
+export function CodeBlockNodeView({editor, node, updateAttributes}: NodeViewProps) {
   const {t} = useTiptapTranslation();
+  const editable = useContext(EditorEditabilityContext) ?? editor.isEditable;
   const [copyState, setCopyState] = useState<CopyState>('idle');
   const [portalContainer, setPortalContainer] = useState<HTMLElement | null>(null);
   const resetTimerRef = useRef<number | null>(null);
@@ -53,6 +55,7 @@ export function CodeBlockNodeView({node, updateAttributes}: NodeViewProps) {
   };
 
   const handleLanguageChange = (value: string) => {
+    if (!editable || !editor.isEditable) return;
     const nextLanguage = fromCodeBlockLanguageSelectValue(value);
     updateAttributes({language: nextLanguage});
   };
@@ -104,6 +107,7 @@ export function CodeBlockNodeView({node, updateAttributes}: NodeViewProps) {
             <CodeBlockLanguageDropdown
               t={t}
               value={selectedLanguageValue}
+              editable={editable}
               portalContainer={portalContainer}
               onOpen={resolvePortalContainer}
               onValueChange={handleLanguageChange}
@@ -149,6 +153,7 @@ export function CodeBlockNodeView({node, updateAttributes}: NodeViewProps) {
         <CodeBlockLanguageDropdown
           t={t}
           value={selectedLanguageValue}
+          editable={editable}
           portalContainer={portalContainer}
           onOpen={resolvePortalContainer}
           onValueChange={handleLanguageChange}
@@ -176,6 +181,7 @@ export function CodeBlockNodeView({node, updateAttributes}: NodeViewProps) {
 interface CodeBlockLanguageDropdownProps {
   t: (key: string) => string;
   value: string;
+  editable: boolean;
   portalContainer: HTMLElement | null;
   onOpen: () => void;
   onValueChange: (value: string) => void;
@@ -184,6 +190,7 @@ interface CodeBlockLanguageDropdownProps {
 function CodeBlockLanguageDropdown({
   t,
   value,
+  editable,
   portalContainer,
   onOpen,
   onValueChange,
@@ -205,10 +212,11 @@ function CodeBlockLanguageDropdown({
   };
 
   return (
-    <DropdownMenu.Root onOpenChange={handleOpenChange}>
+    <DropdownMenu.Root key={editable ? 'editable' : 'readonly'} onOpenChange={handleOpenChange}>
       <DropdownMenu.Trigger
         className={codeBlockLanguageTriggerCn}
         aria-label={t('blocks.codeLanguage')}
+        disabled={!editable}
         data-tiptap-code-control="true"
         onMouseDown={handleTriggerMouseDown}
       >

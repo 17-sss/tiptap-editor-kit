@@ -59,6 +59,7 @@ import {
   HighlightColorIcon,
   TextColorIcon,
 } from './components/ColorToolbarButton';
+import {EditorEditabilityContext} from './components/EditorEditabilityContext';
 import {LinkPopover} from './components/LinkPopover';
 import {ImageUploadStatusList} from './components/ImageUploadStatusList';
 import {MobileSubToolbar} from './components/MobileSubToolbar';
@@ -162,7 +163,7 @@ export const TiptapEditor = forwardRef<HTMLDivElement, TiptapEditorProps>(functi
     errorMessages: editorErrorMessages,
   });
 
-  const editorCanEdit = Boolean(editor && editorEditable && editor.isEditable);
+  const editorCanEdit = Boolean(editor && editorEditable);
   const isDisabled = !editorCanEdit;
   const shouldRenderToolbar = !viewOnly;
   const themeToggleLabel = t(
@@ -717,20 +718,22 @@ export const TiptapEditor = forwardRef<HTMLDivElement, TiptapEditorProps>(functi
         onPasteCapture={handleContentPasteCapture}
         onDropCapture={handleContentDropCapture}
       >
-        <EditorContent
-          editor={editor}
-          className={cx(
-            tiptapEditorContentRecipe({
-              disableDefaultMargin,
-              experimentalStyle,
-            }),
-            contentClassName,
-            editorContentClassName,
-          )}
-          style={{...contentStyle, ...editorContentStyle}}
-          {...resolvedEditorContentProps}
-          data-tiptap-editable={editorCanEdit ? 'true' : 'false'}
-        />
+        <EditorEditabilityContext.Provider value={editorCanEdit}>
+          <EditorContent
+            editor={editor}
+            className={cx(
+              tiptapEditorContentRecipe({
+                disableDefaultMargin,
+                experimentalStyle,
+              }),
+              contentClassName,
+              editorContentClassName,
+            )}
+            style={{...contentStyle, ...editorContentStyle}}
+            {...resolvedEditorContentProps}
+            data-tiptap-editable={editorCanEdit ? 'true' : 'false'}
+          />
+        </EditorEditabilityContext.Provider>
         {!editorState.isLoading && editorState.isEmpty ? (
           <div className={placeholderCn}>{resolvedPlaceholder}</div>
         ) : null}

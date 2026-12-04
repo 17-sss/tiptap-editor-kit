@@ -350,14 +350,37 @@ function smokeWithPlaywright(url) {
     await page.locator('.ProseMirror > p', { hasText: 'Empty document smoke' }).waitFor({ timeout: 5000 });
 
     await resetSample();
-    await page.getByTestId('editable-toggle').click();
-    await page.locator('.ProseMirror[contenteditable="false"]').waitFor({ timeout: 5000 });
+    const languageTrigger = page.locator('.tiptap-editor-code-block-language-trigger').first();
+    const languageMenu = page.locator('.tiptap-editor-code-block-language-content');
+    const codeCopy = page.locator('.tiptap-code-copy-button').first();
+    const readOnlyHtml = await page.getByTestId('html-output').textContent();
+    await languageTrigger.click();
+    await languageMenu.waitFor({state: 'visible'});
+    await page.getByTestId('editable-toggle').evaluate((button) => button.click());
+    await page.locator('.ProseMirror[contenteditable="false"]').waitFor({timeout: 5000});
+    await languageMenu.waitFor({state: 'detached'});
+    if (!(await languageTrigger.isDisabled()) || !(await codeCopy.isEnabled())) {
+      throw new Error('editable=false must disable the language control but keep copy available');
+    }
     if (!(await page.getByTitle('굵게').isDisabled())) {
       throw new Error('formatting controls should be disabled when editable is false');
     }
     await page.getByTestId('view-only-toggle').click();
+    await page.getByTestId('editable-toggle').click();
     await page.locator('.tiptap-editor-toolbar').waitFor({ state: 'detached', timeout: 5000 });
     await page.locator('.tiptap-editor-floating-theme-toggle').waitFor({ state: 'visible', timeout: 5000 });
+    if (!(await languageTrigger.isDisabled()) || !(await codeCopy.isEnabled()) ||
+        await page.getByTestId('html-output').textContent() !== readOnlyHtml) {
+      throw new Error('viewOnly must keep the language and document unchanged without disabling copy');
+    }
+    await page.getByTestId('view-only-toggle').click();
+    await page.locator('.ProseMirror[contenteditable="true"]').waitFor({timeout: 5000});
+    if (!(await page.getByTitle('굵게').isEnabled())) {
+      throw new Error('formatting controls stayed disabled after returning to editable mode');
+    }
+    await languageTrigger.click();
+    await languageMenu.getByRole('menuitem', {name: 'Bash'}).click();
+    await editor.locator('pre code.language-bash').waitFor();
     await resetSample();
 
     const imageInput = page.locator('.tiptap-editor-file-input');
@@ -493,10 +516,10 @@ function smokeWithPlaywright(url) {
     }
 
     await page.setViewportSize({width: 1280, height: 900});
-    const editorChangeUrl = new URL('editor-change.html', ${JSON.stringify(url)}).href;
+    const editorLifecycleUrl = new URL('editor-lifecycle.html', ${JSON.stringify(url)}).href;
     const changeEditor = page.locator('.tiptap-editor-root .ProseMirror');
     const changeEvents = page.getByTestId('change-events');
-    await page.goto(editorChangeUrl + '?external');
+    await page.goto(editorLifecycleUrl + '?external');
     await changeEditor.getByText('External', {exact: true}).click();
     await page.keyboard.press('End');
     await page.keyboard.insertText(' edited');
@@ -506,7 +529,7 @@ function smokeWithPlaywright(url) {
       throw new Error('the external editor and template must each emit one change');
     }
 
-    await page.goto(editorChangeUrl + '?echo');
+    await page.goto(editorLifecycleUrl + '?echo');
     await changeEditor.getByText('Seed', {exact: true}).click();
     await page.keyboard.press('End');
     await page.keyboard.insertText('!');
@@ -536,6 +559,27 @@ function smokeWithPlaywright(url) {
       return events.length === 3 && events[2] === '<p>Seed!한글</p>';
     }, null, {timeout: 5000});
 
+    await page.goto(editorLifecycleUrl + '?uploads');
+    await changeEditor.locator('p', {hasText: 'Seed'}).waitFor();
+    const uploadEvents = page.getByTestId('upload-events');
+    await imageInput.setInputFiles([
+      {name: 'late.png', mimeType: 'image/png', buffer: Buffer.from([137, 80, 78, 71])},
+      {name: 'queued.png', mimeType: 'image/png', buffer: Buffer.from([137, 80, 78, 71])},
+    ]);
+    await page.locator('.tiptap-editor-upload-status-item[data-status="uploading"]').waitFor();
+    await page.locator('.tiptap-editor-upload-status-item[data-status="pending"]').waitFor();
+    await page.getByRole('button', {name: 'Toggle view-only'}).click();
+    await changeEditor.and(page.locator('[contenteditable="false"]')).waitFor();
+    await queuedUploadItems.first().waitFor({state: 'detached'});
+    await page.getByRole('button', {name: 'Toggle view-only'}).click();
+    await changeEditor.and(page.locator('[contenteditable="true"]')).waitFor();
+    await page.getByRole('button', {name: 'Finish upload'}).click();
+    if (await uploadEvents.textContent() !== JSON.stringify(['start:late.png', 'abort:late.png', 'finish:late.png']) ||
+        await page.getByTestId('html-output').textContent() !== '<p>Seed</p>' ||
+        await changeEditor.locator('img').count() !== 0) {
+      throw new Error('an upload cancelled in read-only mode changed the document or started the next upload');
+    }
+
     await browser.close();
   `;
   const result = spawnSync(process.execPath, ['--input-type=module', '-e', script], {
@@ -556,12 +600,12 @@ fs.writeFileSync(
   '<style>html,body,#root{margin:0;min-width:0}main{box-sizing:border-box;width:100%}output{overflow-wrap:anywhere}</style><div id="root"></div><script type="module" src="/src/main.tsx"></script>\n',
 );
 fs.writeFileSync(
-  path.join(sampleRoot, 'editor-change.html'),
-  '<div id="root"></div><script type="module" src="/src/editor-change.tsx"></script>\n',
+  path.join(sampleRoot, 'editor-lifecycle.html'),
+  '<div id="root"></div><script type="module" src="/src/editor-lifecycle.tsx"></script>\n',
 );
 fs.copyFileSync(
-  path.join(repoRoot, 'scripts', 'fixtures', 'editor-change.tsx'),
-  path.join(sampleRoot, 'src', 'editor-change.tsx'),
+  path.join(repoRoot, 'scripts', 'fixtures', 'editor-lifecycle.tsx'),
+  path.join(sampleRoot, 'src', 'editor-lifecycle.tsx'),
 );
 fs.writeFileSync(
   path.join(sampleRoot, 'tsconfig.json'),

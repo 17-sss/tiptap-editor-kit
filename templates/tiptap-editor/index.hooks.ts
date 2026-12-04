@@ -781,7 +781,7 @@ export function useTiptapEditor({
   );
 
   const processImageUploadQueue = useCallback(async () => {
-    if (imageUploadProcessingRef.current || !editor || !editor.isEditable) return;
+    if (imageUploadProcessingRef.current || !editor || editor.isDestroyed || !editor.isEditable) return;
     imageUploadProcessingRef.current = true;
 
     while (imageUploadQueueRef.current.length > 0) {
@@ -791,6 +791,10 @@ export function useTiptapEditor({
       const {id, file} = queuedUpload;
       if (cancelledImageUploadIdsRef.current.has(id)) {
         cancelledImageUploadIdsRef.current.delete(id);
+        continue;
+      }
+      if (editor.isDestroyed || !editor.isEditable) {
+        dismissImageUpload(id);
         continue;
       }
 
@@ -809,7 +813,12 @@ export function useTiptapEditor({
           ? await onImageUpload(file, reportUploadProgress, abortController.signal)
           : await fileToDataUrl(file, errorMessages.imageReadFailed);
 
-        if (abortController.signal.aborted || cancelledImageUploadIdsRef.current.has(id)) {
+        if (
+          abortController.signal.aborted ||
+          cancelledImageUploadIdsRef.current.has(id) ||
+          editor.isDestroyed ||
+          !editor.isEditable
+        ) {
           dismissImageUpload(id);
           continue;
         }
@@ -1000,8 +1009,12 @@ export function useTiptapEditor({
   useEffect(
     function syncEditable() {
       editor?.setEditable(editable);
+      if (!editable) {
+        for (const {id} of imageUploadQueueRef.current) cancelImageUpload(id);
+        for (const id of imageUploadControllersRef.current.keys()) cancelImageUpload(id);
+      }
     },
-    [editable, editor],
+    [cancelImageUpload, editable, editor],
   );
 
   useEffect(
