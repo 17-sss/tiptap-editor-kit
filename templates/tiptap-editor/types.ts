@@ -3,6 +3,7 @@ import type {ComponentPropsWithRef, CSSProperties, ReactNode} from 'react';
 import type {Editor, EditorContentProps, JSONContent} from '@tiptap/react';
 
 export type TiptapEditorTheme = 'light' | 'dark';
+export type TiptapEditorContentType = 'html' | 'markdown';
 export type TiptapEditorLocale = 'ko' | 'en';
 export type TiptapEditorMobileView = 'main' | 'link';
 
@@ -148,6 +149,14 @@ export interface TiptapEditorLabels {
   };
   table: Record<Exclude<TiptapTableAction, 'insertTable'> | 'insertTable' | 'insert' | 'label', string>;
   image: {label: string};
+  markdown: {
+    open: string;
+    reading: string;
+    invalidFile: string;
+    oversized: string;
+    invalidContent: string;
+    documentChanged: string;
+  };
   insert: {
     addImage: string;
     uploadingImage: string;
@@ -220,6 +229,7 @@ export interface TiptapEditorProps extends Omit<
   'content' | 'onChange'
 > {
   content?: string | JSONContent;
+  contentType?: TiptapEditorContentType;
   documentKey?: string | number;
   editor?: Editor | null;
   editable?: boolean;

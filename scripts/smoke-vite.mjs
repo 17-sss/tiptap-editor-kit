@@ -4,6 +4,7 @@ import net from 'node:net';
 import path from 'node:path';
 import process from 'node:process';
 import {spawn, spawnSync} from 'node:child_process';
+import {pathToFileURL} from 'node:url';
 
 const repoRoot = process.cwd();
 const sampleRoot = path.join(repoRoot, '.tmp', 'smoke-vite');
@@ -91,6 +92,7 @@ function getFreePort() {
 function smokeWithPlaywright(url) {
   const script = `
     import { chromium } from 'playwright';
+    import { smokeMarkdown } from ${JSON.stringify(pathToFileURL(path.join(repoRoot, 'scripts', 'fixtures', 'markdown-smoke.mjs')).href)};
     const artifactDir = ${JSON.stringify(smokeArtifactDir)};
     const browser = await chromium.launch({ headless: true });
     const page = await browser.newPage({ viewport: { width: 1280, height: 900 } });
@@ -953,6 +955,7 @@ function smokeWithPlaywright(url) {
       await page.screenshot({path: artifactDir + '/mermaid-diagrams.png', fullPage: true});
     }
 
+    await smokeMarkdown(browser, ${JSON.stringify(url)});
     await browser.close();
   `;
   const result = spawnSync(process.execPath, ['--input-type=module', '-e', script], {
@@ -979,6 +982,14 @@ fs.writeFileSync(
 fs.copyFileSync(
   path.join(repoRoot, 'scripts', 'fixtures', 'editor-lifecycle.tsx'),
   path.join(sampleRoot, 'src', 'editor-lifecycle.tsx'),
+);
+fs.writeFileSync(
+  path.join(sampleRoot, 'markdown-editor.html'),
+  '<!doctype html><meta name="viewport" content="width=device-width, initial-scale=1"><div id="root"></div><script type="module" src="/src/markdown-editor.tsx"></script>\n',
+);
+fs.copyFileSync(
+  path.join(repoRoot, 'scripts', 'fixtures', 'markdown-editor.tsx'),
+  path.join(sampleRoot, 'src', 'markdown-editor.tsx'),
 );
 fs.writeFileSync(
   path.join(sampleRoot, 'tsconfig.json'),

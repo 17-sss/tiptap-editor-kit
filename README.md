@@ -75,6 +75,19 @@ uploads, even when both records contain the same content. Updates that echo the
 editor's current HTML or JSON keep its history. If supplying your own `editor`,
 manage that instance's document lifecycle separately.
 
+### Open Markdown
+
+Pass `contentType="markdown"` to load a Markdown string into the template-owned
+editor. The default string input is still HTML; JSON content is accepted as before.
+
+```tsx
+<TiptapEditor contentType="markdown" content={'# Notes\n\n**Draft**'} />
+```
+
+The **Insert Markdown file** toolbar button inserts one UTF-8 `.md` or `.markdown`
+file (up to 2 MiB) at the current selection, without uploading it. Relative links
+and image URLs are not rewritten. The editor's `onChange` still returns HTML and JSON.
+
 ### Style isolation
 
 `TiptapEditor.css` includes the basic ProseMirror editing styles scoped to `.tiptap-editor-root`. The editor instance created by the template disables Tiptap's automatic CSS injection into `document.head`. If you pass in your own editor instance, set `injectCSS: false` on that instance too to avoid global rules.

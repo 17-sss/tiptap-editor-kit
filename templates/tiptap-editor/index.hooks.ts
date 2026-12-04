@@ -42,11 +42,13 @@ import {
   toTiptapCodeBlockLanguage,
 } from './functions';
 import {tiptapEditorLowlight} from './lowlight';
+import {parseMarkdownDocument} from './markdown';
 import type {
   TiptapCalloutBorderWidth,
   TiptapCodeBlockLanguage,
   TiptapCustomBlockType,
   TiptapEditorMobileView,
+  TiptapEditorContentType,
   TiptapEditorProps,
   TiptapEditorState,
   TiptapEditorTheme,
@@ -232,8 +234,9 @@ function liftActiveNode(editor: Editor, nodeName: string) {
   return true;
 }
 
-function getContentSyncKey(content: TiptapEditorProps['content']) {
-  return JSON.stringify(normalizeTiptapContent(content));
+function getContentSyncKey(content: TiptapEditorProps['content'], contentType: TiptapEditorContentType = 'html') {
+  const value = normalizeTiptapContent(content);
+  return JSON.stringify([typeof value === 'string' ? contentType : 'json', value]);
 }
 
 function getEditorContentSyncKeys(editor: Editor) {
@@ -324,6 +327,7 @@ const tiptapEditorProps = {
 interface UseTiptapEditorProps extends Pick<
   TiptapEditorProps,
   | 'content'
+  | 'contentType'
   | 'documentKey'
   | 'editor'
   | 'editable'
@@ -344,6 +348,7 @@ interface QueuedImageUpload {
 
 export function useTiptapEditor({
   content,
+  contentType = 'html',
   documentKey,
   editor: externalEditor,
   editable = true,
@@ -356,8 +361,9 @@ export function useTiptapEditor({
   errorMessages,
 }: UseTiptapEditorProps) {
   const fileInputRef = useRef<HTMLInputElement>(null);
+  const isMarkdownContent = contentType === 'markdown' && typeof content === 'string';
   const lastSelectionRef = useRef<TiptapSelectionRange | null>(null);
-  const lastExternalContentKeyRef = useRef(getContentSyncKey(content));
+  const lastExternalContentKeyRef = useRef(isMarkdownContent ? null : getContentSyncKey(content, contentType));
   const lastDocumentKeyRef = useRef(documentKey);
   const onChangeRef = useRef(onChange);
   const imageUploadIdRef = useRef(0);
@@ -379,7 +385,7 @@ export function useTiptapEditor({
     autofocus,
     editable,
     extensions: tiptapEditorExtensions,
-    content: normalizeTiptapContent(content),
+    content: isMarkdownContent ? '' : normalizeTiptapContent(content),
     editorProps: tiptapEditorProps,
   });
 
@@ -396,6 +402,7 @@ export function useTiptapEditor({
   const [linkInputValue, setLinkInputValue] = useState('');
   const [imageUploads, setImageUploads] = useState<TiptapImageUploadItem[]>([]);
   const [uploadError, setUploadError] = useState('');
+  const [markdownContentError, setMarkdownContentError] = useState(false);
   const [portalContainer, setPortalContainer] = useState<HTMLDivElement | null>(null);
   const [linkSelection, setLinkSelection] = useState<TiptapSelectionRange | null>(null);
   const [uncontrolledTheme, setUncontrolledTheme] = useState<TiptapEditorTheme>(
@@ -1068,11 +1075,21 @@ export function useTiptapEditor({
 
       const documentChanged = lastDocumentKeyRef.current !== documentKey;
       lastDocumentKeyRef.current = documentKey;
-      const nextContentKey = getContentSyncKey(content);
+      const nextContentKey = getContentSyncKey(content, contentType);
       if (!documentChanged && (content === undefined || lastExternalContentKeyRef.current === nextContentKey)) return;
 
       lastExternalContentKeyRef.current = nextContentKey;
-      if (!documentChanged && getEditorContentSyncKeys(internalEditor).has(nextContentKey)) return;
+      let nextContent = normalizeTiptapContent(content);
+      if (isMarkdownContent && typeof nextContent === 'string') {
+        try {
+          nextContent = parseMarkdownDocument(internalEditor, nextContent);
+        } catch {
+          setMarkdownContentError(true);
+          return;
+        }
+      }
+      setMarkdownContentError(false);
+      if (!documentChanged && getEditorContentSyncKeys(internalEditor).has(getContentSyncKey(nextContent))) return;
 
       resetImageUploads();
       lastSelectionRef.current = null;
@@ -1082,10 +1099,10 @@ export function useTiptapEditor({
       resetEditorHistory(internalEditor);
       internalEditor.chain()
         .setMeta('addToHistory', false)
-        .setContent(normalizeTiptapContent(content), {emitUpdate: false})
+        .setContent(nextContent, {emitUpdate: false})
         .run();
     },
-    [content, documentKey, externalEditor, internalEditor, resetImageUploads],
+    [content, contentType, documentKey, externalEditor, internalEditor, isMarkdownContent, resetImageUploads],
   );
 
   useEffect(function watchMobileViewport() {
@@ -1127,6 +1144,7 @@ export function useTiptapEditor({
     uploading,
     imageUploads,
     uploadError,
+    markdownContentError,
     resolvedTheme,
     commands: {
       focusEditor,

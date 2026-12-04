@@ -87,6 +87,14 @@
     "image": {
       "label": "이미지"
     },
+    "markdown": {
+      "open": "Markdown 파일 삽입",
+      "reading": "Markdown 읽는 중",
+      "invalidFile": ".md 또는 .markdown 파일을 선택해 주세요.",
+      "oversized": "Markdown 파일은 {{max}}MB 이하여야 합니다.",
+      "invalidContent": "Markdown을 불러오지 못했습니다.",
+      "documentChanged": "문서가 변경되어 파일을 삽입하지 않았습니다."
+    },
     "insert": {
       "addImage": "이미지 추가",
       "uploadingImage": "이미지 업로드 중",
@@ -242,6 +250,14 @@
     },
     "image": {
       "label": "Image"
+    },
+    "markdown": {
+      "open": "Insert Markdown file",
+      "reading": "Reading Markdown",
+      "invalidFile": "Choose a .md or .markdown file.",
+      "oversized": "Markdown files must be {{max}}MB or less.",
+      "invalidContent": "Could not load Markdown.",
+      "documentChanged": "The document changed. The file was not inserted."
     },
     "insert": {
       "addImage": "Add image",

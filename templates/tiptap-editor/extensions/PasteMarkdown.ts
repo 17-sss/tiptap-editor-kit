@@ -1,7 +1,7 @@
 import {Extension} from '@tiptap/core';
 import {Plugin} from '@tiptap/pm/state';
 
-import '@tiptap/markdown';
+import {insertMarkdownBlocks} from '../markdown';
 
 export const PasteMarkdown = Extension.create({
   name: 'pasteMarkdown',
@@ -13,7 +13,7 @@ export const PasteMarkdown = Extension.create({
       new Plugin({
         props: {
           handlePaste(view, event) {
-            const {$from, $to} = view.state.selection;
+            const {$from} = view.state.selection;
             if ($from.parent.type.spec.code) return false;
 
             const clipboard = event.clipboardData;
@@ -28,13 +28,7 @@ export const PasteMarkdown = Extension.create({
             if (!blocks?.length) return false;
             if (!markdown && !blocks.some((block) => block.type === 'table')) return false;
 
-            const [block] = blocks;
-            const insideTextBlock = $from.parent.inlineContent && $from.sameParent($to);
-            // A standalone Markdown paragraph wraps inline marks even when pasted mid-sentence.
-            const content = blocks.length === 1 && block.type === 'paragraph' && insideTextBlock
-              ? block.content
-              : blocks;
-            return Boolean(content?.length && editor.commands.insertContent(content));
+            return insertMarkdownBlocks(editor, blocks);
           },
         },
       }),

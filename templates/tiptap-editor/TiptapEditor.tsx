@@ -3,6 +3,7 @@ import type {ChangeEvent, ClipboardEvent, CSSProperties, DragEvent, MouseEvent} 
 
 export type {
   TiptapEditorChangePayload,
+  TiptapEditorContentType,
   TiptapEditorProps,
   TiptapDensity,
   TiptapEditorTheme,
@@ -25,6 +26,7 @@ import {
   LuBold as BoldIcon,
   LuCode as CodeBlockIcon,
   LuCodeXml as Code2Icon,
+  FileUpIcon,
   LuHeading as HeadingIcon,
   LuImagePlus as ImagePlusIcon,
   LuItalic as ItalicIcon,
@@ -66,6 +68,7 @@ import {MobileSubToolbar} from './components/MobileSubToolbar';
 import {ToolbarButton} from './components/ToolbarButton';
 import {ToolbarDropdown} from './components/ToolbarDropdown';
 import {ToolbarSeparator} from './components/ToolbarSeparator';
+import {MAX_MARKDOWN_FILE_SIZE_MB, useMarkdownFileImport} from './components/useMarkdownFileImport';
 import {
   DEFAULT_TIPTAP_CALLOUT_BORDER_WIDTH,
   DEFAULT_TIPTAP_CONTENT,
@@ -91,7 +94,8 @@ import {cx, mergeStyles} from './utils';
 import {TiptapTranslationProvider, useTiptapTranslation} from './labels';
 
 export const TiptapEditor = forwardRef<HTMLDivElement, TiptapEditorProps>(function TiptapEditor({
-  content = DEFAULT_TIPTAP_CONTENT,
+  content: providedContent,
+  contentType = 'html',
   documentKey,
   editable = true,
   viewOnly = false,
@@ -116,6 +120,7 @@ export const TiptapEditor = forwardRef<HTMLDivElement, TiptapEditorProps>(functi
   style,
   ...props
 }: TiptapEditorProps, forwardedRef) {
+  const content = providedContent ?? (contentType === 'markdown' ? '' : DEFAULT_TIPTAP_CONTENT);
   const {t} = useTiptapTranslation(locale, labelOverrides);
   const densityVariables = getTiptapDensityVariables(density);
   const editorErrorMessages = {
@@ -149,10 +154,12 @@ export const TiptapEditor = forwardRef<HTMLDivElement, TiptapEditorProps>(functi
     uploading,
     imageUploads,
     uploadError,
+    markdownContentError,
     resolvedTheme,
     commands,
   } = useTiptapEditor({
     content,
+    contentType,
     documentKey,
     editor: externalEditor,
     editable: editorEditable,
@@ -166,6 +173,7 @@ export const TiptapEditor = forwardRef<HTMLDivElement, TiptapEditorProps>(functi
   });
 
   const editorCanEdit = Boolean(editor && editorEditable);
+  const markdownFile = useMarkdownFileImport(editor, editorCanEdit, documentKey);
   const isDisabled = !editorCanEdit;
   const shouldRenderToolbar = !viewOnly;
   const showMobileLinkToolbar = isMobile && mobileView === 'link';
@@ -675,6 +683,12 @@ export const TiptapEditor = forwardRef<HTMLDivElement, TiptapEditorProps>(functi
                   disabled={isDisabled}
                   onClick={commands.insertHorizontalRule}
                 />
+                <ToolbarButton
+                  label={t(markdownFile.reading ? 'markdown.reading' : 'markdown.open')}
+                  icon={<FileUpIcon aria-hidden="true" />}
+                  disabled={isDisabled || !editor?.markdown || markdownFile.reading}
+                  onClick={() => markdownFile.inputRef.current?.click()}
+                />
               </div>
               <div className={toolbarSpacerCn} />
               <div
@@ -714,6 +728,11 @@ export const TiptapEditor = forwardRef<HTMLDivElement, TiptapEditorProps>(functi
         onDismiss={commands.dismissImageUpload}
       />
       {uploadError ? <p className={uploadErrorCn}>{uploadError}</p> : null}
+      {markdownContentError || markdownFile.error ? (
+        <p className={uploadErrorCn} role="alert">
+          {t('markdown.' + (markdownFile.error ?? 'invalidContent'), {max: MAX_MARKDOWN_FILE_SIZE_MB})}
+        </p>
+      ) : null}
 
       <div
         className={contentBoxCn}
@@ -751,6 +770,14 @@ export const TiptapEditor = forwardRef<HTMLDivElement, TiptapEditorProps>(functi
         onChange={commands.handleImageInputChange}
         tabIndex={-1}
         aria-hidden="true"
+      />
+      <input
+        ref={markdownFile.inputRef}
+        type="file"
+        accept=".md,.markdown"
+        aria-label={t('markdown.open')}
+        onChange={markdownFile.onFileChange}
+        hidden
       />
       <div ref={setPortalContainer} className={portalHostCn} />
     </div>
