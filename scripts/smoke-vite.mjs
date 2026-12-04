@@ -454,6 +454,46 @@ function smokeWithPlaywright(url) {
     await pasteText(' ~~plain strike~~');
     await editor.locator('s', {hasText: 'plain strike'}).waitFor({timeout: 5000});
 
+    for (const [markdown, selector, label] of [
+      [' **bold**', 'strong', 'bold'],
+      [' __strong__', 'strong', 'strong'],
+      [' _emphasis_', 'em', 'emphasis'],
+      [' ~~strike~~', 's', 'strike'],
+      [' ==highlight==', 'mark', 'highlight'],
+      [' [docs](/docs)', 'a[href="/docs"]', 'docs'],
+    ]) {
+      await resetSample();
+      await initialParagraph.waitFor();
+      await editor.evaluate((element) => {
+        const {editor} = element;
+        let position;
+        editor.state.doc.descendants((node, pos) => {
+          if (node.type.name === 'paragraph' && node.textContent === 'Initial paragraph') {
+            position = pos + 1 + 'Initial'.length;
+          }
+        });
+        editor.commands.setTextSelection(position);
+      });
+      await pasteText(markdown);
+      const inlineMark = editor.locator('p').filter({hasText:'Initial ' + label + ' paragraph'})
+        .locator(selector, {hasText:label});
+      if (!await inlineMark.count()) {
+        throw new Error('inline Markdown split the existing paragraph: ' + markdown + ' -> ' + await editor.evaluate(
+          (element) => element.editor.getHTML(),
+        ));
+      }
+    }
+
+    await resetSample();
+    await initialParagraph.click();
+    await page.keyboard.press('End');
+    await pasteText('1. First pasted item\\n2. Second pasted item');
+    const pastedList = editor.locator('ol').filter({hasText:'Second pasted item'});
+    await pastedList.waitFor({timeout:5000});
+    if (await pastedList.locator('li').count() !== 2) {
+      throw new Error('multiline Markdown lost its list structure');
+    }
+
     await resetSample();
     const copyButton = editor.locator('.tiptap-code-copy-button').first();
     await page.evaluate(() => {

@@ -13,7 +13,8 @@ export const PasteMarkdown = Extension.create({
       new Plugin({
         props: {
           handlePaste(view, event) {
-            if (view.state.selection.$from.parent.type.spec.code) return false;
+            const {$from, $to} = view.state.selection;
+            if ($from.parent.type.spec.code) return false;
 
             const clipboard = event.clipboardData;
             if (!clipboard || clipboard.getData('text/html').trim()) return false;
@@ -22,9 +23,16 @@ export const PasteMarkdown = Extension.create({
             if (!text || !looksLikeMarkdown(text)) {
               return false;
             }
-            return editor.commands.insertContent(text, {
-              contentType: 'markdown',
-            });
+            const blocks = editor.markdown?.parse(text).content;
+            if (!blocks?.length) return false;
+
+            const [block] = blocks;
+            const insideTextBlock = $from.parent.inlineContent && $from.sameParent($to);
+            // A standalone Markdown paragraph wraps inline marks even when pasted mid-sentence.
+            const content = blocks.length === 1 && block.type === 'paragraph' && insideTextBlock
+              ? block.content
+              : blocks;
+            return Boolean(content?.length && editor.commands.insertContent(content));
           },
         },
       }),
