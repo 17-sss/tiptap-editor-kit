@@ -6,14 +6,14 @@
 - Project ID: tiptap-editor
 - Repo Root: .
 - Branch: main
-- Last Updated: 2026-12-04T11:09:43+09:00
+- Last Updated: 2026-12-07T17:37:09+09:00
 - Updated By: Codex
 
 ## TL;DR
 
-- `tiptap-editor` is a private source-copy CLI/template for installing an editable React + Tiptap editor into another project.
+- `tiptap-editor` is a single-package, source-copy CLI and React + Tiptap editor template. A consumer can be a standalone React app or an app in a monorepo.
 - Generated code is standalone and consumer-owned, with local icons, scoped native CSS, local labels, and explicit runtime dependencies.
-- The editor and source-copy workflow are implemented and verified. Browser smoke can capture desktop and mobile screenshots, and versioned visual baselines are still pending.
+- The current scope is the template and its installation and browser checks. Adoption in another repository is a separate task.
 
 ## Current Objective
 
@@ -30,7 +30,10 @@
 - Styles use the `.tiptap-editor-*` namespace and local `--tiptap-editor-*` CSS variables.
 - Icons are local React components exported through `templates/tiptap-editor/icons/index.ts`.
 - Labels support `ko` and `en` with runtime locale switching and partial overrides.
-- The editor supports tables, images, links, callouts, Markdown paste, code languages, Mermaid previews, themes, density scaling, and readonly modes.
+- The editor supports tables, images, links, callouts, code languages, Mermaid previews, themes, density scaling, and read-only modes.
+- Markdown can be loaded from a string or pasted. Document files can be dropped to insert content. The optional document toolbar opens and saves Markdown, Tiptap JSON, and HTML, with local file actions or consumer callbacks for saving.
+- Inline and block formulas render with KaTeX. The toolbar opens the formula editor directly, with a live preview.
+- The toolbar is a single horizontally scrollable row at all widths. On narrow screens, editor popups and dialogs adapt without changing the toolbar layout.
 - Image uploads run in order and show file-level progress, cancellation, and errors. The link controls can open a URL in a new tab on desktop and mobile.
 - Toolbar-created code blocks keep their language menu inside the editor root, including readable hover styles in the light theme.
 
@@ -40,24 +43,19 @@
 
 ### Needs Confirmation
 
-- Verify content and image persistence in each project that adopts the editor.
-- Versioned visual regression screenshots and diff artifacts are not stored in this repository.
+- Browser smoke can capture desktop and mobile screenshots. The README sample image is not a regression baseline; versioned baselines are not stored in this repository.
 
 ## Recent Changes
 
-- `5959f9c` adds image upload progress and cancellation, new-tab link opening, and browser regression coverage for editing, uploads, and responsive layout.
-- Change: code block language menu behavior
-  - Files: `templates/tiptap-editor/components/CodeBlockNodeView.tsx`, `templates/tiptap-editor/TiptapEditor.css`, `scripts/smoke-vite.mjs`.
-  - Details: toolbar-created code blocks resolve the menu portal from the editor root, and language items use dedicated hover and selected colors.
+- `935c221` improves narrow-screen popups and dialogs. `716393d` keeps the toolbar in a single row at all widths.
+- `1a38a8f` aligns the theme toggle in read-only mode. `02bb62c` restores destination selection on the first local save when the browser supports it.
+- `d20db5a` integrates file actions into the toolbar. `674c91b` makes the formula button open the editor directly.
 
 ## Known Issues / Watch List
 
 - Issue: browser smoke installs Chromium into the default shared Playwright cache.
   - Risk: concurrent Playwright sessions can contend over the cache lock.
   - Workaround: run browser smoke with an isolated `PLAYWRIGHT_BROWSERS_PATH` when the shared cache is busy.
-- Issue: visual regression evidence is not persisted.
-  - Risk: visual changes are harder to compare across sessions.
-  - Workaround: capture a fixed viewport and store versioned screenshots and diffs under `.artifacts/visual-regression/`.
 - Issue: copied consumer source is not updated automatically.
   - Risk: template changes do not propagate to existing consumers.
   - Workaround: re-copy with an intentional diff or port changes manually.
@@ -79,31 +77,26 @@
 
 ### Commands
 
-- `pnpm check`
-- `pnpm smoke:copy`
-- `pnpm smoke:vite`
-- `pnpm test`
-- Local copy test: `node bin/tiptap-editor.js add --cwd <consumer-root> --path <destination>`
-- Private Git usage: `npx --package git+ssh://git@github.com/OWNER/tiptap-editor.git tiptap-editor add`
-- Optional screenshot capture: `TIPTAP_EDITOR_SMOKE_ARTIFACT_DIR="$PWD/.artifacts/visual-regression/tiptap-editor" pnpm smoke:vite`
+- Use the [README verification commands](../README.md#local-verification) and the [maintenance guide](readme/README.en.md#maintenance) for screenshot capture.
+- `pnpm smoke:vite` and `pnpm test` delete and recreate `.tmp/smoke-vite`. If a demo uses that directory, run the checks in a separate copy.
+- Use the [installation guide](readme/README.en.md#installation-options) for a local checkout or a consumer monorepo.
 
 ## Validation
 
 ### Checks Run
 
-- Ran `pnpm test`, including the Vite build and Chromium smoke tests.
-- Installed from GitHub over SSH in a separate temporary consumer project and checked the copied source and dependency metadata.
-- Ran the strict handoff validator.
+- 2026-12-07, code at `935c221`: ran `pnpm test` in an isolated copy, with screenshot capture enabled.
+- 2026-12-04, recorded in `bccb5ec`: `pnpm test` and a GitHub SSH installation into a temporary consumer passed. The SSH installation was not rerun during the documentation review.
 
 ### Results
 
-- Template checks validated 76 copied source files, 23 external imports, and 22 dependencies.
-- CLI copy, Vite build, browser smoke, and strict handoff validation passed.
+- `pnpm check` validated 90 copied source files, 27 external imports, and 26 dependencies.
+- CLI copy, Vite build, and Chromium smoke passed. The smoke run captured desktop and 320 px screenshots; the temporary artifacts were not kept as baselines.
 
 ## Next Actions
 
-1. When a consumer project is selected, verify its editor build and connect its content and image persistence.
-2. Add versioned desktop and mobile screenshots for repeatable visual comparisons.
+1. Continue template maintenance with the next requested change. For UI changes, capture desktop and mobile screenshots at fixed viewports and compare the affected screens.
+2. Treat adoption as separate work. When explicitly requested, verify the target app's build, document persistence, and image storage in that app.
 
 ## Resume Checklist
 
@@ -114,4 +107,4 @@
 
 ## Resume Prompt
 
-Continue `tiptap-editor` from `docs/HANDOFF.md`. Preserve the settled boundaries: source-copy CLI, local icons, scoped native CSS, package-json-only dependency mutation, and consumer-owned generated files. Start with the first unfinished item in `Next Actions` and run the smallest relevant check before editing.
+Continue `tiptap-editor` from `docs/HANDOFF.md` and verify the current checkout. Preserve the settled boundaries: source-copy CLI, local icons, scoped native CSS, dependency edits limited to the target `package.json`, and consumer-owned generated files. Work on the requested template task and use the checks that match its scope. Do not start adoption in another repository unless requested.
