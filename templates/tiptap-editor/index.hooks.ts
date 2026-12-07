@@ -1,5 +1,4 @@
 import {useCallback, useEffect, useRef, useState} from 'react';
-import type {CSSProperties} from 'react';
 
 import type {EditorEvents, JSONContent} from '@tiptap/core';
 import {Highlight} from '@tiptap/extension-highlight';
@@ -60,96 +59,6 @@ import type {
   TiptapTableAction,
   TiptapTextAlign,
 } from './types';
-
-const FLOATING_THEME_BUTTON_OFFSET = 8;
-const FALLBACK_FLOATING_THEME_BUTTON_SIZE = 32;
-
-export function useFixedInEditorArea(enabled: boolean) {
-  const rootRef = useRef<HTMLDivElement>(null);
-  const floatingElementRef = useRef<HTMLDivElement>(null);
-  const [floatingStyle, setFloatingStyle] = useState<CSSProperties>({visibility: 'hidden'});
-
-  useEffect(() => {
-    if (!enabled) {
-      setFloatingStyle({visibility: 'hidden'});
-      return;
-    }
-    if (typeof window === 'undefined') return;
-
-    let animationFrame = 0;
-
-    const updateFloatingStyle = () => {
-      const rootElement = rootRef.current;
-      const floatingElement = floatingElementRef.current;
-      if (!rootElement || !floatingElement) return;
-
-      const rootRect = rootElement.getBoundingClientRect();
-      const floatingRect = floatingElement.getBoundingClientRect();
-      const floatingHeight = floatingRect.height || FALLBACK_FLOATING_THEME_BUTTON_SIZE;
-      const floatingWidth = floatingRect.width || FALLBACK_FLOATING_THEME_BUTTON_SIZE;
-      const maxTop = Math.max(
-        rootRect.bottom - floatingHeight - FLOATING_THEME_BUTTON_OFFSET,
-        FLOATING_THEME_BUTTON_OFFSET,
-      );
-      const top = Math.min(
-        Math.max(rootRect.top + FLOATING_THEME_BUTTON_OFFSET, FLOATING_THEME_BUTTON_OFFSET),
-        maxTop,
-      );
-      const maxRight = Math.max(
-        window.innerWidth - rootRect.left - floatingWidth - FLOATING_THEME_BUTTON_OFFSET,
-        FLOATING_THEME_BUTTON_OFFSET,
-      );
-      const right = Math.min(
-        Math.max(
-          window.innerWidth - rootRect.right + FLOATING_THEME_BUTTON_OFFSET,
-          FLOATING_THEME_BUTTON_OFFSET,
-        ),
-        maxRight,
-      );
-      const isVisible = rootRect.bottom > 0 && rootRect.top < window.innerHeight;
-
-      setFloatingStyle((prevStyle) => {
-        if (
-          prevStyle.top === top &&
-          prevStyle.right === right &&
-          prevStyle.visibility === (isVisible ? 'visible' : 'hidden')
-        ) {
-          return prevStyle;
-        }
-
-        return {top, right, visibility: isVisible ? 'visible' : 'hidden'};
-      });
-    };
-
-    const requestFloatingStyleUpdate = () => {
-      if (animationFrame) return;
-      animationFrame = window.requestAnimationFrame(() => {
-        animationFrame = 0;
-        updateFloatingStyle();
-      });
-    };
-
-    updateFloatingStyle();
-    window.addEventListener('scroll', requestFloatingStyleUpdate, true);
-    window.addEventListener('resize', requestFloatingStyleUpdate);
-
-    const resizeObserver =
-      typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(requestFloatingStyleUpdate);
-    if (resizeObserver) {
-      if (rootRef.current) resizeObserver.observe(rootRef.current);
-      if (floatingElementRef.current) resizeObserver.observe(floatingElementRef.current);
-    }
-
-    return () => {
-      window.removeEventListener('scroll', requestFloatingStyleUpdate, true);
-      window.removeEventListener('resize', requestFloatingStyleUpdate);
-      resizeObserver?.disconnect();
-      if (animationFrame) window.cancelAnimationFrame(animationFrame);
-    };
-  }, [enabled]);
-
-  return {rootRef, floatingElementRef, floatingStyle};
-}
 
 type TiptapSelectionRange = {from: number; to: number} & (
   | {type: 'node'; nodeType: string}

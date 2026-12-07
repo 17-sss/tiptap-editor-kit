@@ -620,10 +620,24 @@ function smokeWithPlaywright(url) {
     if (!(await page.getByTitle('굵게').isDisabled())) {
       throw new Error('formatting controls should be disabled when editable is false');
     }
+    const themeToggle = root.locator('.tiptap-editor-theme-toggle');
+    const themePosition = () => themeToggle.evaluate((button) => {
+      const box = button.getBoundingClientRect();
+      const editorBox = button.closest('.tiptap-editor-root').getBoundingClientRect();
+      return {top: box.top - editorBox.top, right: editorBox.right - box.right};
+    });
+    const assertThemePosition = async (expected) => {
+      const actual = await themePosition();
+      if (Math.abs(actual.top - expected.top) > 0.5 || Math.abs(actual.right - expected.right) > 0.5) {
+        throw new Error('Theme toggle moved between editing and view-only: ' + JSON.stringify({expected, actual}));
+      }
+    };
+    const themePositionDesktop = await themePosition();
     await page.getByTestId('view-only-toggle').click();
     await page.getByTestId('editable-toggle').click();
     await page.locator('.tiptap-editor-toolbar').waitFor({ state: 'detached', timeout: 5000 });
-    await page.locator('.tiptap-editor-floating-theme-toggle').waitFor({ state: 'visible', timeout: 5000 });
+    await themeToggle.waitFor({ state: 'visible', timeout: 5000 });
+    await assertThemePosition(themePositionDesktop);
     if (!(await languageTrigger.isDisabled()) || !(await codeCopy.isEnabled()) ||
         await page.getByTestId('html-output').textContent() !== readOnlyHtml) {
       throw new Error('viewOnly must keep the language and document unchanged without disabling copy');
@@ -837,6 +851,18 @@ function smokeWithPlaywright(url) {
       await trigger.waitFor({state:'attached'});
     }
     await page.getByTestId('locale-toggle').click();
+
+    const themePositionNarrow = await themePosition();
+    if (artifactDir) await root.screenshot({path: artifactDir + '/theme-editable-320.png'});
+    await page.getByTestId('view-only-toggle').click();
+    await toolbar.waitFor({state: 'detached'});
+    await assertThemePosition(themePositionNarrow);
+    if (artifactDir) await root.screenshot({path: artifactDir + '/theme-view-only-320.png'});
+    await themeToggle.click();
+    await page.locator('.tiptap-editor-root[data-theme="light"]').waitFor();
+    await themeToggle.click();
+    await page.locator('.tiptap-editor-root[data-theme="dark"]').waitFor();
+    await page.getByTestId('view-only-toggle').click();
 
     await page.setViewportSize({width: 1280, height: 900});
     const editorLifecycleUrl = new URL('editor-lifecycle.html', ${JSON.stringify(url)}).href;

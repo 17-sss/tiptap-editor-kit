@@ -1,4 +1,4 @@
-import {forwardRef, useCallback} from 'react';
+import {forwardRef} from 'react';
 import type {ChangeEvent, ClipboardEvent, CSSProperties, DragEvent, MouseEvent, ReactNode} from 'react';
 
 export type {
@@ -83,7 +83,7 @@ import {
   TIPTAP_CODE_BLOCK_LANGUAGE_OPTIONS,
   TIPTAP_HEADING_LEVELS,
 } from './constants';
-import {useFixedInEditorArea, useTiptapEditor} from './index.hooks';
+import {useTiptapEditor} from './index.hooks';
 import {
   DEFAULT_TIPTAP_CALLOUT_BORDER_COLOR,
   DEFAULT_TIPTAP_DARK_CALLOUT_BACKGROUND_COLOR,
@@ -141,11 +141,6 @@ export const TiptapEditor = forwardRef<HTMLDivElement, TiptapEditorProps>(functi
     imageUploadFailed: t('errors.imageUploadFailed'),
   };
   const editorEditable = editable && !viewOnly;
-  const {
-    rootRef,
-    floatingElementRef,
-    floatingStyle: floatingThemeButtonStyle,
-  } = useFixedInEditorArea(viewOnly);
 
   const {
     editor,
@@ -183,7 +178,6 @@ export const TiptapEditor = forwardRef<HTMLDivElement, TiptapEditorProps>(functi
   const editorCanEdit = Boolean(editor && editorEditable);
   const documentDrop = useDocumentDrop(editor, editorCanEdit, documentKey);
   const isDisabled = !editorCanEdit;
-  const shouldRenderToolbar = !viewOnly;
   const showMobileLinkToolbar = isMobile && mobileView === 'link';
   const themeToggleLabel = t(
     resolvedTheme === 'dark' ? 'theme.switchToLight' : 'theme.switchToDark',
@@ -197,17 +191,6 @@ export const TiptapEditor = forwardRef<HTMLDivElement, TiptapEditorProps>(functi
   const minHeightStyle = minHeight
     ? ({'--tiptap-min-height': minHeight} as CSSProperties)
     : undefined;
-  const handleRootRef = useCallback(
-    (node: HTMLDivElement | null) => {
-      rootRef.current = node;
-      if (typeof forwardedRef === 'function') {
-        forwardedRef(node);
-      } else if (forwardedRef) {
-        forwardedRef.current = node;
-      }
-    },
-    [forwardedRef, rootRef],
-  );
   const resolvedPlaceholder = placeholder ?? t('placeholder');
   const linkControlsLabels = {
     url: t('link.url'),
@@ -387,11 +370,13 @@ export const TiptapEditor = forwardRef<HTMLDivElement, TiptapEditorProps>(functi
   };
 
   const renderToolbar = (documentControls?: ReactNode) => (
-        <div
-          className={cx(toolbarCn, showMobileLinkToolbar && mobileLinkToolbarCn)}
-          role="toolbar"
-          aria-label={t('toolbar.ariaLabel')}
-        >
+    <div
+      className={cx('tiptap-editor-toolbar-frame', viewOnly && 'tiptap-editor-toolbar-frame--view-only')}
+      role={viewOnly ? undefined : 'toolbar'}
+      aria-label={viewOnly ? undefined : t('toolbar.ariaLabel')}
+    >
+      {!viewOnly ? (
+        <div className={cx(toolbarCn, showMobileLinkToolbar && mobileLinkToolbarCn)}>
           {showMobileLinkToolbar ? (
             <MobileSubToolbar
               labels={{
@@ -694,27 +679,25 @@ export const TiptapEditor = forwardRef<HTMLDivElement, TiptapEditorProps>(functi
                   portalContainer={portalContainer}
                 />
               </div>
-              <div className={toolbarSpacerCn} />
-              <div
-                className={toolbarGroupCn}
-                role="group"
-                aria-label={t('groups.theme')}
-              >
-                <ToolbarButton
-                  label={themeToggleLabel}
-                  icon={themeToggleIcon}
-                  onClick={commands.toggleTheme}
-                />
-              </div>
             </>
           )}
         </div>
+      ) : null}
+      {viewOnly || !showMobileLinkToolbar ? (
+        <ToolbarButton
+          className="tiptap-editor-theme-toggle"
+          label={themeToggleLabel}
+          icon={themeToggleIcon}
+          onClick={commands.toggleTheme}
+        />
+      ) : null}
+    </div>
   );
 
   return (
     <TiptapTranslationProvider locale={locale} labels={labelOverrides}>
     <div
-      ref={handleRootRef}
+      ref={forwardedRef}
       className={cx(rootCn, className)}
       data-theme={resolvedTheme}
       style={mergeStyles(
@@ -725,7 +708,7 @@ export const TiptapEditor = forwardRef<HTMLDivElement, TiptapEditorProps>(functi
       )}
       {...props}
     >
-      {shouldRenderToolbar && (documentToolbar && editor ? (
+      {!viewOnly && documentToolbar && editor ? (
         <DocumentToolbar
           editor={editor}
           documentKey={documentKey}
@@ -738,21 +721,7 @@ export const TiptapEditor = forwardRef<HTMLDivElement, TiptapEditorProps>(functi
         >
           {renderToolbar}
         </DocumentToolbar>
-      ) : renderToolbar())}
-      {viewOnly ? (
-        <div
-          ref={floatingElementRef}
-          className={floatingThemeButtonCn}
-          style={floatingThemeButtonStyle}
-        >
-          <ToolbarButton
-            className={floatingThemeToggleCn}
-            label={themeToggleLabel}
-            icon={themeToggleIcon}
-            onClick={commands.toggleTheme}
-          />
-        </div>
-      ) : null}
+      ) : renderToolbar()}
 
       <ImageUploadStatusList
         items={imageUploads}
@@ -851,12 +820,6 @@ const toolbarCn = 'tiptap-editor-toolbar';
 const mobileLinkToolbarCn = 'tiptap-editor-toolbar--mobile-link';
 
 const toolbarGroupCn = 'tiptap-editor-toolbar-group';
-
-const toolbarSpacerCn = 'tiptap-editor-toolbar-spacer';
-
-const floatingThemeButtonCn = 'tiptap-editor-floating-theme-button';
-
-const floatingThemeToggleCn = 'tiptap-editor-floating-theme-toggle';
 
 const uploadErrorCn = 'tiptap-editor-upload-error';
 

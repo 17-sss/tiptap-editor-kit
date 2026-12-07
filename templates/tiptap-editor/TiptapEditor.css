@@ -28,20 +28,33 @@
   font: inherit;
 }
 
-.tiptap-editor-toolbar {
+.tiptap-editor-toolbar-frame {
   display: flex;
-  container: tiptap-editor-toolbar / inline-size;
-  align-items: center;
+  align-items: flex-start;
+  justify-content: flex-end;
   gap: var(--tiptap-editor-control-gap);
   min-height: calc(2.75rem * var(--tiptap-editor-component-scale));
   padding: calc(0.375rem * var(--tiptap-editor-spacing-scale)) calc(0.5rem * var(--tiptap-editor-spacing-scale));
-  overflow-x: auto;
-  overflow-y: hidden;
   border: calc(1px * var(--tiptap-editor-component-scale)) solid var(--tiptap-border, #404040);
   border-bottom: 0;
   border-radius: var(--tiptap-editor-panel-radius) var(--tiptap-editor-panel-radius) 0 0;
   background: var(--tiptap-toolbar-bg, #1a1a1a);
   color: var(--tiptap-fg, #e0e0e0);
+}
+
+.tiptap-editor-toolbar-frame--view-only {
+  background: var(--tiptap-content-bg, #1a1a1a);
+}
+
+.tiptap-editor-toolbar {
+  display: flex;
+  flex: 1 1 0;
+  min-width: 0;
+  container: tiptap-editor-toolbar / inline-size;
+  align-items: center;
+  gap: var(--tiptap-editor-control-gap);
+  overflow-x: auto;
+  overflow-y: hidden;
   scrollbar-width: thin;
   scrollbar-color: var(--tiptap-scrollbar-thumb, #546e7a) var(--tiptap-scrollbar-track, transparent);
 }
@@ -87,9 +100,8 @@
   flex: 0 0 auto;
 }
 
-.tiptap-editor-toolbar-spacer {
-  flex: 1 1 auto;
-  min-width: calc(0.75rem * var(--tiptap-editor-component-scale));
+.tiptap-editor-theme-toggle {
+  flex: none;
 }
 
 .tiptap-editor-separator {
@@ -526,7 +538,7 @@
   background: var(--tiptap-content-bg, #1a1a1a);
 }
 
-.tiptap-editor-toolbar + .tiptap-editor-content-box {
+.tiptap-editor-toolbar-frame + .tiptap-editor-content-box {
   border-top: 0;
 }
 
@@ -652,7 +664,7 @@
   }
 
   .tiptap-editor-document-name {
-    max-inline-size: clamp(2rem, calc(100cqi - 5 * var(--tiptap-editor-control-size) - 2.25rem), 7rem);
+    max-inline-size: clamp(1.25rem, calc(100cqi - 5 * var(--tiptap-editor-control-size) - 2.25rem), 7rem);
   }
 }
 
@@ -1012,15 +1024,6 @@
 .tiptap-editor-portal-host {
   position: relative;
   z-index: 1200;
-}
-
-.tiptap-editor-floating-theme-button {
-  position: absolute;
-  z-index: 20;
-}
-
-.tiptap-editor-floating-theme-toggle {
-  border-radius: calc(9999px * var(--tiptap-editor-component-scale));
 }
 
 .tiptap-editor-content h1,
