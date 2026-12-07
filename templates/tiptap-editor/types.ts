@@ -99,6 +99,8 @@ export interface TiptapEditorLabels {
     open: string;
     save: string;
     saveAs: string;
+    chooseLocation: string;
+    download: string;
     more: string;
     untitled: string;
     unsaved: string;

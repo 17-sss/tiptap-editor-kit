@@ -127,9 +127,11 @@ Each receives `{fileName, format, markdown, html, json}` for the same revision;
 return a promise when the host saves asynchronously. Rejection leaves the
 document unsaved. `onChange` is still the editor change notification.
 
-With no handler, saving downloads a file without replacing the original.
-**Save** reuses the current file name and format once set. **Save as** asks for
-a name and format. Use Tiptap JSON for a lossless editor round trip;
+With no handler, the first **Save** and each **Save as** ask for a name, format,
+and destination. Selecting a destination lets later saves write to that file.
+Opening a file does not authorize writes to it. If the browser cannot offer a
+destination picker, the editor asks the user to explicitly download a copy.
+Use Tiptap JSON for a lossless editor round trip;
 Markdown cannot represent all rich formatting. HTML files contain static MathML
 and can be opened without an editor or CDN. External image URLs are not bundled.
 

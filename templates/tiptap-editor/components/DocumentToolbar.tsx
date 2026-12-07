@@ -128,7 +128,7 @@ export function DocumentToolbar({portalContainer, children, ...options}: Documen
             {actions.saveForm.format === 'markdown' ? <p className="tiptap-editor-dialog-description">{labels.markdownLoss}</p> : null}
             <div className="tiptap-editor-dialog-actions">
               <button type="button" onClick={() => actions.setSaveForm(undefined)}>{dialog.cancel}</button>
-              <button type="submit">{labels.save}</button>
+              <button type="submit">{actions.canChooseLocation ? labels.chooseLocation : labels.download}</button>
             </div>
           </form>
         ) : null}

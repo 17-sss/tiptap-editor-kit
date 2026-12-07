@@ -1,5 +1,42 @@
 import {DOCUMENT_FILE_TYPES, getDocumentFileFormat, type TiptapDocumentFormat} from './documentFiles';
 
+export interface DocumentSaveHandle {
+  name: string;
+  createWritable(): Promise<WritableStream<string> & {write(data: string): Promise<void>}>;
+}
+
+const getSavePickerHost = () => window as Window & {
+  showSaveFilePicker?: (options: {
+    types: {description: string; accept: Record<string, string[]>}[];
+    suggestedName: string;
+    excludeAcceptAllOption: boolean;
+  }) => Promise<DocumentSaveHandle>;
+};
+
+export function canPickSaveDocumentFile() {
+  return typeof window !== 'undefined' && typeof getSavePickerHost().showSaveFilePicker === 'function';
+}
+
+export function pickSaveDocumentFile(fileName: string, format: TiptapDocumentFormat) {
+  const {mime, extension, accept} = DOCUMENT_FILE_TYPES[format];
+  return getSavePickerHost().showSaveFilePicker?.({
+    types: [{description: extension.slice(1).toUpperCase(), accept: {[mime]: [...accept]}}],
+    suggestedName: fileName,
+    excludeAcceptAllOption: true,
+  });
+}
+
+export async function writeDocumentFile(handle: DocumentSaveHandle, source: string) {
+  const stream = await handle.createWritable();
+  try {
+    await stream.write(source);
+    await stream.close();
+  } catch (error) {
+    await stream.abort().catch(() => {});
+    throw error;
+  }
+}
+
 export function getDocumentFileStem(name: string) {
   return getDocumentFileFormat(name) ? name.slice(0, name.lastIndexOf('.')) : name;
 }

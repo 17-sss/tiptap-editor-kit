@@ -86,7 +86,10 @@ async function exerciseDownloads(page, fixture, artifactDir) {
   await page.getByRole('alert').getByText('Could not open the file.').waitFor();
   await verifyDocument(ui.editor);
 
-  const saved = await download(page, () => ui.editor.press('ControlOrMeta+s'));
+  await ui.editor.press('ControlOrMeta+s');
+  const save = page.getByRole('dialog', {name: 'Save', exact: true});
+  assert.equal(await save.getByLabel('File name').inputValue(), 'notes');
+  const saved = await download(page, () => save.getByRole('button', {name: 'Download', exact: true}).click());
   assert.equal(saved.name, 'notes.md');
   assert.match(saved.buffer.toString(), /# Local document/);
   await page.getByRole('status').getByText('Download started.').waitFor();
@@ -99,7 +102,7 @@ async function exerciseDownloads(page, fixture, artifactDir) {
     assert.ok(bounds && bounds.x >= 0 && bounds.x + bounds.width <= 320);
     await dialog.getByLabel('File name').fill('copy-' + format);
     await dialog.getByLabel('Format').selectOption(format);
-    const file = await download(page, () => dialog.getByRole('button', {name: 'Save', exact: true}).click());
+    const file = await download(page, () => dialog.getByRole('button', {name: 'Download', exact: true}).click());
     assert.equal(file.name, 'copy-' + format + extension);
     downloaded.push({...file, mimeType: 'application/octet-stream'});
   }
@@ -140,16 +143,83 @@ async function exerciseDesktopSave(page, fixture, artifactDir) {
   const dialog = page.getByRole('dialog', {name: 'Save', exact: true});
   await dialog.getByLabel('File name').fill('notes');
   await dialog.getByLabel('Format').selectOption('json');
-  const first = await download(page, () => dialog.getByRole('button', {name: 'Save', exact: true}).click());
+  const first = await download(page, () => dialog.getByRole('button', {name: 'Download', exact: true}).click());
   assert.equal(first.name, 'notes.json');
   await ui.editor.press('End');
   await page.keyboard.insertText(' Revised');
   await ui.dirty.waitFor();
-  const second = await download(page, () => ui.save.click());
+  await ui.save.click();
+  const second = await download(page, () => dialog.getByRole('button', {name: 'Download', exact: true}).click());
   assert.equal(second.name, first.name);
   assert.match(second.buffer.toString(), /Existing content Revised/);
   assert.doesNotMatch(first.buffer.toString(), /Revised/);
   await ui.dirty.waitFor({state: 'hidden'});
+}
+
+async function exerciseSaveDestination(page, fixture) {
+  await page.addInitScript(() => {
+    window.savePickers = [];
+    window.fileWrites = [];
+    window.showSaveFilePicker = async (options) => {
+      window.savePickers.push(options);
+      if (window.pickerError) throw new DOMException('Test picker', window.pickerError);
+      const name = 'chosen-' + options.suggestedName;
+      return {
+        name,
+        async createWritable() {
+          let source;
+          return {write: async (value) => { source = value; }, close: async () => window.fileWrites.push({name, source})};
+        },
+      };
+    };
+  });
+  const downloads = [];
+  page.on('download', (file) => downloads.push(file.suggestedFilename()));
+  await page.goto(fixture + '?files');
+  const ui = documentUI(page);
+  await loadFile(page, ui, markdownFile);
+  await verifyDocument(ui.editor);
+  await ui.editor.press('End');
+  await page.keyboard.insertText(' Revised');
+  await ui.dirty.waitFor();
+
+  const form = page.getByRole('dialog', {name: 'Save', exact: true});
+  const choose = form.getByRole('button', {name: 'Choose save location'});
+  await ui.save.click();
+  await choose.waitFor();
+  assert.deepEqual(await page.evaluate(() => window.savePickers), []);
+  await page.evaluate(() => { window.pickerError = 'AbortError'; });
+  await choose.click();
+  await form.waitFor({state: 'hidden'});
+  await ui.bar.and(page.locator('[aria-busy="false"]')).waitFor();
+  await ui.dirty.waitFor();
+  assert.deepEqual(await page.evaluate(() => window.fileWrites), []);
+
+  await page.evaluate(() => { window.pickerError = undefined; });
+  await ui.save.click();
+  await choose.click();
+  const status = page.getByRole('status').getByText('Saved', {exact: true});
+  await status.waitFor();
+  await ui.bar.getByText('chosen-notes.md', {exact: true}).waitFor();
+  await ui.save.click();
+  await page.waitForFunction(() => window.fileWrites.length === 2);
+  const written = await page.evaluate(() => ({pickers: window.savePickers, files: window.fileWrites}));
+  assert.deepEqual(written.pickers.map(({suggestedName}) => suggestedName), ['notes.md', 'notes.md']);
+  assert.deepEqual(written.files.map(({name}) => name), ['chosen-notes.md', 'chosen-notes.md']);
+  assert.match(written.files[0].source, /Revised/);
+
+  await page.evaluate(() => { window.pickerError = 'SecurityError'; });
+  await ui.saveAs();
+  const saveAs = page.getByRole('dialog', {name: 'Save as', exact: true});
+  await saveAs.getByLabel('File name').fill('different');
+  await saveAs.getByLabel('Format').selectOption('json');
+  await saveAs.getByRole('button', {name: 'Choose save location'}).click();
+  const downloadButton = saveAs.getByRole('button', {name: 'Download', exact: true});
+  await downloadButton.waitFor();
+  assert.deepEqual(downloads, []);
+  assert.equal(await saveAs.getByLabel('File name').inputValue(), 'different');
+  assert.equal((await download(page, () => downloadButton.click())).name, 'different.json');
+  assert.deepEqual(await page.evaluate(() => window.savePickers.map(({suggestedName}) => suggestedName)), ['notes.md', 'notes.md', 'different.json']);
 }
 
 async function exerciseHostSaves(page, fixture) {
@@ -186,15 +256,14 @@ async function exerciseHostSaves(page, fixture) {
 
 export async function smokeDocumentFiles(browser, url, artifactDir) {
   const fixture = new URL('markdown-editor.html', url).href;
-  for (const test of [exerciseDownloads, exerciseDesktopSave, exerciseHostSaves]) {
+  for (const test of [exerciseDownloads, exerciseDesktopSave, exerciseSaveDestination, exerciseHostSaves]) {
     const page = await browser.newPage({acceptDownloads: true});
     page.setDefaultTimeout(10000);
     try {
-      await page.addInitScript(() => {
-        for (const api of ['showOpenFilePicker', 'showSaveFilePicker']) {
-          Object.defineProperty(window, api, {value: () => { throw new Error(api + ' must not be called'); }});
-        }
-      });
+      await page.addInitScript((hasSavePicker) => {
+        window.showOpenFilePicker = () => { throw new Error('The read/write picker must not be used to open a file'); };
+        if (!hasSavePicker) window.showSaveFilePicker = undefined;
+      }, test === exerciseSaveDestination);
       await test(page, fixture, artifactDir);
     } finally {
       await page.close();

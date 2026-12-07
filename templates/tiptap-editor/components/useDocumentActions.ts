@@ -3,13 +3,18 @@ import type {Editor, JSONContent} from '@tiptap/core';
 
 import {DocumentReadError, getDocumentFileFormat, readDocumentFile, serializeDocumentFile, type TiptapDocumentFormat} from '../documentFiles';
 import {
+  canPickSaveDocumentFile,
   downloadDocumentFile,
   getDocumentFileStem,
   makeDocumentFileName,
+  pickSaveDocumentFile,
+  writeDocumentFile,
+  type DocumentSaveHandle,
 } from '../documentLocalFiles';
 import type {TiptapEditorProps} from '../types';
 
-type FileLocation = {fileName: string; format: TiptapDocumentFormat};
+type FileLocation = {fileName: string; format: TiptapDocumentFormat; handle?: DocumentSaveHandle};
+type SaveForm = {fileStem: string; format: TiptapDocumentFormat; saveAs: boolean};
 type OpenCandidate = {location: FileLocation; content: JSONContent};
 type DocumentNotice = 'unsupported' | 'oversized' | 'openFailed' | 'saveFailed' | 'saved' | 'downloaded';
 
@@ -32,7 +37,9 @@ export function useDocumentActions({editor, disabled, documentKey, documentName,
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState<DocumentNotice>();
   const [opening, setOpening] = useState<OpenCandidate>();
-  const [saveForm, setSaveForm] = useState<{fileStem: string; format: TiptapDocumentFormat; saveAs: boolean}>();
+  const [saveForm, setSaveForm] = useState<SaveForm>();
+  const [savePickerBlocked, setSavePickerBlocked] = useState(false);
+  const canChooseLocation = !savePickerBlocked && canPickSaveDocumentFile();
   const name = location?.fileName ?? documentName ?? untitled;
   const format = location?.format ?? getDocumentFileFormat(name) ?? 'json';
 
@@ -114,11 +121,13 @@ export function useDocumentActions({editor, disabled, documentKey, documentName,
     void run((isCurrent) => prepareOpen(file, isCurrent), 'openFailed');
   }
 
-  function save(saveAs: boolean, target: FileLocation) {
+  function save(saveAs: boolean, target: FileLocation, form?: SaveForm) {
     setSaveForm(undefined);
     void run(async (isCurrent) => {
       const revision = editor.state.doc;
       const handler = saveAs ? onSaveAs : onSave;
+      let next = target;
+      let downloaded = false;
       if (handler) {
         await handler({
           fileName: target.fileName,
@@ -128,21 +137,42 @@ export function useDocumentActions({editor, disabled, documentKey, documentName,
           json: editor.getJSON(),
         });
       } else {
-        downloadDocumentFile(target.fileName, target.format, serializeDocumentFile(editor, target.format, target.fileName));
+        const source = serializeDocumentFile(editor, target.format, target.fileName);
+        let handle = target.handle;
+        if (form && canChooseLocation) {
+          try {
+            handle = await pickSaveDocumentFile(target.fileName, target.format);
+          } catch (error) {
+            if (!(error instanceof DOMException && error.name === 'SecurityError')) throw error;
+          }
+          if (!isCurrent() || !isEditable()) return;
+          if (!handle) {
+            setSavePickerBlocked(true);
+            setSaveForm(form);
+            return;
+          }
+        }
+        if (handle) {
+          await writeDocumentFile(handle, source);
+          next = {...target, fileName: handle.name, handle};
+        } else {
+          downloadDocumentFile(target.fileName, target.format, source);
+          downloaded = true;
+        }
       }
       if (!isCurrent()) return;
       savedDoc.current = revision;
       const stillChanged = !editor.state.doc.eq(revision);
       setDirty(stillChanged);
-      if (!handler) setLocation(target);
-      setNotice(handler ? (stillChanged ? undefined : 'saved') : 'downloaded');
+      if (!handler) setLocation(next);
+      setNotice(downloaded ? 'downloaded' : stillChanged ? undefined : 'saved');
     }, 'saveFailed');
   }
 
   function requestSave(saveAs: boolean) {
     if (!isEditable() || inFlight.current || opening || saveForm) return;
     const handler = saveAs ? onSaveAs : onSave;
-    if (handler || (!saveAs && location)) {
+    if (handler || (!saveAs && location?.handle)) {
       save(saveAs, location ?? {fileName: makeDocumentFileName(name, format, untitled), format});
     } else {
       setSaveForm({fileStem: getDocumentFileStem(name), format, saveAs});
@@ -150,7 +180,7 @@ export function useDocumentActions({editor, disabled, documentKey, documentName,
   }
 
   return {
-    inputRef, name, dirty, busy, notice, opening, saveForm, open, openFile, requestSave,
+    inputRef, name, dirty, busy, notice, opening, saveForm, canChooseLocation, open, openFile, requestSave,
     confirmOpen: () => { if (opening) acceptOpen(opening); },
     cancelOpen: () => setOpening(undefined),
     setSaveForm,
@@ -158,7 +188,7 @@ export function useDocumentActions({editor, disabled, documentKey, documentName,
       if (saveForm) save(saveForm.saveAs, {
         fileName: makeDocumentFileName(saveForm.fileStem, saveForm.format, untitled),
         format: saveForm.format,
-      });
+      }, saveForm);
     },
   };
 }
