@@ -1,4 +1,3 @@
-import {cx, makeRecipe} from '../utils';
 import type {ChangeEvent} from 'react';
 
 import {Popover} from 'radix-ui';
@@ -48,7 +47,7 @@ export function LinkPopover({
         />
       </Popover.Trigger>
       <Popover.Portal container={portalContainer ?? undefined}>
-        <Popover.Content className={popoverContentCn} sideOffset={6} align="start">
+        <Popover.Content className={popoverContentCn} sideOffset={6} align="start" collisionPadding={8}>
           <LinkControls
             labels={linkControlsLabels}
             value={value}

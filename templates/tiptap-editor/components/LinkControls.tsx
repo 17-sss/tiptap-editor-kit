@@ -1,10 +1,8 @@
-import {cx, makeRecipe} from '../utils';
-import type {ChangeEvent, KeyboardEvent, ReactElement} from 'react';
+import type {ChangeEvent, KeyboardEvent} from 'react';
 
 import {Popover} from 'radix-ui';
 
 interface LinkControlsProps {
-  closeOnSelect?: boolean;
   value: string;
   disabled: boolean;
   canOpen: boolean;
@@ -23,7 +21,6 @@ export interface LinkControlsLabels {
 }
 
 export function LinkControls({
-  closeOnSelect = true,
   value,
   disabled,
   canOpen,
@@ -60,7 +57,7 @@ export function LinkControls({
         >
           {labels.open}
         </button>
-        <OptionalPopoverClose enabled={closeOnSelect}>
+        <Popover.Close asChild>
           <button
             type="button"
             className={linkActionButtonCn}
@@ -69,8 +66,8 @@ export function LinkControls({
           >
             {labels.apply}
           </button>
-        </OptionalPopoverClose>
-        <OptionalPopoverClose enabled={closeOnSelect}>
+        </Popover.Close>
+        <Popover.Close asChild>
           <button
             type="button"
             className={linkActionButtonCn}
@@ -79,20 +76,10 @@ export function LinkControls({
           >
             {labels.remove}
           </button>
-        </OptionalPopoverClose>
+        </Popover.Close>
       </div>
     </div>
   );
-}
-
-interface OptionalPopoverCloseProps {
-  enabled: boolean;
-  children: ReactElement;
-}
-
-function OptionalPopoverClose({enabled, children}: OptionalPopoverCloseProps) {
-  if (!enabled) return children;
-  return <Popover.Close asChild>{children}</Popover.Close>;
 }
 
 const linkControlsCn = 'tiptap-editor-link-controls';

@@ -252,7 +252,9 @@ export async function smokeMarkdown(browser, url, artifactDir) {
     await page.getByRole('button', {name: 'New blank document'}).click();
     await editor.getByRole('heading').first().waitFor({state: 'detached'});
     await editor.focus();
-    await page.getByRole('button', {name: 'Insert formula', exact: true}).click();
+    const formulaButton = page.getByRole('group', {name: 'Text formatting'}).getByRole('button', {name: 'Insert formula', exact: true});
+    assert.equal(await formulaButton.evaluate((button) => button.previousElementSibling?.getAttribute('aria-label')), 'Link');
+    await formulaButton.click();
     const newFormula = page.getByRole('dialog', {name: 'Insert formula'});
     assert.equal(await page.getByRole('menu').count(), 0);
     await newFormula.getByRole('textbox', {name: 'LaTeX formula'}).fill('\\sum_{i=1}^{n} i');

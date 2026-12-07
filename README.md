@@ -105,8 +105,8 @@ The editor stores LaTeX in the document. The `onChange.html` fragment uses
 ### Document toolbar
 
 Enable the opt-in document controls to show **Open**, **Save**, and **Save as**
-after undo and redo in the editing toolbar. On narrow editors, **Save as** moves
-into **Save options**. The controls open UTF-8 Markdown, Tiptap JSON, and HTML files
+after undo and redo in the editing toolbar. On narrow editors, scroll the toolbar
+horizontally to reach the remaining tools. The controls open UTF-8 Markdown, Tiptap JSON, and HTML files
 up to 32 MiB. Opening replaces the document and clears its editing history; the
 editor confirms before discarding unsaved changes.
 

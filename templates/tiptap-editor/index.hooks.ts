@@ -47,7 +47,6 @@ import type {
   TiptapCalloutBorderWidth,
   TiptapCodeBlockLanguage,
   TiptapCustomBlockType,
-  TiptapEditorMobileView,
   TiptapEditorContentType,
   TiptapEditorProps,
   TiptapEditorState,
@@ -309,8 +308,6 @@ export function useTiptapEditor({
       deriveTiptapEditorState(currentEditor ?? null),
   });
 
-  const [mobileView, setMobileView] = useState<TiptapEditorMobileView>('main');
-  const [isMobile, setIsMobile] = useState(false);
   const [linkInputValue, setLinkInputValue] = useState('');
   const [imageUploads, setImageUploads] = useState<TiptapImageUploadItem[]>([]);
   const [uploadError, setUploadError] = useState('');
@@ -643,7 +640,6 @@ export function useTiptapEditor({
       setLinkSelection(getCurrentSelectionRange(editor));
     }
     setLinkInputValue(resolvedEditorState.linkHref);
-    setMobileView('link');
   }, [editor, resolvedEditorState.linkHref]);
 
   const applyLink = useCallback(() => {
@@ -658,7 +654,6 @@ export function useTiptapEditor({
       }
       if (!command.extendMarkRange('link').setLink({href}).run()) return;
       setLinkSelection(null);
-      setMobileView('main');
     });
   }, [linkInputValue, linkSelection, runCommand]);
 
@@ -676,7 +671,6 @@ export function useTiptapEditor({
     });
     setLinkSelection(null);
     setLinkInputValue('');
-    setMobileView('main');
   }, [linkSelection, runCommand]);
 
   const setTheme = useCallback(
@@ -959,7 +953,6 @@ export function useTiptapEditor({
     lastSelectionRef.current = null;
     setLinkSelection(null);
     setLinkInputValue('');
-    setMobileView('main');
     resetEditorHistory(target);
     return target.chain().setMeta('addToHistory', false).setContent(nextContent, {emitUpdate}).run();
   }, [resetImageUploads]);
@@ -1024,39 +1017,12 @@ export function useTiptapEditor({
     [content, contentType, documentKey, externalEditor, internalEditor, isMarkdownContent, replaceDocumentContent],
   );
 
-  useEffect(function watchMobileViewport() {
-    if (typeof window === 'undefined') return;
-    const mediaQuery = window.matchMedia('(max-width: 48rem)');
-    const updateMobileState = () => setIsMobile(mediaQuery.matches);
-    updateMobileState();
-    mediaQuery.addEventListener('change', updateMobileState);
-    return () => mediaQuery.removeEventListener('change', updateMobileState);
-  }, []);
-
-  useEffect(
-    function resetMobileSubviewOnDesktop() {
-      if (!isMobile && mobileView !== 'main') setMobileView('main');
-    },
-    [isMobile, mobileView],
-  );
-
-  useEffect(
-    function syncLinkInputFromSelection() {
-      if (mobileView !== 'link') return;
-      setLinkInputValue(resolvedEditorState.linkHref);
-    },
-    [mobileView, resolvedEditorState.linkHref],
-  );
-
   return {
     editor,
     editorState: resolvedEditorState,
     fileInputRef,
     portalContainer,
     setPortalContainer,
-    isMobile,
-    mobileView,
-    setMobileView,
     linkInputValue,
     setLinkInputValue,
     canOpenLink,

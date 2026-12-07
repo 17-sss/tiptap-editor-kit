@@ -8,7 +8,6 @@ function documentUI(page) {
   const toolbar = page.getByRole('toolbar', {name: 'Text editing tools'});
   const bar = toolbar.getByRole('group', {name: 'Document', exact: true});
   const saveAs = bar.getByRole('button', {name: 'Save as', exact: true});
-  const more = bar.getByRole('button', {name: 'Save options', exact: true});
   return {
     toolbar,
     bar,
@@ -17,12 +16,7 @@ function documentUI(page) {
     open: bar.getByRole('button', {name: 'Open', exact: true}),
     save: bar.getByRole('button', {name: 'Save', exact: true}),
     saveAsButton: saveAs,
-    more,
-    async saveAs() {
-      if (await saveAs.isVisible()) return saveAs.click();
-      await more.click();
-      await page.getByRole('menuitem', {name: 'Save as', exact: true}).click();
-    },
+    saveAs: () => saveAs.click(),
   };
 }
 
@@ -45,7 +39,8 @@ async function verifyDocument(editor) {
 async function assertDocumentControlsFit(ui) {
   const toolbarBounds = await ui.toolbar.boundingBox();
   assert.ok(toolbarBounds);
-  for (const control of [ui.open, ui.save, ui.more]) {
+  for (const control of [ui.open, ui.save, ui.saveAsButton]) {
+    await control.scrollIntoViewIfNeeded();
     const bounds = await control.boundingBox();
     assert.ok(bounds && bounds.x >= toolbarBounds.x && bounds.x + bounds.width <= toolbarBounds.x + toolbarBounds.width);
   }
@@ -56,16 +51,17 @@ async function exerciseDownloads(page, fixture, artifactDir) {
   await page.goto(fixture + '?files');
   const ui = documentUI(page);
   await ui.editor.getByText('Existing content').waitFor();
-  await ui.more.waitFor();
-  await ui.saveAsButton.waitFor({state: 'hidden'});
   await assertDocumentControlsFit(ui);
   await ui.editor.press('End');
   await page.keyboard.insertText(' Unsaved');
   await ui.dirty.waitFor();
   if (artifactDir) await ui.toolbar.screenshot({path: artifactDir + '/document-toolbar-320.png'});
   await ui.toolbar.getByRole('button', {name: 'Link', exact: true}).click();
-  await ui.bar.waitFor({state: 'hidden'});
-  await ui.toolbar.getByRole('button', {name: 'Back', exact: true}).click();
+  const linkInput = page.getByRole('textbox', {name: 'Link URL'});
+  await linkInput.waitFor();
+  await ui.bar.waitFor({state: 'attached'});
+  await page.keyboard.press('Escape');
+  await linkInput.waitFor({state: 'hidden'});
   await ui.dirty.waitFor();
 
   await loadFile(page, ui, markdownFile);
@@ -76,9 +72,6 @@ async function exerciseDownloads(page, fixture, artifactDir) {
   await confirmation.getByRole('button', {name: 'Discard and open'}).click();
   await verifyDocument(ui.editor);
   await ui.bar.getByText('notes.md', {exact: true}).waitFor();
-  await ui.more.click();
-  await page.getByRole('menu').getByText('notes.md', {exact: true}).waitFor();
-  await page.keyboard.press('Escape');
   await ui.dirty.waitFor({state: 'hidden'});
   await ui.editor.press('ControlOrMeta+z');
   await verifyDocument(ui.editor);
@@ -120,7 +113,6 @@ async function exerciseDesktopSave(page, fixture, artifactDir) {
   await page.goto(fixture + '?files');
   const ui = documentUI(page);
   await ui.saveAsButton.waitFor();
-  await ui.more.waitFor({state: 'hidden'});
   const desktopControls = [
     ui.toolbar.getByRole('button', {name: 'Redo', exact: true}),
     ui.open,
@@ -133,8 +125,6 @@ async function exerciseDesktopSave(page, fixture, artifactDir) {
   if (artifactDir) await ui.toolbar.screenshot({path: artifactDir + '/document-toolbar-desktop.png'});
   const root = page.locator('.tiptap-editor-root');
   await root.evaluate((element) => { element.style.width = '280px'; });
-  await ui.more.waitFor();
-  await ui.saveAsButton.waitFor({state: 'hidden'});
   await assertDocumentControlsFit(ui);
   await root.evaluate((element) => element.style.removeProperty('width'));
   await ui.saveAsButton.waitFor();

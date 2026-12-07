@@ -32,7 +32,6 @@ import {
   LuHeading as HeadingIcon,
   LuImagePlus as ImagePlusIcon,
   LuItalic as ItalicIcon,
-  LuLink as LinkIcon,
   LuList as ListIcon,
   LuListOrdered as ListOrderedIcon,
   LuListTodo as ListTodoIcon,
@@ -68,7 +67,6 @@ import {DocumentToolbar} from './components/DocumentToolbar';
 import {LinkPopover} from './components/LinkPopover';
 import {ImageUploadStatusList} from './components/ImageUploadStatusList';
 import {MathToolbarButton} from './components/MathToolbarButton';
-import {MobileSubToolbar} from './components/MobileSubToolbar';
 import {ToolbarButton} from './components/ToolbarButton';
 import {ToolbarDropdown} from './components/ToolbarDropdown';
 import {ToolbarSeparator} from './components/ToolbarSeparator';
@@ -93,7 +91,7 @@ import {
   getTiptapDynamicValues,
 } from './palette';
 import {tiptapEditorContentRecipe} from './styles';
-import type {TiptapDensity, TiptapEditorProps, ToolbarMenuItem} from './types';
+import type {TiptapDensity, TiptapEditorProps, TiptapMarkType, TiptapTextAlign, ToolbarButtonItem, ToolbarMenuItem} from './types';
 import {cx, mergeStyles} from './utils';
 import {TiptapTranslationProvider, useTiptapTranslation} from './labels';
 
@@ -148,9 +146,6 @@ export const TiptapEditor = forwardRef<HTMLDivElement, TiptapEditorProps>(functi
     fileInputRef,
     portalContainer,
     setPortalContainer,
-    isMobile,
-    mobileView,
-    setMobileView,
     linkInputValue,
     setLinkInputValue,
     canOpenLink,
@@ -178,7 +173,6 @@ export const TiptapEditor = forwardRef<HTMLDivElement, TiptapEditorProps>(functi
   const editorCanEdit = Boolean(editor && editorEditable);
   const documentDrop = useDocumentDrop(editor, editorCanEdit, documentKey);
   const isDisabled = !editorCanEdit;
-  const showMobileLinkToolbar = isMobile && mobileView === 'link';
   const themeToggleLabel = t(
     resolvedTheme === 'dark' ? 'theme.switchToLight' : 'theme.switchToDark',
   );
@@ -346,6 +340,45 @@ export const TiptapEditor = forwardRef<HTMLDivElement, TiptapEditorProps>(functi
     },
   ];
 
+  const markTool = (key: TiptapMarkType, icon: ReactNode, label: string = key): ToolbarButtonItem => ({
+    key, icon, label: t(`marks.${label}`), active: editorState.marks[key], disabled: isDisabled,
+    onClick: () => commands.toggleMark(key),
+  });
+  const alignmentTool = (key: TiptapTextAlign, icon: ReactNode): ToolbarButtonItem => ({
+    key, icon, label: t(`align.${key}`), active: editorState.alignment === key, disabled: isDisabled,
+    onClick: () => commands.setTextAlign(key),
+  });
+  const secondaryMarkTools = [
+    markTool('strike', <StrikeIcon aria-hidden="true" />),
+    markTool('code', <Code2Icon aria-hidden="true" />, 'inlineCode'),
+  ];
+  const scriptTools = [
+    markTool('superscript', <SuperscriptIcon aria-hidden="true" />),
+    markTool('subscript', <SubscriptIcon aria-hidden="true" />),
+  ];
+  const alignmentTools = [
+    alignmentTool('left', <AlignLeftIcon aria-hidden="true" />),
+    alignmentTool('center', <AlignCenterIcon aria-hidden="true" />),
+    alignmentTool('right', <AlignRightIcon aria-hidden="true" />),
+    alignmentTool('justify', <AlignJustifyIcon aria-hidden="true" />),
+  ];
+  const blockquoteTool: ToolbarButtonItem = {
+    key: 'blockquote', label: t('blocks.blockquote'), icon: <BlockquoteIcon aria-hidden="true" />,
+    active: editor?.isActive('blockquote'), disabled: isDisabled, onClick: commands.toggleBlockquote,
+  };
+  const horizontalRuleTool: ToolbarButtonItem = {
+    key: 'horizontal-rule', label: t('insert.horizontalRule'), icon: <BanIcon aria-hidden="true" />,
+    disabled: isDisabled, onClick: commands.insertHorizontalRule,
+  };
+  const formulaButton = (
+    <MathToolbarButton
+      editor={editor}
+      disabled={isDisabled}
+      documentKey={documentKey}
+      portalContainer={portalContainer}
+    />
+  );
+
   const handleLinkInputChange = (event: ChangeEvent<HTMLInputElement>) => {
     setLinkInputValue(event.currentTarget.value);
   };
@@ -369,6 +402,44 @@ export const TiptapEditor = forwardRef<HTMLDivElement, TiptapEditorProps>(functi
     commands.focusEditor();
   };
 
+  const historyControls = (
+    <div className={toolbarGroupCn} role="group" aria-label={t('groups.history')}>
+      <ToolbarButton
+        label={t('history.undo')}
+        icon={<Undo2Icon aria-hidden="true" />}
+        disabled={isDisabled || !editorState.canUndo}
+        onClick={commands.undo}
+      />
+      <ToolbarButton
+        label={t('history.redo')}
+        icon={<Redo2Icon aria-hidden="true" />}
+        disabled={isDisabled || !editorState.canRedo}
+        onClick={commands.redo}
+      />
+    </div>
+  );
+  const insertControls = (
+    <div className={toolbarGroupCn} role="group" aria-label={t('groups.insert')}>
+      <ToolbarButton
+        label={uploading ? t('insert.uploadingImage') : t('insert.addImage')}
+        icon={<ImagePlusIcon aria-hidden="true" />}
+        disabled={isDisabled || uploading}
+        onClick={commands.openImagePicker}
+      />
+      <ToolbarDropdown
+        label={t('table.label')}
+        icon={<TableIcon aria-hidden="true" />}
+        active={editorState.isTableActive}
+        disabled={isDisabled}
+        items={tableItems}
+        portalContainer={portalContainer}
+        onOpen={commands.rememberSelection}
+        onClick={() => commands.runTableAction('insertTable')}
+      />
+      {renderToolButton(horizontalRuleTool)}
+    </div>
+  );
+
   const renderToolbar = (documentControls?: ReactNode) => (
     <div
       className={cx('tiptap-editor-toolbar-frame', viewOnly && 'tiptap-editor-toolbar-frame--view-only')}
@@ -376,321 +447,173 @@ export const TiptapEditor = forwardRef<HTMLDivElement, TiptapEditorProps>(functi
       aria-label={viewOnly ? undefined : t('toolbar.ariaLabel')}
     >
       {!viewOnly ? (
-        <div className={cx(toolbarCn, showMobileLinkToolbar && mobileLinkToolbarCn)}>
-          {showMobileLinkToolbar ? (
-            <MobileSubToolbar
-              labels={{
-                back: t('link.back'),
-                title: t('marks.link'),
-                linkControls: linkControlsLabels,
-              }}
-              linkValue={linkInputValue}
-              disabled={isDisabled}
-              canOpenLink={canOpenLink}
-              onBack={() => setMobileView('main')}
-              onLinkChange={handleLinkInputChange}
-              onOpenLink={commands.openLink}
-              onApplyLink={commands.applyLink}
-              onUnsetLink={commands.unsetLink}
-            />
-          ) : (
+        <div className={toolbarCn}>
+          {historyControls}
+          <ToolbarSeparator />
+          {documentControls ? (
             <>
-              <div
-                className={toolbarGroupCn}
-                role="group"
-                aria-label={t('groups.history')}
-              >
-                <ToolbarButton
-                  label={t('history.undo')}
-                  icon={<Undo2Icon aria-hidden="true" />}
-                  disabled={isDisabled || !editorState.canUndo}
-                  onClick={commands.undo}
-                />
-                <ToolbarButton
-                  label={t('history.redo')}
-                  icon={<Redo2Icon aria-hidden="true" />}
-                  disabled={isDisabled || !editorState.canRedo}
-                  onClick={commands.redo}
-                />
-              </div>
+              {documentControls}
               <ToolbarSeparator />
-              {documentControls ? (
-                <>
-                  {documentControls}
-                  <ToolbarSeparator />
-                </>
-              ) : null}
-              <div
-                className={toolbarGroupCn}
-                role="group"
-                aria-label={t('groups.blockFormatting')}
-              >
-                <ToolbarDropdown
-                  label={t('blocks.heading')}
-                  icon={<HeadingIcon aria-hidden="true" />}
-                  active={editorState.headingLevel !== null}
-                  disabled={isDisabled}
-                  items={headingItems}
-                  portalContainer={portalContainer}
-                  onOpen={commands.rememberSelection}
-                />
-                <ToolbarDropdown
-                  label={t('blocks.list')}
-                  icon={<ListIcon aria-hidden="true" />}
-                  active={editorState.listType !== null}
-                  disabled={isDisabled}
-                  items={listItems}
-                  portalContainer={portalContainer}
-                  onOpen={commands.rememberSelection}
-                />
-                <ToolbarButton
-                  label={t('blocks.blockquote')}
-                  icon={<BlockquoteIcon aria-hidden="true" />}
-                  active={editor?.isActive('blockquote')}
-                  disabled={isDisabled}
-                  onClick={commands.toggleBlockquote}
-                />
-                <CalloutToolbarButton
-                  label={t('customBlocks.callout')}
-                  borderColorInputLabel={t('customBlocks.calloutBorderColor')}
-                  borderColorCompactLabel={t('customBlocks.calloutBorderColorShort')}
-                  backgroundColorInputLabel={t('customBlocks.calloutBackgroundColor')}
-                  backgroundColorCompactLabel={t('customBlocks.calloutBackgroundColorShort')}
-                  borderWidthLabel={t('customBlocks.calloutBorderWidth')}
-                  borderWidthCompactLabel={t('customBlocks.calloutBorderWidthShort')}
-                  icon={
-                    <ColorIndicatorIcon
-                      color={editorState.calloutBorderColor}
-                    >
-                      <CalloutIcon aria-hidden="true" />
-                    </ColorIndicatorIcon>
-                  }
-                  active={editorState.customBlockType === 'callout'}
-                  unsetVisible={editorState.customBlockType === 'callout'}
-                  borderColor={editorState.calloutBorderColor}
-                  fallbackBorderColor={DEFAULT_TIPTAP_CALLOUT_BORDER_COLOR}
-                  backgroundColor={editorState.calloutBackgroundColor}
-                  fallbackBackgroundColor={fallbackCalloutBackgroundColor}
-                  borderWidth={editorState.calloutBorderWidth}
-                  fallbackBorderWidth={DEFAULT_TIPTAP_CALLOUT_BORDER_WIDTH}
-                  borderWidthOptions={TIPTAP_CALLOUT_BORDER_WIDTH_OPTIONS}
-                  disabled={isDisabled}
-                  portalContainer={portalContainer}
-                  unsetLabel={t('customBlocks.unsetCallout')}
-                  onRememberSelection={commands.rememberSelection}
-                  onBorderColorInput={commands.setCalloutBorderColor}
-                  onBackgroundColorInput={commands.setCalloutBackgroundColor}
-                  onBorderWidthSelect={commands.setCalloutBorderWidth}
-                  onUnset={commands.unsetCallout}
-                />
-                <ToolbarDropdown
-                  label={t('blocks.codeBlock')}
-                  icon={<CodeBlockIcon aria-hidden="true" />}
-                  active={editor?.isActive('codeBlock')}
-                  disabled={isDisabled}
-                  items={codeBlockLanguageItems}
-                  portalContainer={portalContainer}
-                  onOpen={commands.rememberSelection}
-                  onClick={commands.toggleCodeBlock}
-                />
-              </div>
-              <ToolbarSeparator />
-              <div
-                className={toolbarGroupCn}
-                role="group"
-                aria-label={t('groups.marks')}
-              >
-                <ToolbarButton
-                  label={t('marks.bold')}
-                  icon={<BoldIcon aria-hidden="true" />}
-                  active={editorState.marks.bold}
-                  disabled={isDisabled}
-                  onClick={() => commands.toggleMark('bold')}
-                />
-                <ToolbarButton
-                  label={t('marks.italic')}
-                  icon={<ItalicIcon aria-hidden="true" />}
-                  active={editorState.marks.italic}
-                  disabled={isDisabled}
-                  onClick={() => commands.toggleMark('italic')}
-                />
-                <ToolbarButton
-                  label={t('marks.strike')}
-                  icon={<StrikeIcon aria-hidden="true" />}
-                  active={editorState.marks.strike}
-                  disabled={isDisabled}
-                  onClick={() => commands.toggleMark('strike')}
-                />
-                <ToolbarButton
-                  label={t('marks.inlineCode')}
-                  icon={<Code2Icon aria-hidden="true" />}
-                  active={editorState.marks.code}
-                  disabled={isDisabled}
-                  onClick={() => commands.toggleMark('code')}
-                />
-                <ToolbarButton
-                  label={t('marks.underline')}
-                  icon={<UnderlineIcon aria-hidden="true" />}
-                  active={editorState.marks.underline}
-                  disabled={isDisabled}
-                  onClick={() => commands.toggleMark('underline')}
-                />
-                <ColorToolbarButton
-                  label={t('marks.textColor')}
-                  icon={<TextColorIcon color={editorState.textColor} />}
-                  active={Boolean(editorState.textColor)}
-                  color={editorState.textColor}
-                  fallbackColor={DEFAULT_TIPTAP_TEXT_COLOR}
-                  disabled={isDisabled}
-                  unsetLabel={t('marks.unsetTextColor')}
-                  onRememberSelection={commands.rememberSelection}
-                  onColorInput={commands.setTextColor}
-                  onUnset={commands.unsetTextColor}
-                />
-                <ColorToolbarButton
-                  label={t('marks.highlight')}
-                  icon={
-                    <HighlightColorIcon
-                      color={editorState.highlightColor}
-                    />
-                  }
-                  active={editorState.marks.highlight}
-                  color={editorState.highlightColor}
-                  fallbackColor={DEFAULT_TIPTAP_HIGHLIGHT_COLOR}
-                  disabled={isDisabled}
-                  unsetLabel={t('marks.unsetHighlight')}
-                  onRememberSelection={commands.rememberSelection}
-                  onColorInput={commands.setHighlight}
-                  onUnset={commands.unsetHighlight}
-                />
-                {isMobile ? (
-                  <ToolbarButton
-                    label={t('marks.link')}
-                    icon={<LinkIcon aria-hidden="true" />}
-                    active={Boolean(editorState.linkHref)}
-                    disabled={isDisabled}
-                    onClick={commands.openLinkEditor}
-                  />
-                ) : (
-                  <LinkPopover
-                    label={t('marks.link')}
-                    linkControlsLabels={linkControlsLabels}
-                    active={Boolean(editorState.linkHref)}
-                    value={linkInputValue}
-                    disabled={isDisabled}
-                    canOpen={canOpenLink}
-                    portalContainer={portalContainer}
-                    onOpen={commands.openLinkEditor}
-                    onChange={handleLinkInputChange}
-                    onOpenLink={commands.openLink}
-                    onApply={commands.applyLink}
-                    onUnset={commands.unsetLink}
-                  />
-                )}
-              </div>
-              <ToolbarSeparator />
-              <div
-                className={toolbarGroupCn}
-                role="group"
-                aria-label={t('groups.scriptMarks')}
-              >
-                <ToolbarButton
-                  label={t('marks.superscript')}
-                  icon={<SuperscriptIcon aria-hidden="true" />}
-                  active={editorState.marks.superscript}
-                  disabled={isDisabled}
-                  onClick={() => commands.toggleMark('superscript')}
-                />
-                <ToolbarButton
-                  label={t('marks.subscript')}
-                  icon={<SubscriptIcon aria-hidden="true" />}
-                  active={editorState.marks.subscript}
-                  disabled={isDisabled}
-                  onClick={() => commands.toggleMark('subscript')}
-                />
-              </div>
-              <ToolbarSeparator />
-              <div
-                className={toolbarGroupCn}
-                role="group"
-                aria-label={t('groups.alignment')}
-              >
-                <ToolbarButton
-                  label={t('align.left')}
-                  icon={<AlignLeftIcon aria-hidden="true" />}
-                  active={editorState.alignment === 'left'}
-                  disabled={isDisabled}
-                  onClick={() => commands.setTextAlign('left')}
-                />
-                <ToolbarButton
-                  label={t('align.center')}
-                  icon={<AlignCenterIcon aria-hidden="true" />}
-                  active={editorState.alignment === 'center'}
-                  disabled={isDisabled}
-                  onClick={() => commands.setTextAlign('center')}
-                />
-                <ToolbarButton
-                  label={t('align.right')}
-                  icon={<AlignRightIcon aria-hidden="true" />}
-                  active={editorState.alignment === 'right'}
-                  disabled={isDisabled}
-                  onClick={() => commands.setTextAlign('right')}
-                />
-                <ToolbarButton
-                  label={t('align.justify')}
-                  icon={<AlignJustifyIcon aria-hidden="true" />}
-                  active={editorState.alignment === 'justify'}
-                  disabled={isDisabled}
-                  onClick={() => commands.setTextAlign('justify')}
-                />
-              </div>
-              <ToolbarSeparator />
-              <div
-                className={toolbarGroupCn}
-                role="group"
-                aria-label={t('groups.insert')}
-              >
-                <ToolbarButton
-                  label={uploading ? t('insert.uploadingImage') : t('insert.addImage')}
-                  icon={<ImagePlusIcon aria-hidden="true" />}
-                  disabled={isDisabled || uploading}
-                  onClick={commands.openImagePicker}
-                />
-                <ToolbarDropdown
-                  label={t('table.label')}
-                  icon={<TableIcon aria-hidden="true" />}
-                  active={editorState.isTableActive}
-                  disabled={isDisabled}
-                  items={tableItems}
-                  portalContainer={portalContainer}
-                  onOpen={commands.rememberSelection}
-                  onClick={() => commands.runTableAction('insertTable')}
-                />
-                <ToolbarButton
-                  label={t('insert.horizontalRule')}
-                  icon={<BanIcon aria-hidden="true" />}
-                  disabled={isDisabled}
-                  onClick={commands.insertHorizontalRule}
-                />
-                <MathToolbarButton
-                  editor={editor}
-                  disabled={isDisabled}
-                  documentKey={documentKey}
-                  portalContainer={portalContainer}
-                />
-              </div>
             </>
-          )}
+          ) : null}
+          <div
+            className={toolbarGroupCn}
+            role="group"
+            aria-label={t('groups.blockFormatting')}
+          >
+            <ToolbarDropdown
+              label={t('blocks.heading')}
+              icon={<HeadingIcon aria-hidden="true" />}
+              active={editorState.headingLevel !== null}
+              disabled={isDisabled}
+              items={headingItems}
+              portalContainer={portalContainer}
+              onOpen={commands.rememberSelection}
+            />
+            <ToolbarDropdown
+              label={t('blocks.list')}
+              icon={<ListIcon aria-hidden="true" />}
+              active={editorState.listType !== null}
+              disabled={isDisabled}
+              items={listItems}
+              portalContainer={portalContainer}
+              onOpen={commands.rememberSelection}
+            />
+            {renderToolButton(blockquoteTool)}
+            <CalloutToolbarButton
+              label={t('customBlocks.callout')}
+              borderColorInputLabel={t('customBlocks.calloutBorderColor')}
+              borderColorCompactLabel={t('customBlocks.calloutBorderColorShort')}
+              backgroundColorInputLabel={t('customBlocks.calloutBackgroundColor')}
+              backgroundColorCompactLabel={t('customBlocks.calloutBackgroundColorShort')}
+              borderWidthLabel={t('customBlocks.calloutBorderWidth')}
+              borderWidthCompactLabel={t('customBlocks.calloutBorderWidthShort')}
+              icon={
+                <ColorIndicatorIcon
+                  color={editorState.calloutBorderColor}
+                >
+                  <CalloutIcon aria-hidden="true" />
+                </ColorIndicatorIcon>
+              }
+              active={editorState.customBlockType === 'callout'}
+              unsetVisible={editorState.customBlockType === 'callout'}
+              borderColor={editorState.calloutBorderColor}
+              fallbackBorderColor={DEFAULT_TIPTAP_CALLOUT_BORDER_COLOR}
+              backgroundColor={editorState.calloutBackgroundColor}
+              fallbackBackgroundColor={fallbackCalloutBackgroundColor}
+              borderWidth={editorState.calloutBorderWidth}
+              fallbackBorderWidth={DEFAULT_TIPTAP_CALLOUT_BORDER_WIDTH}
+              borderWidthOptions={TIPTAP_CALLOUT_BORDER_WIDTH_OPTIONS}
+              disabled={isDisabled}
+              portalContainer={portalContainer}
+              unsetLabel={t('customBlocks.unsetCallout')}
+              onRememberSelection={commands.rememberSelection}
+              onBorderColorInput={commands.setCalloutBorderColor}
+              onBackgroundColorInput={commands.setCalloutBackgroundColor}
+              onBorderWidthSelect={commands.setCalloutBorderWidth}
+              onUnset={commands.unsetCallout}
+            />
+            <ToolbarDropdown
+              label={t('blocks.codeBlock')}
+              icon={<CodeBlockIcon aria-hidden="true" />}
+              active={editor?.isActive('codeBlock')}
+              disabled={isDisabled}
+              items={codeBlockLanguageItems}
+              portalContainer={portalContainer}
+              onOpen={commands.rememberSelection}
+              onClick={commands.toggleCodeBlock}
+            />
+          </div>
+          <ToolbarSeparator />
+          <div
+            className={toolbarGroupCn}
+            role="group"
+            aria-label={t('groups.marks')}
+          >
+            <ToolbarButton
+              label={t('marks.bold')}
+              icon={<BoldIcon aria-hidden="true" />}
+              active={editorState.marks.bold}
+              disabled={isDisabled}
+              onClick={() => commands.toggleMark('bold')}
+            />
+            <ToolbarButton
+              label={t('marks.italic')}
+              icon={<ItalicIcon aria-hidden="true" />}
+              active={editorState.marks.italic}
+              disabled={isDisabled}
+              onClick={() => commands.toggleMark('italic')}
+            />
+            {secondaryMarkTools.map(renderToolButton)}
+            <ToolbarButton
+              label={t('marks.underline')}
+              icon={<UnderlineIcon aria-hidden="true" />}
+              active={editorState.marks.underline}
+              disabled={isDisabled}
+              onClick={() => commands.toggleMark('underline')}
+            />
+            <ColorToolbarButton
+              label={t('marks.textColor')}
+              icon={<TextColorIcon color={editorState.textColor} />}
+              active={Boolean(editorState.textColor)}
+              color={editorState.textColor}
+              fallbackColor={DEFAULT_TIPTAP_TEXT_COLOR}
+              disabled={isDisabled}
+              unsetLabel={t('marks.unsetTextColor')}
+              onRememberSelection={commands.rememberSelection}
+              onColorInput={commands.setTextColor}
+              onUnset={commands.unsetTextColor}
+            />
+            <ColorToolbarButton
+              label={t('marks.highlight')}
+              icon={
+                <HighlightColorIcon
+                  color={editorState.highlightColor}
+                />
+              }
+              active={editorState.marks.highlight}
+              color={editorState.highlightColor}
+              fallbackColor={DEFAULT_TIPTAP_HIGHLIGHT_COLOR}
+              disabled={isDisabled}
+              unsetLabel={t('marks.unsetHighlight')}
+              onRememberSelection={commands.rememberSelection}
+              onColorInput={commands.setHighlight}
+              onUnset={commands.unsetHighlight}
+            />
+            <LinkPopover
+              label={t('marks.link')}
+              linkControlsLabels={linkControlsLabels}
+              active={Boolean(editorState.linkHref)}
+              value={linkInputValue}
+              disabled={isDisabled}
+              canOpen={canOpenLink}
+              portalContainer={portalContainer}
+              onOpen={commands.openLinkEditor}
+              onChange={handleLinkInputChange}
+              onOpenLink={commands.openLink}
+              onApply={commands.applyLink}
+              onUnset={commands.unsetLink}
+            />
+            {formulaButton}
+          </div>
+          <ToolbarSeparator />
+          <div className={toolbarGroupCn} role="group" aria-label={t('groups.scriptMarks')}>
+            {scriptTools.map(renderToolButton)}
+          </div>
+          <ToolbarSeparator />
+          <div className={toolbarGroupCn} role="group" aria-label={t('groups.alignment')}>
+            {alignmentTools.map(renderToolButton)}
+          </div>
+          <ToolbarSeparator />
+          {insertControls}
         </div>
       ) : null}
-      {viewOnly || !showMobileLinkToolbar ? (
-        <ToolbarButton
-          className="tiptap-editor-theme-toggle"
-          label={themeToggleLabel}
-          icon={themeToggleIcon}
-          onClick={commands.toggleTheme}
-        />
-      ) : null}
+      <ToolbarButton
+        className="tiptap-editor-theme-toggle"
+        label={themeToggleLabel}
+        icon={themeToggleIcon}
+        onClick={commands.toggleTheme}
+      />
     </div>
   );
 
@@ -813,11 +736,13 @@ function getTiptapDensityVariables(value?: TiptapDensity) {
   } as CSSProperties;
 }
 
+function renderToolButton({key, ...button}: ToolbarButtonItem) {
+  return <ToolbarButton key={key} {...button} />;
+}
+
 const rootCn = 'tiptap-editor-root';
 
 const toolbarCn = 'tiptap-editor-toolbar';
-
-const mobileLinkToolbarCn = 'tiptap-editor-toolbar--mobile-link';
 
 const toolbarGroupCn = 'tiptap-editor-toolbar-group';
 

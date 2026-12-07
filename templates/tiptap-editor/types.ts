@@ -6,7 +6,6 @@ import type {TiptapDocumentFormat} from './documentFiles';
 export type TiptapEditorTheme = 'light' | 'dark';
 export type TiptapEditorContentType = 'html' | 'markdown';
 export type TiptapEditorLocale = 'ko' | 'en';
-export type TiptapEditorMobileView = 'main' | 'link';
 export type {TiptapDocumentFormat} from './documentFiles';
 
 export interface TiptapDocumentSaveData {

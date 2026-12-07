@@ -1,9 +1,8 @@
 import {useEffect, type ReactNode} from 'react';
 import type {Editor, JSONContent} from '@tiptap/core';
-import {DropdownMenu} from 'radix-ui';
 
 import {DOCUMENT_FILE_ACCEPT, type TiptapDocumentFormat} from '../documentFiles';
-import {DocumentOpenIcon, DocumentSaveAsIcon, DocumentSaveIcon, EllipsisIcon} from '../icons/DocumentFileIcons';
+import {DocumentOpenIcon, DocumentSaveAsIcon, DocumentSaveIcon} from '../icons/DocumentFileIcons';
 import {useTiptapTranslation} from '../labels';
 import type {TiptapEditorProps} from '../types';
 import {EditorDialog} from './EditorDialog';
@@ -55,25 +54,11 @@ export function DocumentToolbar({portalContainer, children, ...options}: Documen
           <ToolbarButton label={labels.open} icon={<DocumentOpenIcon aria-hidden="true" />} disabled={disabled} onClick={actions.open} />
           <ToolbarButton label={labels.save} icon={<DocumentSaveIcon aria-hidden="true" />} disabled={disabled} onClick={() => actions.requestSave(false)} />
           <ToolbarButton
-            className="tiptap-editor-document-save-as"
             label={labels.saveAs}
             icon={<DocumentSaveAsIcon aria-hidden="true" />}
             disabled={disabled}
             onClick={() => actions.requestSave(true)}
           />
-          <DropdownMenu.Root modal={false}>
-            <DropdownMenu.Trigger className="tiptap-editor-toolbar-button tiptap-editor-document-more" aria-label={labels.more} title={labels.more} disabled={disabled}>
-              <EllipsisIcon aria-hidden="true" />
-            </DropdownMenu.Trigger>
-            <DropdownMenu.Portal container={portalContainer ?? undefined}>
-              <DropdownMenu.Content className="tiptap-editor-dropdown-content" align="start" sideOffset={6}>
-                <DropdownMenu.Label className="tiptap-editor-document-menu-name">{actions.name}</DropdownMenu.Label>
-                <DropdownMenu.Item className="tiptap-editor-dropdown-item" onSelect={() => actions.requestSave(true)}>
-                  {labels.saveAs}
-                </DropdownMenu.Item>
-              </DropdownMenu.Content>
-            </DropdownMenu.Portal>
-          </DropdownMenu.Root>
           <div className="tiptap-editor-document-name">
             <span title={actions.name}>{actions.name}</span>
             {actions.dirty ? <span className="tiptap-editor-document-dirty" role="img" aria-label={labels.unsaved} title={labels.unsaved} /> : null}
