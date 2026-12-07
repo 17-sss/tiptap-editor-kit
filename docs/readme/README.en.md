@@ -1,0 +1,140 @@
+# Tiptap Editor: Integration Guide
+
+[Project overview](../../README.md) | **English** | [한국어](README.ko.md)
+
+This guide covers installation, editor configuration, and document persistence in a React app. The CLI copies the editor into your repository. Your app owns the copied files, including any later changes.
+
+- [Quick start](#quick-start)
+- [Installation options](#installation-options)
+- [Documents and Markdown](#documents-and-markdown)
+- [Editor configuration](#editor-configuration)
+- [Generated source and dependencies](#generated-source-and-dependencies)
+- [Maintenance](#maintenance)
+
+## Quick start
+
+Use Node.js 20+ for the CLI. Use Node.js 22.12+ to install and build the generated editor with Mermaid 12.
+
+From your React app, replace `OWNER` with the GitHub user or organization that owns the private repository:
+
+```sh
+npx --package git+ssh://git@github.com/OWNER/tiptap-editor.git tiptap-editor add
+```
+
+Run the install command in the directory reported by the CLI. The following example imports the default destination from a file in `src/`:
+
+```tsx
+import {TiptapEditor} from './components/TiptapEditor';
+import './components/TiptapEditor/TiptapEditor.css';
+
+export function Example() {
+  return <TiptapEditor content="<p>Hello</p>" />;
+}
+```
+
+## Installation options
+
+To run the CLI from a local checkout of this repository:
+
+```sh
+pnpm install
+node ./bin/tiptap-editor.js add \
+  --cwd ../consumer-app \
+  --path src/components/TiptapEditor
+```
+
+| Option | Effect |
+| --- | --- |
+| `--cwd <path>` | Set the target project root. Defaults to the current directory. |
+| `--path <path>` | Set the destination relative to `--cwd`. Defaults to `src/components/TiptapEditor`. |
+| `--package-json <path>` | Choose the manifest to update, relative to `--cwd`. |
+| `--dry-run` | Preview file and manifest changes without writing them. |
+| `--overwrite` | Replace existing template files. Review the diff before replacing customized code. |
+
+### Install into a consumer monorepo
+
+This template repository is a single package. Use this example only when the React app receiving the editor is part of a monorepo. Run it from the consumer monorepo root and replace `OWNER` as in the quick start. If `apps/admin/package.json` exists, the CLI updates it rather than the workspace root manifest:
+
+```sh
+npx --package git+ssh://git@github.com/OWNER/tiptap-editor.git tiptap-editor add \
+  --cwd . \
+  --path apps/admin/src/components/TiptapEditor
+```
+
+The CLI walks upward from the destination to `--cwd` and uses the closest `package.json`. Append `--package-json apps/admin/package.json` to choose it explicitly. The CLI also prints the directory and command for installing dependencies. Package manager detection checks parent directories up to the Git root and recognizes `pnpm-workspace.yaml` even before the first lockfile exists.
+
+## Documents and Markdown
+
+### Choose how to load content
+
+| Source | Behavior |
+| --- | --- |
+| `content` prop | Accepts HTML strings or Tiptap JSON. Use `contentType="markdown"` for Markdown strings. |
+| Clipboard | Plain-text Markdown is parsed when recognized. Rich HTML takes priority; a paste inside a code block stays literal. |
+| File dropped into the editor | Inserts UTF-8 Markdown, Tiptap JSON, or HTML near the drop point, or at the current selection if no drop position is found. The limit is 32 MiB per drop across all supported files. Relative links and images are not rewritten. |
+| **Open** in the document toolbar | Replaces the document, clears undo history, and confirms before discarding unsaved changes. Supports UTF-8 Markdown, Tiptap JSON, and HTML up to 32 MiB. |
+
+Open and drop accept `.md`, `.markdown`, `.json`, `.html`, and `.htm`.
+
+```tsx
+<TiptapEditor contentType="markdown" content={'# Notes\n\n**Draft**'} />
+```
+
+When the same internal editor is reused for different records, pass a stable `documentKey` such as the record ID. Switching keys clears history and cancels pending image uploads. Echoing the current HTML or JSON back as `content` does not reset history. If you provide an external `editor` instance, manage its document lifecycle separately.
+
+### Save locally or in your app
+
+Enable `documentToolbar` to show **Open**, **Save**, and **Save as** after undo and redo. The full toolbar scrolls horizontally on narrow screens.
+
+```tsx
+<TiptapEditor
+  documentToolbar
+  documentKey={note.id}
+  documentName={note.name}
+  onSave={(file) => saveNote(note.id, file.json)}
+  onSaveAs={(file) => createNote(file.fileName, file.json)}
+/>
+```
+
+- `onSave` and `onSaveAs` override their corresponding local actions independently. Each receives `{fileName, format, markdown, html, json}` for the same document revision. Return a promise for asynchronous saves. A rejected save leaves the document marked as unsaved. `onChange` continues to report HTML and JSON as you edit.
+- Without a handler, the first **Save** and each **Save as** ask for a name and format, then open the browser's destination picker when available. If the picker is unavailable or blocked, the editor asks the user to download a copy explicitly. Later saves can reuse a chosen destination. Opening a file does not grant write access to it.
+- Use Tiptap JSON to reopen a document without losing editor-specific formatting. Markdown cannot represent every rich-text feature. HTML includes static MathML and can be opened without the editor or a CDN; external images are not bundled.
+
+### Formulas and diagrams
+
+Markdown import supports inline math (`$...$` and `\(...\)`) and standalone blocks (`$$...$$` and `\[...\]`). Inline code and fenced code remain literal. Select **Insert formula** in the toolbar to add a formula. Click an existing formula, or select it and press `Enter`, to edit it with a KaTeX preview.
+
+Serve the host page with `<!doctype html>` so KaTeX renders in standards mode. For formulas, the `html` field passed to `onChange` contains `data-latex`. The HTML generated by the file save actions also includes rendered MathML. Select Mermaid as the language of a code block to preview a diagram.
+
+## Editor configuration
+
+| Need | Setting |
+| --- | --- |
+| Change language | Use `locale="ko"` or `locale="en"`. Use `labels` to override selected strings for the active locale. |
+| Change density | Pass a number such as `density={0.9}` to scale everything, or use `{fontScale, spacingScale, componentScale}` to adjust each separately. Missing or invalid values fall back to `1`. |
+| Lock editing | Use `editable={false}` to disable editing or `viewOnly` to hide editing controls while keeping the theme toggle. |
+| Customize image uploads | Provide `onImageUpload` to integrate storage. Uploads are processed in order, support progress and cancellation, and use a base64 fallback without a handler. |
+
+`TiptapEditor.css` scopes the editor and its base ProseMirror styles under `.tiptap-editor-root`. The internal editor disables Tiptap's automatic CSS injection into `document.head`. Set `injectCSS: false` on external editor instances as well if you want to avoid global injection.
+
+The default editor uses the regular DOM, so host styles can still affect it. If you wrap the editor in a Shadow DOM, load both `TiptapEditor.css` and `katex/dist/katex.min.css` inside that boundary.
+
+## Generated source and dependencies
+
+The [editor template](../../templates/tiptap-editor) is copied to the destination as React source. Import from its `index.ts` entry point and load `TiptapEditor.css` separately. Components, extensions, local icons, and `labels.json` live in the copied folder.
+
+[Template dependency metadata](../../templates/tiptap-editor/dependencies.json) lists the runtime imports the CLI adds to the consumer manifest. It is not copied with the editor. The root [package.json](../../package.json) is for the CLI itself.
+
+The CLI preserves compatible dependency declarations and reports conflicts before copying files or changing the manifest. A required runtime package must be in `dependencies` or, for a library, be a non-optional peer. Dev-only and optional declarations do not satisfy runtime imports. Tiptap ranges must include the release pinned by the template; keep the resolved Tiptap packages on the same release. Other ranges must stay within supported versions, so Mermaid 10 or 11 must be upgraded separately.
+
+This project is distributed through Git rather than npm or GitHub Packages. The CLI does not install dependencies, change a consumer lockfile directly, or update a previously copied editor. Re-copy only after reviewing local changes, or port the relevant updates into the consumer.
+
+## Maintenance
+
+See the [verification commands](../../README.md#local-verification) for what to run during development. Before merging, run `pnpm test` and review visual regression evidence for changed UI.
+
+```sh
+TIPTAP_EDITOR_SMOKE_ARTIFACT_DIR="$PWD/.artifacts/visual-regression/tiptap-editor" pnpm smoke:vite
+```
+
+Use the same viewport to compare screenshots. The smoke test rebuilds `.tmp/smoke-vite`; use a separate checkout or copy when a running demo uses that directory. See [AGENTS.md](../../AGENTS.md) for repository workflow.

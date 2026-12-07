@@ -1,0 +1,140 @@
+# Tiptap Editor: 도입 가이드
+
+[프로젝트 소개](../../README.md) | [English](README.en.md) | **한국어**
+
+React 앱에 에디터를 설치하고 설정하는 방법과 문서를 저장하는 방법을 설명합니다. CLI가 에디터 소스를 프로젝트에 복사하면, 이후 코드는 사용하는 프로젝트에서 직접 수정하고 관리합니다.
+
+- [빠른 시작](#빠른-시작)
+- [설치 옵션](#설치-옵션)
+- [문서와 마크다운](#문서와-마크다운)
+- [에디터 설정](#에디터-설정)
+- [생성 소스와 의존성](#생성-소스와-의존성)
+- [유지보수](#유지보수)
+
+## 빠른 시작
+
+CLI는 Node.js 20 이상에서 실행됩니다. Mermaid 12를 포함한 에디터를 설치하고 빌드하려면 Node.js 22.12 이상을 사용하세요.
+
+에디터를 사용할 React 프로젝트에서 다음 명령을 실행합니다. `OWNER`에는 비공개 저장소를 소유한 GitHub 사용자나 조직 이름을 넣습니다.
+
+```sh
+npx --package git+ssh://git@github.com/OWNER/tiptap-editor.git tiptap-editor add
+```
+
+CLI가 출력한 디렉터리에서 안내된 설치 명령을 실행합니다. 다음은 기본 위치에 복사한 에디터를 `src/` 안의 파일에서 불러오는 예입니다.
+
+```tsx
+import {TiptapEditor} from './components/TiptapEditor';
+import './components/TiptapEditor/TiptapEditor.css';
+
+export function Example() {
+  return <TiptapEditor content="<p>안녕하세요</p>" />;
+}
+```
+
+## 설치 옵션
+
+이 저장소를 로컬에 내려받았다면 다음과 같이 실행할 수 있습니다.
+
+```sh
+pnpm install
+node ./bin/tiptap-editor.js add \
+  --cwd ../consumer-app \
+  --path src/components/TiptapEditor
+```
+
+| 옵션 | 동작 |
+| --- | --- |
+| `--cwd <path>` | 대상 프로젝트의 루트를 지정합니다. 기본값은 현재 디렉터리입니다. |
+| `--path <path>` | `--cwd`를 기준으로 복사 위치를 지정합니다. 기본값은 `src/components/TiptapEditor`입니다. |
+| `--package-json <path>` | 수정할 `package.json`을 `--cwd` 기준으로 지정합니다. |
+| `--dry-run` | 파일을 쓰지 않고 복사 및 의존성 변경 내용을 미리 확인합니다. |
+| `--overwrite` | 기존 템플릿 파일을 덮어씁니다. 이미 수정한 코드가 있다면 먼저 변경 차이를 확인하세요. |
+
+### 사용처가 모노레포인 경우
+
+이 템플릿 저장소 자체는 단일 패키지입니다. 에디터를 복사해 갈 React 앱이 모노레포에 속해 있을 때만 아래 예제를 사용합니다. 사용처의 모노레포 루트에서 빠른 시작과 같은 방식으로 `OWNER`를 바꾼 뒤 실행하세요. `apps/admin/package.json`이 있으면 워크스페이스 루트가 아닌 그 파일을 수정합니다.
+
+```sh
+npx --package git+ssh://git@github.com/OWNER/tiptap-editor.git tiptap-editor add \
+  --cwd . \
+  --path apps/admin/src/components/TiptapEditor
+```
+
+CLI는 복사 위치에서 `--cwd`까지 거슬러 올라가며 가장 가까운 `package.json`을 찾습니다. 수정할 파일을 직접 선택하려면 명령 끝에 `--package-json apps/admin/package.json`을 붙입니다. CLI는 의존성을 설치할 디렉터리와 명령도 출력합니다. 패키지 매니저는 Git 루트까지 확인하며, 잠금 파일이 아직 없어도 `pnpm-workspace.yaml`을 인식합니다.
+
+## 문서와 마크다운
+
+### 문서 가져오기
+
+| 방법 | 동작 |
+| --- | --- |
+| `content` 속성 | HTML 문자열 또는 Tiptap JSON을 받습니다. Markdown 문자열은 `contentType="markdown"`을 함께 지정합니다. |
+| 클립보드 붙여넣기 | 일반 텍스트가 Markdown으로 인식되면 변환합니다. 서식 있는 HTML이 있으면 HTML이 우선이고, 코드 블록 안에서는 붙여넣은 내용을 그대로 둡니다. |
+| 본문에 파일 드롭 | UTF-8 Markdown, Tiptap JSON, HTML을 드롭 지점 근처에 삽입합니다. 삽입 위치를 찾지 못하면 현재 선택 위치에 삽입합니다. 한 번에 드롭한 지원 파일의 합계는 최대 32 MiB입니다. 상대 링크와 이미지 주소는 그대로 둡니다. |
+| 문서 툴바의 **열기** | 본문을 교체하고 편집 이력을 초기화합니다. 저장하지 않은 변경이 있으면 먼저 확인합니다. UTF-8 Markdown, Tiptap JSON, HTML을 최대 32 MiB까지 열 수 있습니다. |
+
+열기와 드롭은 `.md`, `.markdown`, `.json`, `.html`, `.htm`을 지원합니다.
+
+```tsx
+<TiptapEditor contentType="markdown" content={'# 메모\n\n**초안**'} />
+```
+
+같은 내부 에디터로 여러 문서를 편집할 때는 레코드 ID처럼 문서마다 고유하고 안정적인 `documentKey`를 넘깁니다. 키가 바뀌면 편집 이력을 초기화하고 진행 중인 이미지 업로드를 취소합니다. 현재 HTML이나 JSON을 그대로 `content`에 돌려주는 경우에는 이력을 유지합니다. 외부 `editor` 인스턴스를 넘긴다면 문서 전환은 사용처에서 관리합니다.
+
+### 로컬 또는 앱에 저장하기
+
+`documentToolbar`를 켜면 실행 취소와 다시 실행 오른쪽에 **열기**, **저장**, **다른 이름으로 저장**이 표시됩니다. 좁은 화면에서는 같은 순서로 툴바를 가로 스크롤할 수 있습니다.
+
+```tsx
+<TiptapEditor
+  documentToolbar
+  documentKey={note.id}
+  documentName={note.name}
+  onSave={(file) => saveNote(note.id, file.json)}
+  onSaveAs={(file) => createNote(file.fileName, file.json)}
+/>
+```
+
+- `onSave`와 `onSaveAs`는 각각 기본 저장 동작을 대체합니다. 같은 시점의 문서에서 생성한 `{fileName, format, markdown, html, json}`을 받습니다. 비동기 저장은 Promise를 반환하세요. 저장에 실패하면 미저장 상태를 유지합니다. `onChange`는 편집 중의 HTML과 JSON을 계속 알립니다.
+- 핸들러가 없으면 첫 **저장**과 매번의 **다른 이름으로 저장**에서 이름과 형식을 지정한 뒤 브라우저의 저장 위치 선택 창을 엽니다. 브라우저가 위치 선택을 지원하지 않거나 차단하면 다운로드를 직접 확인합니다. 한 번 선택한 위치는 다음 저장에서 재사용할 수 있지만, 파일을 여는 것만으로 그 파일에 대한 쓰기 권한이 생기지는 않습니다.
+- 편집기 전용 서식을 유지하며 다시 열려면 Tiptap JSON을 선택하세요. Markdown은 일부 서식을 표현하지 못합니다. HTML은 정적 MathML을 포함해 에디터와 CDN 없이 열 수 있지만 외부 이미지를 파일에 포함하지는 않습니다.
+
+### 수식과 다이어그램
+
+Markdown을 가져올 때 문장 속 수식(`$...$`, `\(...\)`)과 독립된 블록 수식(`$$...$$`, `\[...\]`)을 인식합니다. 인라인 코드와 코드 블록은 그대로 둡니다. 툴바의 **수식 삽입**으로 새 수식을 추가하고, 기존 수식을 클릭하거나 선택한 상태에서 `Enter`를 누르면 KaTeX 미리보기를 보며 수정할 수 있습니다.
+
+KaTeX가 표준 모드에서 렌더링되도록 호스트 페이지에 `<!doctype html>`을 사용하세요. `onChange`에 전달되는 `html`의 수식 요소에는 `data-latex`가 들어갑니다. 파일 저장 동작에서 생성하는 HTML에는 렌더링된 MathML도 포함됩니다. 코드 블록의 언어를 Mermaid로 설정하면 다이어그램을 미리 볼 수 있습니다.
+
+## 에디터 설정
+
+| 필요한 동작 | 설정 |
+| --- | --- |
+| 언어 변경 | `locale="ko"` 또는 `locale="en"`을 지정합니다. 일부 문구만 바꾸려면 `labels`를 사용합니다. |
+| 표시 밀도 조절 | `density={0.9}`처럼 숫자 하나를 넘기거나 `{fontScale, spacingScale, componentScale}`로 따로 지정합니다. 생략하거나 유효하지 않은 값은 `1`로 처리합니다. |
+| 편집 잠금 | `editable={false}`로 편집을 막거나, `viewOnly`로 편집 도구를 숨기고 테마 전환만 남길 수 있습니다. |
+| 이미지 업로드 연동 | `onImageUpload`로 저장소를 연결합니다. 업로드는 순차 처리되며 진행 상태와 취소를 지원합니다. 핸들러가 없으면 base64를 사용합니다. |
+
+`TiptapEditor.css`는 에디터와 기본 ProseMirror 스타일을 `.tiptap-editor-root` 아래로 제한합니다. 내부 에디터는 Tiptap이 `document.head`에 CSS를 자동 삽입하지 않도록 설정합니다. 외부 에디터를 넘길 때도 전역 삽입을 막으려면 `injectCSS: false`를 지정하세요.
+
+기본 에디터는 일반 DOM을 사용하므로 사용처의 스타일이 영향을 줄 수 있습니다. Shadow DOM으로 감싼다면 그 안에 `TiptapEditor.css`와 `katex/dist/katex.min.css`를 함께 로드합니다.
+
+## 생성 소스와 의존성
+
+[에디터 템플릿](../../templates/tiptap-editor)은 복사 위치에 React 소스로 들어갑니다. `index.ts` 진입점에서 에디터를 가져오고 `TiptapEditor.css`를 별도로 추가합니다. 컴포넌트, 확장, 로컬 아이콘과 `labels.json`은 복사된 폴더 안에서 관리합니다.
+
+[템플릿 의존성 메타데이터](../../templates/tiptap-editor/dependencies.json)는 CLI가 소비자 앱의 `package.json`에 추가하는 런타임 의존성 목록입니다. 이 파일 자체는 복사되지 않습니다. 저장소 루트의 [package.json](../../package.json)은 CLI 자체에 쓰입니다.
+
+CLI는 호환되는 기존 의존성 선언을 유지하고, 충돌은 복사하거나 `package.json`을 수정하기 전에 알립니다. 필요한 런타임 패키지는 `dependencies`에 두거나 라이브러리라면 필수 peer 의존성으로 선언합니다. 개발 전용이나 선택 의존성으로만 선언하면 충족되지 않습니다. Tiptap 범위는 템플릿이 고정한 릴리스를 포함해야 하고 실제로 설치된 Tiptap 패키지 버전은 일치해야 합니다. 그 외 패키지도 지원 버전에 맞춰야 하며, 예를 들어 Mermaid 10이나 11을 사용 중이라면 별도로 업그레이드해야 합니다.
+
+이 프로젝트는 npm이나 GitHub Packages에 게시하지 않고 Git을 통해 배포합니다. CLI는 의존성을 설치하거나 소비자 앱의 잠금 파일을 직접 바꾸지 않으며, 이전에 복사한 에디터도 자동으로 갱신하지 않습니다. 다시 복사할 때는 기존 변경을 확인하거나 필요한 수정만 사용처에 옮기세요.
+
+## 유지보수
+
+개발 중에는 [검증 명령](../../README.md#local-verification)에서 변경 범위에 맞는 검사를 선택합니다. 병합 전에는 `pnpm test`를 실행하고 화면에 영향을 주는 변경은 캡처를 비교합니다.
+
+```sh
+TIPTAP_EDITOR_SMOKE_ARTIFACT_DIR="$PWD/.artifacts/visual-regression/tiptap-editor" pnpm smoke:vite
+```
+
+스크린샷은 같은 뷰포트에서 비교하세요. 테스트가 `.tmp/smoke-vite`를 다시 만들기 때문에 데모가 그 디렉터리를 사용하는 중이라면 다른 체크아웃이나 복사본에서 실행합니다. 저장소 작업 규칙은 [AGENTS.md](../../AGENTS.md)에 있습니다.
