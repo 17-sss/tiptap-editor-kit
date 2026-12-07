@@ -8,7 +8,7 @@ import {SigmaIcon} from '../icons';
 import {useTiptapTranslation} from '../labels';
 import type {TiptapEditorProps} from '../types';
 import {EditorDialog} from './EditorDialog';
-import {ToolbarDropdown} from './ToolbarDropdown';
+import {ToolbarButton} from './ToolbarButton';
 
 type MathNodeType = 'inlineMath' | 'blockMath';
 type MathTarget = {doc: Editor['state']['doc']; from: number; to: number; editing: boolean};
@@ -97,12 +97,12 @@ export function MathToolbarButton({editor, disabled, documentKey, portalContaine
 
   return (
     <>
-      <ToolbarDropdown
-        label={t('math.insertMenu')}
+      <ToolbarButton
+        label={t('math.insert')}
         icon={<SigmaIcon aria-hidden="true" />}
         disabled={disabled || !editor?.schema.nodes.inlineMath || !editor?.schema.nodes.blockMath}
-        portalContainer={portalContainer}
-        items={[{key: 'formula', label: t('math.insert'), onSelect: open}]}
+        aria-haspopup="dialog"
+        onClick={open}
       />
       <EditorDialog
         title={t(target?.editing ? 'math.edit' : 'math.insert')}

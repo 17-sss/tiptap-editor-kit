@@ -252,9 +252,9 @@ export async function smokeMarkdown(browser, url, artifactDir) {
     await page.getByRole('button', {name: 'New blank document'}).click();
     await editor.getByRole('heading').first().waitFor({state: 'detached'});
     await editor.focus();
-    await page.getByRole('button', {name: 'Insert options'}).click();
-    await page.getByRole('menuitem', {name: 'Insert formula'}).click();
+    await page.getByRole('button', {name: 'Insert formula', exact: true}).click();
     const newFormula = page.getByRole('dialog', {name: 'Insert formula'});
+    assert.equal(await page.getByRole('menu').count(), 0);
     await newFormula.getByRole('textbox', {name: 'LaTeX formula'}).fill('\\sum_{i=1}^{n} i');
     await newFormula.locator('.tiptap-editor-math-preview math').waitFor();
     await newFormula.getByRole('button', {name: 'Apply'}).click();
