@@ -110,6 +110,7 @@ export function MathToolbarButton({editor, disabled, documentKey, portalContaine
         onClose={() => setTarget(undefined)}
         restoreFocus={() => editor?.commands.focus()}
         portalContainer={portalContainer}
+        mobilePresentation="sheet"
       >
         <form className="tiptap-editor-dialog-form" onSubmit={submit}>
           <label className="tiptap-editor-math-field" htmlFor={latexId}>

@@ -89,6 +89,7 @@ export function DocumentToolbar({portalContainer, children, ...options}: Documen
         onClose={() => actions.setSaveForm(undefined)}
         restoreFocus={restoreFocus}
         portalContainer={portalContainer}
+        mobilePresentation="sheet"
       >
         {actions.saveForm ? (
           <form className="tiptap-editor-dialog-form tiptap-editor-document-form" onSubmit={(event) => { event.preventDefault(); actions.confirmSave(); }}>
