@@ -6,14 +6,10 @@ import {
   downloadDocumentFile,
   getDocumentFileStem,
   makeDocumentFileName,
-  pickDocumentFile,
-  pickSaveDocumentFile,
-  writeDocumentFile,
-  type DocumentFileHandle,
 } from '../documentLocalFiles';
 import type {TiptapEditorProps} from '../types';
 
-type FileLocation = {fileName: string; format: TiptapDocumentFormat; handle?: DocumentFileHandle};
+type FileLocation = {fileName: string; format: TiptapDocumentFormat};
 type OpenCandidate = {location: FileLocation; content: JSONContent};
 type DocumentNotice = 'unsupported' | 'oversized' | 'openFailed' | 'saveFailed' | 'saved' | 'downloaded';
 
@@ -102,27 +98,16 @@ export function useDocumentActions({editor, disabled, documentKey, documentName,
     }
   }
 
-  async function prepareOpen(file: File, isCurrent: () => boolean, handle?: DocumentFileHandle) {
+  async function prepareOpen(file: File, isCurrent: () => boolean) {
     const next = await readDocumentFile(editor, file);
     if (!isCurrent() || !isEditable()) return;
-    const candidate = {location: {fileName: file.name, format: next.format, handle}, content: next.content};
+    const candidate = {location: {fileName: file.name, format: next.format}, content: next.content};
     if (!editor.state.doc.eq(savedDoc.current)) setOpening(candidate);
     else acceptOpen(candidate);
   }
 
   function open() {
-    void run(async (isCurrent) => {
-      let handle: DocumentFileHandle | undefined;
-      try {
-        const picker = pickDocumentFile();
-        if (picker) [handle] = await picker;
-      } catch (error) {
-        if (!(error instanceof DOMException && error.name === 'SecurityError')) throw error;
-      }
-      if (!isCurrent()) return;
-      if (handle) await prepareOpen(await handle.getFile(), isCurrent, handle);
-      else inputRef.current?.click();
-    }, 'openFailed');
+    if (isEditable() && !inFlight.current) inputRef.current?.click();
   }
 
   function openFile(file: File) {
@@ -134,8 +119,6 @@ export function useDocumentActions({editor, disabled, documentKey, documentName,
     void run(async (isCurrent) => {
       const revision = editor.state.doc;
       const handler = saveAs ? onSaveAs : onSave;
-      let next = target;
-      let downloaded = false;
       if (handler) {
         await handler({
           fileName: target.fileName,
@@ -145,30 +128,14 @@ export function useDocumentActions({editor, disabled, documentKey, documentName,
           json: editor.getJSON(),
         });
       } else {
-        const source = serializeDocumentFile(editor, target.format, target.fileName);
-        let handle = target.handle;
-        if (!handle && (saveAs || !location)) {
-          try {
-            handle = await pickSaveDocumentFile(target.fileName, target.format);
-          } catch (error) {
-            if (!(error instanceof DOMException && error.name === 'SecurityError')) throw error;
-          }
-        }
-        if (!isCurrent()) return;
-        if (handle) {
-          await writeDocumentFile(handle, source);
-          next = {...target, fileName: handle.name, handle};
-        } else {
-          downloadDocumentFile(target.fileName, target.format, source);
-          downloaded = true;
-        }
+        downloadDocumentFile(target.fileName, target.format, serializeDocumentFile(editor, target.format, target.fileName));
       }
       if (!isCurrent()) return;
       savedDoc.current = revision;
       const stillChanged = !editor.state.doc.eq(revision);
       setDirty(stillChanged);
-      if (!handler) setLocation(next);
-      setNotice(downloaded ? 'downloaded' : stillChanged ? undefined : 'saved');
+      if (!handler) setLocation(target);
+      setNotice(handler ? (stillChanged ? undefined : 'saved') : 'downloaded');
     }, 'saveFailed');
   }
 

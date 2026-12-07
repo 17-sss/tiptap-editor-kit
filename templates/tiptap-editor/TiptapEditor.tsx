@@ -1,5 +1,5 @@
 import {forwardRef, useCallback} from 'react';
-import type {ChangeEvent, ClipboardEvent, CSSProperties, DragEvent, MouseEvent} from 'react';
+import type {ChangeEvent, ClipboardEvent, CSSProperties, DragEvent, MouseEvent, ReactNode} from 'react';
 
 export type {
   TiptapDocumentFormat,
@@ -386,33 +386,7 @@ export const TiptapEditor = forwardRef<HTMLDivElement, TiptapEditorProps>(functi
     commands.focusEditor();
   };
 
-  return (
-    <TiptapTranslationProvider locale={locale} labels={labelOverrides}>
-    <div
-      ref={handleRootRef}
-      className={cx(rootCn, className)}
-      data-theme={resolvedTheme}
-      style={mergeStyles(
-        getTiptapDynamicValues(resolvedTheme),
-        densityVariables,
-        minHeightStyle,
-        style,
-      )}
-      {...props}
-    >
-      {documentToolbar && editor && !viewOnly ? (
-        <DocumentToolbar
-          editor={editor}
-          documentKey={documentKey}
-          documentName={documentName}
-          disabled={!editorCanEdit}
-          openContent={commands.openDocumentContent}
-          onSave={onSave}
-          onSaveAs={onSaveAs}
-          portalContainer={portalContainer}
-        />
-      ) : null}
-      {shouldRenderToolbar ? (
+  const renderToolbar = (documentControls?: ReactNode) => (
         <div
           className={cx(toolbarCn, showMobileLinkToolbar && mobileLinkToolbarCn)}
           role="toolbar"
@@ -455,6 +429,12 @@ export const TiptapEditor = forwardRef<HTMLDivElement, TiptapEditorProps>(functi
                 />
               </div>
               <ToolbarSeparator />
+              {documentControls ? (
+                <>
+                  {documentControls}
+                  <ToolbarSeparator />
+                </>
+              ) : null}
               <div
                 className={toolbarGroupCn}
                 role="group"
@@ -729,7 +709,36 @@ export const TiptapEditor = forwardRef<HTMLDivElement, TiptapEditorProps>(functi
             </>
           )}
         </div>
-      ) : null}
+  );
+
+  return (
+    <TiptapTranslationProvider locale={locale} labels={labelOverrides}>
+    <div
+      ref={handleRootRef}
+      className={cx(rootCn, className)}
+      data-theme={resolvedTheme}
+      style={mergeStyles(
+        getTiptapDynamicValues(resolvedTheme),
+        densityVariables,
+        minHeightStyle,
+        style,
+      )}
+      {...props}
+    >
+      {shouldRenderToolbar && (documentToolbar && editor ? (
+        <DocumentToolbar
+          editor={editor}
+          documentKey={documentKey}
+          documentName={documentName}
+          disabled={!editorCanEdit}
+          openContent={commands.openDocumentContent}
+          onSave={onSave}
+          onSaveAs={onSaveAs}
+          portalContainer={portalContainer}
+        >
+          {renderToolbar}
+        </DocumentToolbar>
+      ) : renderToolbar())}
       {viewOnly ? (
         <div
           ref={floatingElementRef}

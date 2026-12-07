@@ -104,9 +104,11 @@ The editor stores LaTeX in the document. The `onChange.html` fragment uses
 
 ### Document toolbar
 
-The document toolbar is opt-in. It opens UTF-8 Markdown, Tiptap JSON, and HTML
-files up to 32 MiB. Opening replaces the document and clears its editing history;
-the editor confirms before discarding unsaved changes.
+Enable the opt-in document controls to show **Open**, **Save**, and **Save as**
+after undo and redo in the editing toolbar. On narrow editors, **Save as** moves
+into **Save options**. The controls open UTF-8 Markdown, Tiptap JSON, and HTML files
+up to 32 MiB. Opening replaces the document and clears its editing history; the
+editor confirms before discarding unsaved changes.
 
 ```tsx
 <TiptapEditor documentToolbar documentName="Notes" />
@@ -125,9 +127,9 @@ Each receives `{fileName, format, markdown, html, json}` for the same revision;
 return a promise when the host saves asynchronously. Rejection leaves the
 document unsaved. `onChange` is still the editor change notification.
 
-With no handler, save writes to a browser file handle when available, or starts
-a download without replacing the original. Save As always asks for a new name
-and format in local mode. Use Tiptap JSON for a lossless editor round trip;
+With no handler, saving downloads a file without replacing the original.
+**Save** reuses the current file name and format once set. **Save as** asks for
+a name and format. Use Tiptap JSON for a lossless editor round trip;
 Markdown cannot represent all rich formatting. HTML files contain static MathML
 and can be opened without an editor or CDN. External image URLs are not bundled.
 

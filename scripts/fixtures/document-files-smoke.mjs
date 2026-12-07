@@ -5,14 +5,22 @@ const content = '# Local document\n\nA **saved** equation: $x^2$.\n\n$$\n\\frac{
 const markdownFile = {name: 'notes.md', mimeType: 'text/markdown', buffer: Buffer.from(content)};
 
 function documentUI(page) {
-  const bar = page.getByRole('group', {name: 'Document', exact: true});
+  const toolbar = page.getByRole('toolbar', {name: 'Text editing tools'});
+  const bar = toolbar.getByRole('group', {name: 'Document', exact: true});
+  const saveAs = bar.getByRole('button', {name: 'Save as', exact: true});
+  const more = bar.getByRole('button', {name: 'Save options', exact: true});
   return {
+    toolbar,
+    bar,
     editor: page.locator('.ProseMirror'),
     dirty: bar.getByRole('img', {name: 'Unsaved changes'}),
     open: bar.getByRole('button', {name: 'Open', exact: true}),
     save: bar.getByRole('button', {name: 'Save', exact: true}),
+    saveAsButton: saveAs,
+    more,
     async saveAs() {
-      await bar.getByRole('button', {name: 'Save options'}).click();
+      if (await saveAs.isVisible()) return saveAs.click();
+      await more.click();
       await page.getByRole('menuitem', {name: 'Save as', exact: true}).click();
     },
   };
@@ -34,26 +42,43 @@ async function verifyDocument(editor) {
   assert.equal(await editor.locator('.katex math').count(), 2);
 }
 
-async function exerciseDownloads(page, fixture) {
-  await page.addInitScript(() => {
-    Object.defineProperty(window, 'showOpenFilePicker', {value: undefined});
-    Object.defineProperty(window, 'showSaveFilePicker', {value: undefined});
-  });
+async function assertDocumentControlsFit(ui) {
+  const toolbarBounds = await ui.toolbar.boundingBox();
+  assert.ok(toolbarBounds);
+  for (const control of [ui.open, ui.save, ui.more]) {
+    const bounds = await control.boundingBox();
+    assert.ok(bounds && bounds.x >= toolbarBounds.x && bounds.x + bounds.width <= toolbarBounds.x + toolbarBounds.width);
+  }
+}
+
+async function exerciseDownloads(page, fixture, artifactDir) {
   await page.setViewportSize({width: 320, height: 800});
   await page.goto(fixture + '?files');
   const ui = documentUI(page);
   await ui.editor.getByText('Existing content').waitFor();
+  await ui.more.waitFor();
+  await ui.saveAsButton.waitFor({state: 'hidden'});
+  await assertDocumentControlsFit(ui);
   await ui.editor.press('End');
   await page.keyboard.insertText(' Unsaved');
   await ui.dirty.waitFor();
+  if (artifactDir) await ui.toolbar.screenshot({path: artifactDir + '/document-toolbar-320.png'});
+  await ui.toolbar.getByRole('button', {name: 'Link', exact: true}).click();
+  await ui.bar.waitFor({state: 'hidden'});
+  await ui.toolbar.getByRole('button', {name: 'Back', exact: true}).click();
+  await ui.dirty.waitFor();
 
   await loadFile(page, ui, markdownFile);
-  const confirmation = page.getByRole('dialog', {name: 'Unsaved changes'});
+  const confirmation = page.getByRole('dialog', {name: 'Open', exact: true});
   await confirmation.getByRole('button', {name: 'Cancel'}).click();
   await ui.editor.getByText('Existing content Unsaved').waitFor();
   await loadFile(page, ui, markdownFile);
   await confirmation.getByRole('button', {name: 'Discard and open'}).click();
   await verifyDocument(ui.editor);
+  await ui.bar.getByText('notes.md', {exact: true}).waitFor();
+  await ui.more.click();
+  await page.getByRole('menu').getByText('notes.md', {exact: true}).waitFor();
+  await page.keyboard.press('Escape');
   await ui.dirty.waitFor({state: 'hidden'});
   await ui.editor.press('ControlOrMeta+z');
   await verifyDocument(ui.editor);
@@ -88,38 +113,43 @@ async function exerciseDownloads(page, fixture) {
   }
 }
 
-async function exerciseDirectWrites(page, fixture) {
-  await page.addInitScript(() => {
-    window.fileWrites = [];
-    window.pickerCalls = [];
-    window.showOpenFilePicker = async () => [{name: 'existing.md', getFile: async () => new File(['# Existing file'], 'existing.md'), createWritable: () => stream('existing.md')}];
-    window.showSaveFilePicker = async ({suggestedName}) => {
-      window.pickerCalls.push(suggestedName);
-      return {name: suggestedName, createWritable: () => stream(suggestedName)};
-    };
-    async function stream(name) {
-      let value;
-      return {write: async (source) => {value = source;}, close: async () => {window.fileWrites.push({name, value});}, abort: async () => {}};
-    }
-  });
+async function exerciseDesktopSave(page, fixture, artifactDir) {
   await page.goto(fixture + '?files');
   const ui = documentUI(page);
-  await ui.open.click();
-  await ui.editor.getByRole('heading', {name: 'Existing file'}).waitFor();
+  await ui.saveAsButton.waitFor();
+  await ui.more.waitFor({state: 'hidden'});
+  const desktopControls = [
+    ui.toolbar.getByRole('button', {name: 'Redo', exact: true}),
+    ui.open,
+    ui.save,
+    ui.saveAsButton,
+    ui.toolbar.getByRole('button', {name: 'Heading', exact: true}),
+  ];
+  const desktopBounds = await Promise.all(desktopControls.map((control) => control.boundingBox()));
+  assert.ok(desktopBounds.every((bounds, index) => bounds && (!index || desktopBounds[index - 1].x < bounds.x)));
+  if (artifactDir) await ui.toolbar.screenshot({path: artifactDir + '/document-toolbar-desktop.png'});
+  const root = page.locator('.tiptap-editor-root');
+  await root.evaluate((element) => { element.style.width = '280px'; });
+  await ui.more.waitFor();
+  await ui.saveAsButton.waitFor({state: 'hidden'});
+  await assertDocumentControlsFit(ui);
+  await root.evaluate((element) => element.style.removeProperty('width'));
+  await ui.saveAsButton.waitFor();
+
   await ui.save.click();
-  await page.getByRole('status').getByText('Saved', {exact: true}).waitFor();
-  await ui.saveAs();
-  const dialog = page.getByRole('dialog', {name: 'Save as'});
-  await dialog.getByLabel('File name').fill('new document');
+  const dialog = page.getByRole('dialog', {name: 'Save', exact: true});
+  await dialog.getByLabel('File name').fill('notes');
   await dialog.getByLabel('Format').selectOption('json');
-  await dialog.getByRole('button', {name: 'Save', exact: true}).click();
-  await page.getByRole('status').getByText('Saved', {exact: true}).waitFor();
-  await ui.save.click();
-  const {fileWrites, pickerCalls} = await page.evaluate(() => ({fileWrites: window.fileWrites, pickerCalls: window.pickerCalls}));
-  assert.deepEqual(pickerCalls, ['new document.json']);
-  assert.deepEqual(fileWrites.map(({name}) => name), ['existing.md', 'new document.json', 'new document.json']);
-  assert.match(fileWrites[0].value, /# Existing file/);
-  assert.equal(JSON.parse(fileWrites[2].value).type, 'doc');
+  const first = await download(page, () => dialog.getByRole('button', {name: 'Save', exact: true}).click());
+  assert.equal(first.name, 'notes.json');
+  await ui.editor.press('End');
+  await page.keyboard.insertText(' Revised');
+  await ui.dirty.waitFor();
+  const second = await download(page, () => ui.save.click());
+  assert.equal(second.name, first.name);
+  assert.match(second.buffer.toString(), /Existing content Revised/);
+  assert.doesNotMatch(first.buffer.toString(), /Revised/);
+  await ui.dirty.waitFor({state: 'hidden'});
 }
 
 async function exerciseHostSaves(page, fixture) {
@@ -141,7 +171,7 @@ async function exerciseHostSaves(page, fixture) {
   await ui.editor.press('End');
   await page.keyboard.insertText(' After save');
   await page.evaluate(() => window.dispatchEvent(new Event('test-finish-save')));
-  await page.waitForFunction(() => document.querySelector('.tiptap-editor-document-bar')?.getAttribute('aria-busy') === 'false');
+  await ui.bar.and(page.locator('[aria-busy="false"]')).waitFor();
   await ui.dirty.waitFor();
 
   await page.goto(fixture + '?host=reject');
@@ -154,13 +184,18 @@ async function exerciseHostSaves(page, fixture) {
   assert.deepEqual(downloads, []);
 }
 
-export async function smokeDocumentFiles(browser, url) {
+export async function smokeDocumentFiles(browser, url, artifactDir) {
   const fixture = new URL('markdown-editor.html', url).href;
-  for (const test of [exerciseDownloads, exerciseDirectWrites, exerciseHostSaves]) {
+  for (const test of [exerciseDownloads, exerciseDesktopSave, exerciseHostSaves]) {
     const page = await browser.newPage({acceptDownloads: true});
     page.setDefaultTimeout(10000);
     try {
-      await test(page, fixture);
+      await page.addInitScript(() => {
+        for (const api of ['showOpenFilePicker', 'showSaveFilePicker']) {
+          Object.defineProperty(window, api, {value: () => { throw new Error(api + ' must not be called'); }});
+        }
+      });
+      await test(page, fixture, artifactDir);
     } finally {
       await page.close();
     }

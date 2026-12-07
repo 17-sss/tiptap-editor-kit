@@ -1,13 +1,13 @@
-import {useEffect} from 'react';
+import {useEffect, type ReactNode} from 'react';
 import type {Editor, JSONContent} from '@tiptap/core';
 import {DropdownMenu} from 'radix-ui';
 
 import {DOCUMENT_FILE_ACCEPT, type TiptapDocumentFormat} from '../documentFiles';
-import {ChevronDownIcon} from '../icons';
-import {DocumentOpenIcon, DocumentSaveIcon} from '../icons/DocumentFileIcons';
+import {DocumentOpenIcon, DocumentSaveAsIcon, DocumentSaveIcon, EllipsisIcon} from '../icons/DocumentFileIcons';
 import {useTiptapTranslation} from '../labels';
 import type {TiptapEditorProps} from '../types';
 import {EditorDialog} from './EditorDialog';
+import {ToolbarButton} from './ToolbarButton';
 import {useDocumentActions} from './useDocumentActions';
 
 interface DocumentToolbarProps extends Pick<TiptapEditorProps, 'documentKey' | 'documentName' | 'onSave' | 'onSaveAs'> {
@@ -15,9 +15,10 @@ interface DocumentToolbarProps extends Pick<TiptapEditorProps, 'documentKey' | '
   disabled: boolean;
   openContent: (content: JSONContent) => boolean;
   portalContainer: HTMLElement | null;
+  children: (controls: ReactNode) => ReactNode;
 }
 
-export function DocumentToolbar({portalContainer, ...options}: DocumentToolbarProps) {
+export function DocumentToolbar({portalContainer, children, ...options}: DocumentToolbarProps) {
   const {labels: {document: labels, dialog}, t} = useTiptapTranslation();
   const actions = useDocumentActions({...options, untitled: labels.untitled});
   const disabled = options.disabled || actions.busy;
@@ -37,33 +38,6 @@ export function DocumentToolbar({portalContainer, ...options}: DocumentToolbarPr
 
   return (
     <>
-      <div className="tiptap-editor-document-bar" role="group" aria-label={labels.label} aria-busy={actions.busy}>
-        <button type="button" className="tiptap-editor-document-button" aria-label={labels.open} title={labels.open} disabled={disabled} onClick={actions.open}>
-          <DocumentOpenIcon aria-hidden="true" /><span>{labels.open}</span>
-        </button>
-        <div className="tiptap-editor-document-name">
-          <span title={actions.name}>{actions.name}</span>
-          {actions.dirty ? <span className="tiptap-editor-document-dirty" role="img" aria-label={labels.unsaved} title={labels.unsaved} /> : null}
-        </div>
-        <button type="button" className="tiptap-editor-document-button" aria-label={labels.save} title={labels.save} disabled={disabled} onClick={() => actions.requestSave(false)}>
-          <DocumentSaveIcon aria-hidden="true" /><span>{labels.save}</span>
-        </button>
-        <DropdownMenu.Root modal={false}>
-          <DropdownMenu.Trigger className="tiptap-editor-document-button" aria-label={labels.more} title={labels.more} disabled={disabled}>
-            <ChevronDownIcon aria-hidden="true" />
-          </DropdownMenu.Trigger>
-          <DropdownMenu.Portal container={portalContainer ?? undefined}>
-            <DropdownMenu.Content className="tiptap-editor-dropdown-content" align="end" sideOffset={5}>
-              <DropdownMenu.Item className="tiptap-editor-dropdown-item" onSelect={() => actions.requestSave(true)}>
-                {labels.saveAs}
-              </DropdownMenu.Item>
-            </DropdownMenu.Content>
-          </DropdownMenu.Portal>
-        </DropdownMenu.Root>
-      </div>
-      {actions.notice ? (
-        <div className="tiptap-editor-document-notice" role={error ? 'alert' : 'status'}>{t('document.' + actions.notice)}</div>
-      ) : null}
       <input
         hidden
         type="file"
@@ -76,6 +50,39 @@ export function DocumentToolbar({portalContainer, ...options}: DocumentToolbarPr
           if (file) actions.openFile(file);
         }}
       />
+      {children(
+        <div className="tiptap-editor-toolbar-group tiptap-editor-document-controls" role="group" aria-label={labels.label} aria-busy={actions.busy}>
+          <ToolbarButton label={labels.open} icon={<DocumentOpenIcon aria-hidden="true" />} disabled={disabled} onClick={actions.open} />
+          <ToolbarButton label={labels.save} icon={<DocumentSaveIcon aria-hidden="true" />} disabled={disabled} onClick={() => actions.requestSave(false)} />
+          <ToolbarButton
+            className="tiptap-editor-document-save-as"
+            label={labels.saveAs}
+            icon={<DocumentSaveAsIcon aria-hidden="true" />}
+            disabled={disabled}
+            onClick={() => actions.requestSave(true)}
+          />
+          <DropdownMenu.Root modal={false}>
+            <DropdownMenu.Trigger className="tiptap-editor-toolbar-button tiptap-editor-document-more" aria-label={labels.more} title={labels.more} disabled={disabled}>
+              <EllipsisIcon aria-hidden="true" />
+            </DropdownMenu.Trigger>
+            <DropdownMenu.Portal container={portalContainer ?? undefined}>
+              <DropdownMenu.Content className="tiptap-editor-dropdown-content" align="start" sideOffset={6}>
+                <DropdownMenu.Label className="tiptap-editor-document-menu-name">{actions.name}</DropdownMenu.Label>
+                <DropdownMenu.Item className="tiptap-editor-dropdown-item" onSelect={() => actions.requestSave(true)}>
+                  {labels.saveAs}
+                </DropdownMenu.Item>
+              </DropdownMenu.Content>
+            </DropdownMenu.Portal>
+          </DropdownMenu.Root>
+          <div className="tiptap-editor-document-name">
+            <span title={actions.name}>{actions.name}</span>
+            {actions.dirty ? <span className="tiptap-editor-document-dirty" role="img" aria-label={labels.unsaved} title={labels.unsaved} /> : null}
+          </div>
+        </div>,
+      )}
+      {actions.notice ? (
+        <div className="tiptap-editor-document-notice" role={error ? 'alert' : 'status'}>{t('document.' + actions.notice)}</div>
+      ) : null}
       <EditorDialog
         title={labels.discardTitle}
         description={labels.discardDescription}

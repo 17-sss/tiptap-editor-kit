@@ -959,7 +959,7 @@ function smokeWithPlaywright(url) {
     }
 
     await smokeMarkdown(browser, ${JSON.stringify(url)}, artifactDir);
-    await smokeDocumentFiles(browser, ${JSON.stringify(url)});
+    await smokeDocumentFiles(browser, ${JSON.stringify(url)}, artifactDir);
     await browser.close();
   `;
   const result = spawnSync(process.execPath, ['--input-type=module', '-e', script], {
