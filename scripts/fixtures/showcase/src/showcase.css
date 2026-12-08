@@ -1,0 +1,86 @@
+html {
+  color-scheme: light;
+  background: #f5f7fa;
+  color: #182233;
+  font-family: system-ui, sans-serif;
+}
+
+body {
+  margin: 0;
+}
+
+.showcase {
+  max-width: 72rem;
+  margin: auto;
+  padding: 1.5rem;
+}
+
+.showcase-header {
+  margin-bottom: 1rem;
+}
+
+.showcase-header h1 {
+  margin: 0 0 .75rem;
+  font-size: 1.25rem;
+  letter-spacing: 0;
+}
+
+.showcase-controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: .5rem;
+}
+
+.showcase-header button,
+.showcase-header select {
+  min-height: 2.25rem;
+  border: 1px solid #bdc8d6;
+  border-radius: 6px;
+  padding: .25rem .625rem;
+  background: #fff;
+  color: inherit;
+  font: inherit;
+  font-size: .875rem;
+}
+
+.showcase-header button {
+  cursor: pointer;
+}
+
+.showcase-header :is(button, select):focus-visible {
+  outline: 2px solid #185bb5;
+  outline-offset: 2px;
+  z-index: 1;
+}
+
+.showcase-header .showcase-primary {
+  border-color: #185bb5;
+  background: #185bb5;
+  color: #fff;
+}
+
+.showcase-modes {
+  display: inline-flex;
+}
+
+.showcase-modes button:not(:first-child) {
+  margin-inline-start: -1px;
+  border-start-start-radius: 0;
+  border-end-start-radius: 0;
+}
+
+.showcase-modes button:not(:last-child) {
+  border-start-end-radius: 0;
+  border-end-end-radius: 0;
+}
+
+.showcase-modes button[aria-pressed="true"] {
+  background: #e6edf7;
+}
+
+@media (max-width: 480px) {
+  .showcase {
+    padding: .75rem;
+  }
+}

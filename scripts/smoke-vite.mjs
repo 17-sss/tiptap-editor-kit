@@ -7,7 +7,8 @@ import {spawn, spawnSync} from 'node:child_process';
 import {pathToFileURL} from 'node:url';
 
 const repoRoot = process.cwd();
-const sampleRoot = path.join(repoRoot, '.tmp', 'smoke-vite');
+const isDemo = process.argv[2] === '--demo';
+const sampleRoot = path.join(repoRoot, '.tmp', isDemo ? 'demo-vite' : 'smoke-vite');
 const smokeArtifactDir = process.env.TIPTAP_EDITOR_SMOKE_ARTIFACT_DIR ?? '';
 const bin = path.join(repoRoot, 'bin', 'tiptap-editor.js');
 const targetPath = 'src/components/TiptapEditor';
@@ -96,6 +97,7 @@ function smokeWithPlaywright(url) {
     import { smokeDocumentFiles } from ${JSON.stringify(pathToFileURL(path.join(repoRoot, 'scripts', 'fixtures', 'document-files-smoke.mjs')).href)};
     import { smokeMobileToolbar } from ${JSON.stringify(pathToFileURL(path.join(repoRoot, 'scripts', 'fixtures', 'mobile-toolbar-smoke.mjs')).href)};
     import { smokeCodeTheme } from ${JSON.stringify(pathToFileURL(path.join(repoRoot, 'scripts', 'fixtures', 'code-theme-smoke.mjs')).href)};
+    import { smokeShowcase } from ${JSON.stringify(pathToFileURL(path.join(repoRoot, 'scripts', 'fixtures', 'showcase-smoke.mjs')).href)};
     const artifactDir = ${JSON.stringify(smokeArtifactDir)};
     const browser = await chromium.launch({ headless: true });
     const page = await browser.newPage({ viewport: { width: 1280, height: 900 } });
@@ -981,6 +983,7 @@ function smokeWithPlaywright(url) {
     await smokeDocumentFiles(browser, ${JSON.stringify(url)}, artifactDir);
     await smokeMobileToolbar(browser, ${JSON.stringify(url)}, artifactDir);
     await smokeCodeTheme(browser, ${JSON.stringify(url)}, artifactDir);
+    await smokeShowcase(browser, ${JSON.stringify(url)}, artifactDir);
     await browser.close();
   `;
   const result = spawnSync(process.execPath, ['--input-type=module', '-e', script], {
@@ -992,30 +995,36 @@ function smokeWithPlaywright(url) {
   }
 }
 
-fs.rmSync(sampleRoot, {recursive: true, force: true});
+if (!isDemo) fs.rmSync(sampleRoot, {recursive: true, force: true});
 fs.mkdirSync(path.join(sampleRoot, 'src'), {recursive: true});
 if (smokeArtifactDir) fs.mkdirSync(smokeArtifactDir, {recursive: true});
 fs.writeFileSync(path.join(sampleRoot, 'package.json'), `${JSON.stringify(packageJson, null, 2)}\n`);
-fs.writeFileSync(
-  path.join(sampleRoot, 'index.html'),
-  '<!doctype html><meta name="viewport" content="width=device-width, initial-scale=1"><style>html,body,#root{margin:0;min-width:0}main{box-sizing:border-box;width:100%}output{overflow-wrap:anywhere}</style><div id="root"></div><script type="module" src="/src/main.tsx"></script>\n',
-);
-fs.writeFileSync(
-  path.join(sampleRoot, 'editor-lifecycle.html'),
-  '<div id="root"></div><script type="module" src="/src/editor-lifecycle.tsx"></script>\n',
-);
+
+const showcaseRoot = path.join(repoRoot, 'scripts', 'fixtures', 'showcase');
+fs.cpSync(path.join(showcaseRoot, 'src'), path.join(sampleRoot, 'src'), {recursive: true});
+fs.copyFileSync(path.join(showcaseRoot, 'index.html'), path.join(sampleRoot, isDemo ? 'index.html' : 'editor-showcase.html'));
 fs.copyFileSync(
-  path.join(repoRoot, 'scripts', 'fixtures', 'editor-lifecycle.tsx'),
-  path.join(sampleRoot, 'src', 'editor-lifecycle.tsx'),
+  path.join(repoRoot, 'docs', 'readme', 'editor-preview.png'),
+  path.join(sampleRoot, 'src', 'showcase-image.png'),
 );
-fs.writeFileSync(
-  path.join(sampleRoot, 'markdown-editor.html'),
-  '<!doctype html><meta name="viewport" content="width=device-width, initial-scale=1"><div id="root"></div><script type="module" src="/src/markdown-editor.tsx"></script>\n',
-);
-fs.copyFileSync(
-  path.join(repoRoot, 'scripts', 'fixtures', 'markdown-editor.tsx'),
-  path.join(sampleRoot, 'src', 'markdown-editor.tsx'),
-);
+
+if (!isDemo) {
+  fs.writeFileSync(
+    path.join(sampleRoot, 'index.html'),
+    '<!doctype html><meta name="viewport" content="width=device-width, initial-scale=1"><style>html,body,#root{margin:0;min-width:0}main{box-sizing:border-box;width:100%}output{overflow-wrap:anywhere}</style><div id="root"></div><script type="module" src="/src/main.tsx"></script>\n',
+  );
+  fs.writeFileSync(
+    path.join(sampleRoot, 'editor-lifecycle.html'),
+    '<div id="root"></div><script type="module" src="/src/editor-lifecycle.tsx"></script>\n',
+  );
+  fs.writeFileSync(
+    path.join(sampleRoot, 'markdown-editor.html'),
+    '<!doctype html><meta name="viewport" content="width=device-width, initial-scale=1"><div id="root"></div><script type="module" src="/src/markdown-editor.tsx"></script>\n',
+  );
+  for (const fixture of ['editor-lifecycle.tsx', 'markdown-editor.tsx']) {
+    fs.copyFileSync(path.join(repoRoot, 'scripts', 'fixtures', fixture), path.join(sampleRoot, 'src', fixture));
+  }
+}
 fs.writeFileSync(
   path.join(sampleRoot, 'tsconfig.json'),
   JSON.stringify(
@@ -1059,6 +1068,19 @@ for (const name of ['@tiptap/react', 'radix-ui', 'lowlight', 'mermaid']) {
 }
 if (mutatedPackageJson.dependencies['react-icons'] || mutatedPackageJson.dependencies['@radix-ui/react-icons']) {
   throw new Error('icon runtime dependency leaked into sample package.json');
+}
+
+if (isDemo) {
+  run('npm', ['install', '--silent']);
+  const server = spawn('npm', ['run', 'dev', '--', '--host', '0.0.0.0', '--port', '6197', ...process.argv.slice(3)], {
+    cwd: sampleRoot,
+    stdio: 'inherit',
+  });
+  const code = await new Promise((resolve, reject) => {
+    server.once('error', reject);
+    server.once('exit', (exitCode) => resolve(exitCode ?? 0));
+  });
+  process.exit(code);
 }
 
 const initialContent = String.raw`

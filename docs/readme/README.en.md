@@ -140,4 +140,4 @@ See the [verification commands](../../README.md#local-verification) for what to 
 TIPTAP_EDITOR_SMOKE_ARTIFACT_DIR="$PWD/.artifacts/visual-regression/tiptap-editor" pnpm smoke:vite
 ```
 
-Use the same viewport to compare screenshots. The smoke test rebuilds `.tmp/smoke-vite`; use a separate checkout or copy when a running demo uses that directory. See [AGENTS.md](../../AGENTS.md) for repository workflow.
+Use the same viewport to compare screenshots. Tests rebuild `.tmp/smoke-vite`. To preview all code languages and document features, run `pnpm dev` and select **Load full sample**. That demo uses `.tmp/demo-vite` and does not require a prior test run. See [AGENTS.md](../../AGENTS.md) for repository workflow.

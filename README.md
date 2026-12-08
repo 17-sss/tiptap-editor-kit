@@ -66,6 +66,6 @@ From this repository, use the checks that cover your change:
 | `pnpm smoke:vite` | Installation, production build, and browser interactions in a generated React app |
 | `pnpm test` | All of the above. Run before merging. |
 
-The Vite smoke test recreates `.tmp/smoke-vite`. Run it in a separate copy when a demo is using that directory. See the [maintenance guide](docs/readme/README.en.md#maintenance) for visual checks and [AGENTS.md](AGENTS.md) for repository rules.
+The Vite smoke test recreates `.tmp/smoke-vite`. The interactive demo uses a separate directory, `.tmp/demo-vite`. See the [maintenance guide](docs/readme/README.en.md#maintenance) for visual checks and [AGENTS.md](AGENTS.md) for repository rules.
 
-To try the generated demo, run `pnpm dev` after a successful `pnpm smoke:vite` or `pnpm test`, then open the URL printed by Vite. On a fresh checkout, `pnpm dev:test` runs the full suite before starting the demo.
+To try the editor, run `pnpm install` and then `pnpm dev`. Open the URL printed by Vite and select **Load full sample** to see the document features and all code languages in one place. Run `pnpm dev:test` to run the full test suite before starting the demo.

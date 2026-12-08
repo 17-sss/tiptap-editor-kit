@@ -140,4 +140,4 @@ CLI는 호환되는 기존 의존성 선언을 유지하고, 충돌은 복사하
 TIPTAP_EDITOR_SMOKE_ARTIFACT_DIR="$PWD/.artifacts/visual-regression/tiptap-editor" pnpm smoke:vite
 ```
 
-스크린샷은 같은 뷰포트에서 비교하세요. 테스트가 `.tmp/smoke-vite`를 다시 만들기 때문에 데모가 그 디렉터리를 사용하는 중이라면 다른 체크아웃이나 복사본에서 실행합니다. 저장소 작업 규칙은 [AGENTS.md](../../AGENTS.md)에 있습니다.
+스크린샷은 같은 뷰포트에서 비교하세요. 테스트는 `.tmp/smoke-vite`를 다시 만듭니다. `pnpm dev`를 실행하고 **Load full sample**을 누르면 문서 기능과 모든 코드 언어를 한 화면에서 확인할 수 있습니다. 데모는 `.tmp/demo-vite`를 사용하므로 테스트를 먼저 실행할 필요가 없습니다. 저장소 작업 규칙은 [AGENTS.md](../../AGENTS.md)에 있습니다.
