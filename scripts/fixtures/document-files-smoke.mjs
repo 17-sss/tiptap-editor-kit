@@ -30,6 +30,17 @@ async function download(page, action) {
   return {name: file.suggestedFilename(), buffer: await readFile(await file.path())};
 }
 
+async function pasteMarkdown(page, editor, markdown) {
+  const field = page.getByRole('textbox', {name: 'Markdown source'});
+  await field.fill(markdown);
+  await field.press('ControlOrMeta+a');
+  await field.press('ControlOrMeta+c');
+  await page.waitForFunction(async (source) => await navigator.clipboard.readText() === source, markdown);
+  await page.getByRole('button', {name: 'New blank document'}).click();
+  await editor.focus();
+  await page.keyboard.press('ControlOrMeta+v');
+}
+
 async function saveAsFile(page, ui, name, format) {
   await ui.saveAs();
   const dialog = page.getByRole('dialog', {name: 'Save as'});
@@ -82,13 +93,7 @@ async function exerciseMarkdownRoundTrip(page, fixture) {
   const calloutNode = ui.editor.locator('[data-tiptap-custom-node="callout"]');
 
   async function paste(source) {
-    const field = page.getByRole('textbox', {name: 'Markdown source'});
-    await field.fill(source);
-    await field.press('ControlOrMeta+a');
-    await field.press('ControlOrMeta+c');
-    await page.getByRole('button', {name: 'New blank document'}).click();
-    await ui.editor.focus();
-    await page.keyboard.press('ControlOrMeta+v');
+    await pasteMarkdown(page, ui.editor, source);
   }
 
   async function verifyMarkdown() {
@@ -164,6 +169,13 @@ async function exerciseMixedDocumentRoundTrip(page, fixture) {
     `*Before [![Emphasis](${image})](/emphasis) after* and [$a^2$](/equation).`,
     '<br>Start  \nMiddle<br>',
     '| Break |\n| --- |\n| A<br>B |',
+    'A multiline\n*title*\n===',
+    '>\n\n-\n  List text',
+    'A ` padded` and ` ` and $\\verb|\\)|$.',
+    '~~~text\nKeep\n```\nliteral.\n~~~',
+    ':::callout\nFirst\n:::\n:::callout\n```text\n:::\n```\n:::',
+    '```mermaid\nflowchart LR\nA[Start] --> B[Finish]\n```',
+    'After the diagram.',
   ].join('\n\n');
   const ui = documentUI(page);
   const snapshot = () => ui.editor.evaluate(({editor}) => ({html: editor.getHTML(), json: editor.getJSON()}));
@@ -182,6 +194,16 @@ async function exerciseMixedDocumentRoundTrip(page, fixture) {
     assert.equal(await ui.editor.locator('a[href="/equation"] [data-type="inline-math"]').getAttribute('data-latex'), 'a^2');
     assert.equal(await ui.editor.locator('p').filter({hasText: 'Start'}).locator('br:not(.ProseMirror-trailingBreak)').count(), 3);
     assert.equal(await ui.editor.locator('td br:not(.ProseMirror-trailingBreak)').count(), 1);
+    assert.equal(await ui.editor.locator('h1').textContent(), 'A multiline\ntitle');
+    assert.equal(await ui.editor.locator('li').textContent(), 'List text');
+    const codes = await ui.editor.locator('p code').allTextContents();
+    assert.ok(codes.includes(' padded') && codes.includes(' '));
+    await ui.editor.locator('[data-type="inline-math"]').nth(1).locator('math').waitFor();
+    assert.equal(await ui.editor.locator('pre code').filter({hasText: 'Keep'}).textContent(), 'Keep\n```\nliteral.');
+    const callouts = ui.editor.locator('[data-tiptap-custom-node="callout"]');
+    assert.equal(await callouts.first().textContent(), 'First');
+    assert.equal(await callouts.nth(1).locator('pre code').textContent(), ':::');
+    await ui.editor.locator('.tiptap-mermaid-preview svg').getByText('Finish', {exact: true}).waitFor();
   }
 
   await page.goto(url);
@@ -200,11 +222,11 @@ async function exerciseMixedDocumentRoundTrip(page, fixture) {
   await page.reload();
   const field = page.getByRole('textbox', {name: 'Markdown source'});
   await field.fill(markdown);
-  await field.press('ControlOrMeta+a');
-  await field.press('ControlOrMeta+c');
-  await page.getByRole('button', {name: 'New blank document'}).click();
-  await ui.editor.focus();
-  await page.keyboard.press('ControlOrMeta+v');
+  await page.getByRole('button', {name: 'Load Markdown string'}).click();
+  await verify();
+  assert.deepEqual(await snapshot(), expected, 'the Markdown string changed the mixed document');
+
+  await pasteMarkdown(page, ui.editor, markdown);
   await verify();
   assert.deepEqual(await snapshot(), expected, 'native paste changed the mixed document');
 
@@ -273,13 +295,7 @@ async function exerciseOverlappingLinks(page, fixture) {
     assert.deepEqual(await snapshot(), expected, name + ' changed after Markdown save and reopen');
     assert.deepEqual((await saveAsFile(page, ui, 'resaved', 'markdown')).buffer, saved.buffer);
 
-    const field = page.getByRole('textbox', {name: 'Markdown source'});
-    await field.fill(saved.buffer.toString());
-    await field.press('ControlOrMeta+a');
-    await field.press('ControlOrMeta+c');
-    await page.getByRole('button', {name: 'New blank document'}).click();
-    await ui.editor.focus();
-    await page.keyboard.press('ControlOrMeta+v');
+    await pasteMarkdown(page, ui.editor, saved.buffer.toString());
     assert.deepEqual(await snapshot(), expected, name + ' changed when pasting the saved Markdown');
   }
 }

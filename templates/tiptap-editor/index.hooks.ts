@@ -6,7 +6,7 @@ import {HorizontalRule} from '@tiptap/extension-horizontal-rule';
 import {TaskItem, TaskList} from '@tiptap/extension-list';
 import {Subscript} from '@tiptap/extension-subscript';
 import {Superscript} from '@tiptap/extension-superscript';
-import {TableKit} from '@tiptap/extension-table';
+import {Table, TableKit} from '@tiptap/extension-table';
 import {TextAlign} from '@tiptap/extension-text-align';
 import {Color, TextStyle} from '@tiptap/extension-text-style';
 import {Typography} from '@tiptap/extension-typography';
@@ -212,11 +212,16 @@ const tiptapEditorExtensions = [
   Subscript,
   Selection,
 
-  TableKit.configure({
-    table: {
-      resizable: true,
-      View: AlignableTableView,
+  TableKit.configure({table: false}),
+  Table.extend({
+    markdownTokenizer: {
+      ...Table.config.markdownTokenizer!,
+      // Probing a paragraph without its first character can manufacture a table mid-line.
+      start: () => -1,
     },
+  }).configure({
+    resizable: true,
+    View: AlignableTableView,
   }),
 
   ActiveTableDecoration,

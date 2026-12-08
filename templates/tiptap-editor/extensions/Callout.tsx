@@ -1,6 +1,6 @@
 import type {CSSProperties} from 'react';
 
-import {createBlockMarkdownSpec, mergeAttributes, Node} from '@tiptap/core';
+import {mergeAttributes, Node} from '@tiptap/core';
 import {NodeViewContent, NodeViewWrapper, ReactNodeViewRenderer} from '@tiptap/react';
 import type {NodeViewProps} from '@tiptap/react';
 
@@ -9,27 +9,63 @@ export const TIPTAP_CALLOUT_NODE_NAME = 'callout';
 const CALLOUT_BORDER_COLOR_CSS_VAR = '--tiptap-callout-border-color';
 const CALLOUT_BORDER_WIDTH_CSS_VAR = '--tiptap-callout-border-width';
 const CALLOUT_BACKGROUND_COLOR_CSS_VAR = '--tiptap-callout-background-color';
-const CALLOUT_MARKDOWN_NAME = 'callout';
 const CALLOUT_BORDER_WIDTHS = new Set(['1px', '2px', '3px', '4px']);
-const calloutMarkdownSpec = createBlockMarkdownSpec({
-  nodeName: TIPTAP_CALLOUT_NODE_NAME,
-  name: CALLOUT_MARKDOWN_NAME,
-  content: 'block',
-  defaultAttributes: {borderColor: '', borderWidth: '', backgroundColor: ''},
-  allowedAttributes: ['borderColor', 'borderWidth', 'backgroundColor'],
-  parseAttributes: parseCalloutMarkdownAttributes,
-  serializeAttributes: serializeCalloutMarkdownAttributes,
-});
+const calloutOpening = /^ {0,3}:::callout(?:[ \t]+\{([^}\n]*)\})?[ \t]*$/;
+const calloutClosing = /^ {0,3}:::[ \t]*$/;
+const codeFence = /^ {0,3}(`{3,}(?!`)(?=[^`]*$)|~{3,})(.*)$/;
 
 export const Callout = Node.create({
   name: TIPTAP_CALLOUT_NODE_NAME,
-  ...calloutMarkdownSpec,
+  parseMarkdown(token, helpers) {
+    const tokens = (token.tokens ?? []).map((child) => child.type === 'text' ? {...child, type: 'paragraph'} : child);
+    const content = helpers.parseChildren(tokens);
+    return helpers.createNode(this.name, token.attributes, content.length ? content : [{type: 'paragraph'}]);
+  },
+  renderMarkdown(node, helpers) {
+    const attrs = serializeCalloutMarkdownAttributes(node.attrs ?? {});
+    return `:::callout${attrs ? ` {${attrs}}` : ''}\n\n${helpers.renderChildren(node.content ?? [], '\n\n')}\n\n:::`;
+  },
   markdownTokenizer: {
-    ...calloutMarkdownSpec.markdownTokenizer,
+    name: TIPTAP_CALLOUT_NODE_NAME,
+    level: 'block',
     start(source) {
       // Marked passes the paragraph without its first character to block start hooks.
-      const boundary = source.indexOf(`\n:::${CALLOUT_MARKDOWN_NAME}`);
-      return boundary === -1 ? -1 : boundary + 1;
+      const boundary = /\n {0,3}:::callout(?=[ \t\n]|$)/.exec(source);
+      return boundary ? boundary.index + 1 : -1;
+    },
+    tokenize(source, _tokens, lexer) {
+      const bodyStart = source.indexOf('\n') + 1;
+      if (!bodyStart) return undefined;
+      const opening = calloutOpening.exec(source.slice(0, bodyStart - 1));
+      if (!opening) return undefined;
+
+      let depth = 1;
+      let fence = '';
+      for (const lineMatch of source.slice(bodyStart).matchAll(/^[^\n]*/gm)) {
+        const [line] = lineMatch;
+        const fenceMatch = codeFence.exec(line);
+        if (fenceMatch) {
+          const [, marker, tail] = fenceMatch;
+          if (!fence) fence = marker;
+          else if (marker.startsWith(fence) && /^[ \t]*$/.test(tail)) fence = '';
+          continue;
+        }
+        if (fence) continue;
+        if (calloutOpening.test(line)) depth += 1;
+        if (!calloutClosing.test(line)) continue;
+        depth -= 1;
+        if (depth) continue;
+
+        const bodyEnd = bodyStart + (lineMatch.index ?? 0);
+        // Leave the separator newline for Marked, especially between adjacent callouts.
+        return {
+          type: TIPTAP_CALLOUT_NODE_NAME,
+          raw: source.slice(0, bodyEnd + line.length),
+          attributes: parseCalloutMarkdownAttributes(opening[1] ?? ''),
+          tokens: lexer.blockTokens(source.slice(bodyStart, bodyEnd)),
+        };
+      }
+      return undefined;
     },
   },
   group: 'block',

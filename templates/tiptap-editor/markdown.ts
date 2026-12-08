@@ -1,5 +1,6 @@
 import {encodeHtmlEntities, type Editor, type JSONContent} from '@tiptap/core';
 import {DOMSerializer, Fragment, type Mark, type Schema} from '@tiptap/pm/model';
+import {decodeHTMLStrict} from 'entities/decode';
 
 import '@tiptap/markdown';
 
@@ -9,6 +10,20 @@ const markdownLink = /\[[^\]\r\n]+\][ \t]*(?:\(|\[)|^ {0,3}\[[^\]\r\n]+\]:|<(?:[
 const blockTextMarker = /^( {0,3})(#{1,6}(?=[ \t]|$)|[-+](?=[ \t]|$)|-{2,}(?=[ \t]*$)|=+(?=[ \t]*$)|\d{1,9}[.)](?=[ \t]|$)|:::(?=[\w \t]|$))/gm;
 export const markdownInlineHtmlStart = '<samp data-tiptap-markdown-inline>';
 export const markdownInlineHtmlEnd = '</samp>';
+const markdownEntity = /&(?:[a-z][a-z\d]{1,31}|#\d{1,7}|#x[\da-f]{1,6});/i;
+const markdownEntities = new RegExp(markdownEntity, 'gi');
+const leadingMarkdownEntity = new RegExp(`^${markdownEntity.source}`, 'i');
+
+export function decodeMarkdownEntities(text: string) {
+  return text.replace(markdownEntities, (entity) => decodeHTMLStrict(entity));
+}
+
+export function tokenizeMarkdownEntity(source: string) {
+  const match = leadingMarkdownEntity.exec(source);
+  if (!match) return undefined;
+  const [raw] = match;
+  return {type: 'escape', raw, text: decodeHTMLStrict(raw)};
+}
 
 export function renderMarkdownDestination(url: string, title?: string | null) {
   const destination = encodeHtmlEntities(url).replace(/\|/g, '&#124;').replace(/\\/g, '\\\\');
@@ -23,6 +38,14 @@ export function renderMarkdownAtomLink(node: JSONContent, content: string) {
   return typeof href === 'string' && isSafeHref(href)
     ? `[${content}](${renderMarkdownDestination(href, link?.attrs?.title)})`
     : content;
+}
+
+function renderCodeSpan(text: string) {
+  let length = 1;
+  for (const run of text.matchAll(/`+/g)) length = Math.max(length, run[0].length + 1);
+  const fence = '`'.repeat(length);
+  const pad = /^ +$/.test(text) ? '' : ' ';
+  return `${fence}${pad}${text}${pad}${fence}`;
 }
 
 export function serializeMarkdownDocument(editor: Editor) {
@@ -52,23 +75,26 @@ export function serializeMarkdownDocument(editor: Editor) {
       Fragment.from(nodes.map((node) => editor.schema.nodeFromJSON(node))), {document}, element,
     );
     for (const math of element.querySelectorAll<HTMLElement>('[data-type="inline-math"]')) {
-      math.textContent = `\(${math.dataset.latex ?? ''}\)`;
+      math.textContent = `\\(${math.dataset.latex ?? ''}\\)`;
     }
     const html = element.innerHTML.replace(/[|\r\n]/g, (character) => `&#${character.charCodeAt(0)};`);
     return {type: 'text', text: reserve(markdownInlineHtmlStart + html + markdownInlineHtmlEnd)};
   }
 
-  function escapeText(node: JSONContent, parentType?: string, previous?: JSONContent, next?: JSONContent): JSONContent {
+  function escapeText(node: JSONContent, parentType?: string, previous?: JSONContent, next?: JSONContent, inTable = false): JSONContent {
     if (node.type === 'codeBlock' || node.marks?.some(({type}) => type === 'code')) return node;
     if (node.type === 'text' && node.text) {
       let text = node.text
         .replace(/[$[|]/g, protect)
+        .replace(/\r|\n[ \t]*\n(?:[ \t]*\n)*|^\n+|\n+$/g, (spaces) => spaces.replace(/./gs, protect))
+        .replace(/^[ \t]+/gm, (spaces, offset: number) =>
+          offset > 0 || !previous || previous.type === 'hardBreak' ? spaces.replace(/./g, protect) : spaces)
         .replace(/==+/g, (match) => match.replace(/=/g, protect))
         .replace(blockTextMarker, (_match, indent: string, marker: string) => {
           if (/^\d/.test(marker)) return indent + marker.slice(0, -1) + protect(marker.slice(-1));
           return indent + protect(marker[0]) + marker.slice(1);
         });
-      if (parentType === 'heading') text = text.replace(/#+(?=[ \t]*$)/, (match) => protect('#') + match.slice(1));
+      if (parentType === 'heading') text = text.replace(/\n/g, protect).replace(/#+(?=[ \t]*$)/, (match) => protect('#') + match.slice(1));
       const linked = node.marks?.some(({type}) => type === 'link');
       if (node.marks?.length) {
         // Tiptap splits marks around inline atoms and moves edge spaces outside the mark.
@@ -76,7 +102,7 @@ export function serializeMarkdownDocument(editor: Editor) {
         if (linked || inlineAtom(next)) text = text.replace(/[ \t]+$/, (spaces) => spaces.replace(/./g, protect));
       }
       if (!linked) {
-        text = text.replace(/\b(?:https?:\/\/|www\.)|@(?=[\w-]+\.[a-z]{2,}\b)/gi, (match) => {
+        text = text.replace(/\b(?:https?:\/\/|www\.)|@(?=[\w-]+\.[a-z\d])/gi, (match) => {
           if (match === '@') return protect('@');
           return match.replace(/[:.]/, protect);
         });
@@ -84,25 +110,35 @@ export function serializeMarkdownDocument(editor: Editor) {
       return {...node, text};
     }
     if (!node.content) return node;
+    const isInTable = inTable || node.type === 'table';
     const content: JSONContent[] = [];
     for (let index = 0; index < node.content.length; index += 1) {
       const child = node.content[index];
       if (literalCode(child)) {
         let end = index + 1;
         while (literalCode(node.content[end])) end += 1;
-        // A backtick span cannot contain the markup for a link that covers only part of it.
-        if (end > index + 1) {
+        const text = child.text ?? '';
+        const marks = child.marks ?? [];
+        const italicLink = marks.some(({type}) => type === 'italic') && marks.some(({type}) => type === 'link');
+        // Use HTML for code that the Markdown renderer cannot wrap unambiguously.
+        if (end > index + 1 || italicLink || /[\r\n]/.test(text) ||
+            (isInTable && /^\s|\s$/.test(text) && text.includes('|'))) {
           content.push(inlineHtml(node.content.slice(index, end)));
           index = end - 1;
+          continue;
+        }
+        // Render before Tiptap moves the spaces outside the code mark.
+        if (/^\s|\s$/.test(text)) {
+          content.push({...child, text: reserve(renderCodeSpan(text)), marks: child.marks?.filter(({type}) => type !== 'code')});
           continue;
         }
       }
       const latex = child.attrs?.latex;
       if (child.type === 'inlineMath' && typeof latex === 'string' &&
-          child.marks?.some(({type}) => type === 'link') && /[\[\]|]|\\\)/.test(latex)) {
+          (/\\\)/.test(latex) || (child.marks?.some(({type}) => type === 'link') && /[\[\]|]/.test(latex)))) {
         content.push(inlineHtml([child]));
       } else {
-        content.push(escapeText(child, node.type, node.content[index - 1], node.content[index + 1]));
+        content.push(escapeText(child, node.type, node.content[index - 1], node.content[index + 1], isInTable));
       }
     }
     return {...node, content};
@@ -143,6 +179,9 @@ function normalizeMarkdownMarks(node: JSONContent, schema: Schema) {
   if (node.marks && node.marks.length > 1) {
     const marks = node.marks.reduce<readonly Mark[]>((set, mark) => schema.markFromJSON(mark).addToSet(set), []);
     node.marks = marks.map((mark) => mark.toJSON());
+  }
+  if ((node.type === 'blockquote' || node.type === 'callout') && !node.content?.length) {
+    node.content = [{type: 'paragraph'}];
   }
   for (const child of node.content ?? []) normalizeMarkdownMarks(child, schema);
 }

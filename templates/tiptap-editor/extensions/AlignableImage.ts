@@ -1,21 +1,31 @@
-import {decodeHtmlEntities, encodeHtmlEntities, mergeAttributes, ResizableNodeView} from '@tiptap/core';
+import {mergeAttributes, ResizableNodeView, type MarkdownToken} from '@tiptap/core';
 import {Image} from '@tiptap/extension-image';
 import type {Node as ProseMirrorNode} from '@tiptap/pm/model';
 
-import {renderMarkdownAtomLink, renderMarkdownDestination} from '../markdown';
+import {decodeMarkdownEntities, renderMarkdownAtomLink, renderMarkdownDestination} from '../markdown';
+
+function renderPlainImageAlt(tokens: MarkdownToken[]): string {
+  return tokens.map((token) => {
+    if (token.type === 'text') return decodeMarkdownEntities(token.text ?? '');
+    if (token.type === 'br') return '\n';
+    if (token.type === 'html') return '';
+    return token.tokens?.length ? renderPlainImageAlt(token.tokens) : (token.text ?? token.raw ?? '');
+  }).join('');
+}
 
 const MarkdownImage = Image.extend({
   parseMarkdown(token, helpers) {
+    const label = token.tokens ?? helpers.tokenizeInline?.(token.text ?? '');
     return helpers.createNode('image', {
-      src: decodeHtmlEntities(token.href ?? ''),
-      alt: decodeHtmlEntities(token.text ?? ''),
-      title: token.title ? decodeHtmlEntities(token.title) : null,
+      src: decodeMarkdownEntities(token.href ?? ''),
+      alt: label ? renderPlainImageAlt(label) : decodeMarkdownEntities(token.text ?? ''),
+      title: token.title ? decodeMarkdownEntities(token.title) : null,
     });
   },
 
   renderMarkdown(node) {
     const {src = '', alt, title} = node.attrs ?? {};
-    const label = encodeHtmlEntities(alt ?? '').replace(/[\[\]\\|]/g, (character) => `&#${character.charCodeAt(0)};`);
+    const label = String(alt ?? '').replace(/[&\\`*_[\]~<>=|\r\n]/g, (character) => `&#${character.charCodeAt(0)};`);
     return renderMarkdownAtomLink(node, `![${label}](${renderMarkdownDestination(src ?? '', title)})`);
   },
 });

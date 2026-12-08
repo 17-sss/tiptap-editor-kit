@@ -3,7 +3,7 @@ import {Markdown} from '@tiptap/markdown';
 import {DOMParser as ProseMirrorDOMParser, type Schema} from '@tiptap/pm/model';
 import {Marked, type marked} from 'marked';
 
-import {markdownInlineHtmlEnd, markdownInlineHtmlStart, serializeMarkdownDocument} from '../markdown';
+import {markdownInlineHtmlEnd, markdownInlineHtmlStart, serializeMarkdownDocument, tokenizeMarkdownEntity} from '../markdown';
 
 const preservedInlineHtml = 'tiptapPreservedInlineHtml';
 const PreservedInlineHtml = Extension.create<{schema?: Schema}>({
@@ -48,7 +48,17 @@ export const EditorMarkdown = Markdown.extend({
       ...this.parent?.(),
       // Use a local tokenizer so host applications keep their own Markdown rules.
       marked: new Marked({
+        extensions: [{
+          name: 'tiptapMarkdownEntity',
+          level: 'inline',
+          start: (source) => source.indexOf('&'),
+          tokenizer: tokenizeMarkdownEntity,
+        }],
         tokenizer: {
+          br(source) {
+            const match = /^(?: {2,}|\\)\n(?!\s*$)[ \t]*/.exec(source);
+            return match ? {type: 'br', raw: match[0]} : false;
+          },
           del(source) {
             return /^~~(?!~)/.test(source) ? false : undefined;
           },

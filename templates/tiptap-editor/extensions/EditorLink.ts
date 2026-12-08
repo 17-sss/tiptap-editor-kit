@@ -1,8 +1,8 @@
-import {decodeHtmlEntities, type MarkdownParseHelpers, type MarkdownToken} from '@tiptap/core';
+import type {MarkdownParseHelpers, MarkdownToken} from '@tiptap/core';
 import {Link} from '@tiptap/extension-link';
 
 import {isSafeHref} from '../functions';
-import {renderMarkdownDestination} from '../markdown';
+import {decodeMarkdownEntities, renderMarkdownDestination} from '../markdown';
 
 function parseLinkLabel({raw, text, tokens}: MarkdownToken, helpers: MarkdownParseHelpers) {
   // Marked unescapes brackets in the outer label before tokenizing its nested image.
@@ -24,12 +24,12 @@ function parseLinkLabel({raw, text, tokens}: MarkdownToken, helpers: MarkdownPar
 export const EditorLink = Link.extend({
   parseMarkdown(token, helpers) {
     const content = parseLinkLabel(token, helpers);
-    const href = decodeHtmlEntities(token.href ?? '');
+    const href = decodeMarkdownEntities(token.href ?? '');
     const {protocols, defaultProtocol, isAllowedUri} = this.options;
     const defaultValidate = (url: string) => isSafeHref(url, protocols);
     if (!defaultValidate(href) || !isAllowedUri(href, {protocols, defaultProtocol, defaultValidate})) return content;
 
-    const link = {type: 'link', attrs: {href, title: token.title ? decodeHtmlEntities(token.title) : null}};
+    const link = {type: 'link', attrs: {href, title: token.title ? decodeMarkdownEntities(token.title) : null}};
     // The same link covers text and inline atoms, including any URL inside the label.
     return content.map((node) => {
       if (node.type !== 'text' && node.type !== 'image' && node.type !== 'inlineImage' && node.type !== 'inlineMath') return node;

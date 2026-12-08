@@ -76,6 +76,8 @@ CLI는 복사 위치에서 `--cwd`까지 거슬러 올라가며 가장 가까운
 
 열기와 드롭은 `.md`, `.markdown`, `.json`, `.html`, `.htm`을 지원합니다.
 
+Markdown은 일반적인 CommonMark 문법과 표, 할 일 목록, URL 자동 링크, `~~취소선~~`을 지원합니다. 콜아웃(`:::callout`), 본문 수식, Mermaid 미리보기는 에디터 확장 기능입니다. HTML을 가져올 때는 안전하게 정제한 뒤 에디터가 지원하는 요소와 속성만 유지합니다.
+
 ```tsx
 <TiptapEditor contentType="markdown" content={'# 메모\n\n**초안**'} />
 ```

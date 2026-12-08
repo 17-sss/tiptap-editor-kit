@@ -1,3 +1,4 @@
+import {encodeHtmlEntities} from '@tiptap/core';
 import {BlockMath, InlineMath} from '@tiptap/extension-mathematics';
 import 'katex/dist/katex.min.css';
 
@@ -28,6 +29,15 @@ export const EditorInlineMath = InlineMath.extend({
 
 export const EditorBlockMath = BlockMath.extend({
   addInputRules: () => [],
+  renderMarkdown(node) {
+    const latex = String(node.attrs?.latex ?? '');
+    if (!latex.includes('$')) return `$$\n${latex}\n$$`;
+    if (!latex.includes('\\]')) return `\\[\n${latex}\n\\]`;
+
+    // Preserve LaTeX that contains both kinds of closing delimiters.
+    const escaped = encodeHtmlEntities(latex).replace(/[\r\n]/g, (character) => `&#${character.charCodeAt(0)};`);
+    return `<div data-type="block-math" data-latex="${escaped}">\\[${escaped}\\]</div>`;
+  },
   markdownTokenizer: {
     name: 'blockMath',
     level: 'block',

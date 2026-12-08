@@ -20,6 +20,55 @@ const roundTripSource = [
 
 const snapshot = (editor) => editor.evaluate(({editor: instance}) => ({html: instance.getHTML(), json: instance.getJSON()}));
 
+const markdownRegressions = [
+  ['empty blockquote and multiline list item', '# Start\n\n>\n\n-\n  List text\n\nEnd', [/^<h1>Start<\/h1>/, /<blockquote>/, /<li><p>List text<\/p><\/li>/, /<p>End<\/p>/]],
+  ['headings and code in ordered lists', '0. # Heading\n\n   ```bash\n   npm run dev\n   ```\n\n1. Next', [/<ol start="0">/, /<h1>Heading<\/h1>/, />npm run dev<\/code>/, /<li><p>Next<\/p><\/li>/]],
+  ['separate lists with identical items', '- First\n\n+ Second', [/<\/ul><ul>/]],
+  ['thematic break inside list item', '- First\n- * * *', [/<li><p><\/p><hr><\/li>/]],
+  ['indented text outside a list', '-    First\n\n  Outside', [/<\/ul><p>  Outside<\/p>/]],
+  ['fenced sample with a literal closing fence', '~~~text\nStart\n```\nEnd\n~~~\n\nAfter', [/>Start\n```\nEnd<\/code>/, /<p>After<\/p>/]],
+  ['fenced sample with blank lines and info', '```ts title="example.ts"\n\nfirst\n\n```', [/<code class="language-ts">\nfirst\n<\/code>/]],
+  ['dedent every line of indented code', '   ```\n   first\n    second\n  third\n   ```\n\n  \tfourth\t\tend', [/>first\n second\nthird<\/code>/, />fourth\t\tend<\/code>/]],
+  ['inline code with significant whitespace', 'A ` padded` and `padded ` and ` ` and `  ``  `.', [/<code> padded<\/code>/, /<code>padded <\/code>/, /<code> <\/code>/, /<code> `` <\/code>/]],
+  ['italic, linked code', '<samp data-tiptap-markdown-inline><a href="/docs"><code><em>a | b</em></code></a></samp>', [/<a[^>]*href="\/docs"><code><em>a \| b<\/em><\/code><\/a>/]],
+  ['empty and multiline headings', '#\n\nMulti *line\nheading*\n===', [/<h1><\/h1>/, /<h1>Multi <em>line\nheading<\/em><\/h1>/]],
+  ['invalid GFM table candidate is ordinary text', '| abc | def |\n| --- |\n| bar |', [/^<p>\| abc \| def \|\n\| --- \|\n\| bar \|<\/p>$/]],
+  ['hard breaks ignore Markdown indentation but keep literal spaces', 'A  \n    B\\\n  &#32; C', [/<p>A<br>B<br>  C<\/p>/]],
+  ['GFM table still handles escaped and code pipes', '| Text | Code |\n| :--- | ---: |\n| A \\| B | `A | B` |', [/<td style="text-align: left;"><p>A \| B<\/p><\/td>/, /<td style="text-align: right;"><p><code>A \| B<\/code>/]],
+  ['literal multiline text does not become Markdown', 'A&#10;&#10;B\n\n&#9;not code\n\n&copy; &euro; &amp;euro; `&copy;`', [/<p>A\n\nB<\/p>/, /<p>\tnot code<\/p>/, /© € &amp;euro; <code>&amp;copy;<\/code>/]],
+  ['named entities in destinations, titles, and image descriptions', '[Text](/f&ouml;&ouml; "&copy;")\n\n![Photo of **a city** &copy;](/p.png)', [/href="\/föö" title="©"/, /alt="Photo of a city ©"/]],
+  ['adjacent, empty, nested, and fenced callouts', ':::callout\nFirst\n:::\n:::callout\n\n:::\n:::callout\n```text\n:::\n```\n\n:::callout\nNested\n:::\n\nTail\n:::\n\nAfter', [/<callout><p>First<\/p><\/callout><callout><p><\/p><\/callout>/, /<code class="language-text">:::<\/code>/, /<callout><p>Nested<\/p><\/callout><p>Tail<\/p><\/callout>/, /<p>After<\/p>/]],
+  ['LaTeX containing a delimiter', 'Example: $\\verb|\\)|$ after.\n\n\\[\\text{price $5}\\]', [/data-latex="\\verb\|\\\)\|"/, /data-latex="\\text\{price \$5\}"/]],
+];
+
+export async function checkMarkdownRegressions(editor) {
+  const cases = markdownRegressions.map(([name, input, patterns]) => [name, input, patterns.map(({source, flags}) => [source, flags])]);
+  const failures = await editor.evaluate(async ({editor: instance}, fixtures) => {
+    const {parseDocumentFile, serializeDocumentFile} = await import('/src/components/TiptapEditor/documentFiles.ts');
+    const original = instance.getJSON();
+    const setMarkdown = (text) => {
+      instance.commands.setContent(parseDocumentFile(instance, 'markdown', text), {emitUpdate: false});
+      return instance.getHTML();
+    };
+    try {
+      return fixtures.flatMap(([name, input, patterns]) => {
+        try {
+          const before = setMarkdown(input);
+          const misses = patterns.filter(([source, flags]) => !new RegExp(source, flags).test(before));
+          const saved = serializeDocumentFile(instance, 'markdown', 'audit.md');
+          const after = setMarkdown(saved);
+          return misses.length || before !== after ? [{name, before, after, saved, misses}] : [];
+        } catch (error) {
+          return [{name, error: String(error)}];
+        }
+      });
+    } finally {
+      instance.commands.setContent(original, {emitUpdate: false});
+    }
+  }, cases);
+  assert.deepEqual(failures, []);
+}
+
 async function checkDocumentCodecs(editor) {
   const result = await editor.evaluate(async ({editor: instance}) => {
     const {readDocumentFile, serializeDocumentFile, parseDocumentFile} = await import('/src/components/TiptapEditor/documentFiles.ts');
@@ -174,6 +223,7 @@ export async function smokeMarkdown(browser, url, artifactDir) {
     await page.goto(fixture.href);
     const existing = editor.getByText('Existing content', {exact: true});
     await existing.waitFor();
+    await checkMarkdownRegressions(editor);
     await editor.press('End');
     assert.equal(await dropFiles(existing, [{name: 'inline.MD', source: '**inserted** '}], 9), true);
     await editor.locator('strong').getByText('inserted').waitFor();

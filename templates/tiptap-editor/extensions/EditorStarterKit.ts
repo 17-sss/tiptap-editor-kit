@@ -1,5 +1,7 @@
-import {encodeHtmlEntities, type JSONContent} from '@tiptap/core';
+import {encodeHtmlEntities, type JSONContent, type MarkdownRendererHelpers, type RenderContext} from '@tiptap/core';
 import {StarterKit} from '@tiptap/starter-kit';
+
+import {parseListItem, parseOrderedList, renderList} from './MarkdownLists';
 
 function renderStandaloneInlineImage(node: JSONContent) {
   const [image, next] = node.content ?? [];
@@ -19,6 +21,18 @@ export const EditorStarterKit = StarterKit.extend({
     return (this.parent?.() ?? []).map((extension) => {
       // Markdown allows a code span inside a link or another inline mark.
       if (extension.name === 'code') return extension.extend({excludes: ''});
+      if (extension.name === 'heading') return extension.extend({
+        renderMarkdown: (node, helpers) => `${'#'.repeat(Number(node.attrs?.level ?? 1))}${node.content?.length ? ` ${helpers.renderChildren(node.content)}` : ''}`,
+      });
+      if (extension.name === 'listItem') return extension.extend({parseMarkdown: parseListItem});
+      if (extension.name === 'bulletList' || extension.name === 'orderedList') return extension.extend({
+        ...(extension.name === 'orderedList' && {
+          // Use Marked's container-aware lexer instead of re-lexing individual list lines.
+          markdownTokenizer: {name: 'orderedList', level: 'block', start: () => -1, tokenize: () => undefined},
+          parseMarkdown: parseOrderedList,
+        }),
+        renderMarkdown: (node: JSONContent, helpers: MarkdownRendererHelpers, context: RenderContext) => renderList(node, helpers, context.index),
+      });
       // The two-space syntax is discarded at either end of a paragraph.
       if (extension.name === 'hardBreak') return extension.extend({renderMarkdown: () => '<br>'});
       if (extension.name === 'paragraph') return extension.extend({

@@ -76,6 +76,8 @@ The CLI walks upward from the destination to `--cwd` and uses the closest `packa
 
 Open and drop accept `.md`, `.markdown`, `.json`, `.html`, and `.htm`.
 
+Markdown supports common CommonMark syntax plus tables, task lists, bare links, and `~~strikethrough~~`. Callouts (`:::callout`), body math, and Mermaid previews are editor extensions. HTML imports are sanitized and only elements and attributes supported by the editor are retained.
+
 ```tsx
 <TiptapEditor contentType="markdown" content={'# Notes\n\n**Draft**'} />
 ```
