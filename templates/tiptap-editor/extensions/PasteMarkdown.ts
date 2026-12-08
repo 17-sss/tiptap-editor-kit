@@ -2,7 +2,7 @@ import {Extension} from '@tiptap/core';
 import {Plugin} from '@tiptap/pm/state';
 
 import {insertDocumentBlocks} from '../documentBlocks';
-import {hasMarkdownFormatting, parseMarkdownDocument} from '../markdown';
+import {hasMarkdownFormatting, markdownInlineHtmlStart, parseMarkdownDocument} from '../markdown';
 
 const MAX_MARKDOWN_PASTE_LENGTH = 2 * 1024 * 1024;
 const markdownPunctuation = /[#$*+\-=>\[\\_`|~]| {2,}\r?\n|^(?: {4}|\t| {0,3}\d+[.)][ \t]|:::callout\b)/m;
@@ -25,7 +25,8 @@ export const PasteMarkdown = Extension.create({
             if (!clipboard || clipboard.getData('text/html').trim()) return false;
 
             const text = clipboard.getData('text/plain');
-            if (!text || text.length > MAX_MARKDOWN_PASTE_LENGTH || !markdownPunctuation.test(text) || leadingHtmlTag.test(text)) return false;
+            if (!text || text.length > MAX_MARKDOWN_PASTE_LENGTH || !markdownPunctuation.test(text)) return false;
+            if (leadingHtmlTag.test(text) && !text.trimStart().startsWith(markdownInlineHtmlStart)) return false;
 
             try {
               const document = parseMarkdownDocument(editor, text);

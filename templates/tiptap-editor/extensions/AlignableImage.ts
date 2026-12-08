@@ -2,8 +2,7 @@ import {decodeHtmlEntities, encodeHtmlEntities, mergeAttributes, ResizableNodeVi
 import {Image} from '@tiptap/extension-image';
 import type {Node as ProseMirrorNode} from '@tiptap/pm/model';
 
-import {isSafeHref} from '../functions';
-import {renderMarkdownDestination} from '../markdown';
+import {renderMarkdownAtomLink, renderMarkdownDestination} from '../markdown';
 
 const MarkdownImage = Image.extend({
   parseMarkdown(token, helpers) {
@@ -17,12 +16,7 @@ const MarkdownImage = Image.extend({
   renderMarkdown(node) {
     const {src = '', alt, title} = node.attrs ?? {};
     const label = encodeHtmlEntities(alt ?? '').replace(/[\[\]\\|]/g, (character) => `&#${character.charCodeAt(0)};`);
-    const image = `![${label}](${renderMarkdownDestination(src ?? '', title)})`;
-    const link = node.marks?.find(({type}) => type === 'link');
-    const href = link?.attrs?.href;
-    return typeof href === 'string' && isSafeHref(href)
-      ? `[${image}](${renderMarkdownDestination(href, link?.attrs?.title)})`
-      : image;
+    return renderMarkdownAtomLink(node, `![${label}](${renderMarkdownDestination(src ?? '', title)})`);
   },
 });
 
@@ -160,7 +154,24 @@ export const InlineImage = MarkdownImage.extend({
   name: 'inlineImage',
 
   parseHTML() {
-    return [{tag: 'img[src][data-tiptap-inline-image]', priority: 60}];
+    return [
+      {tag: 'img[src][data-tiptap-inline-image]', priority: 60},
+      {tag: 'a[href] img[src]', priority: 60},
+      {tag: 'img[src]', context: 'paragraph/|heading/', priority: 60},
+    ];
+  },
+
+  markdownTokenizer: {
+    name: 'inlineImageHtml',
+    level: 'inline',
+    start: (source) => source.search(/<img(?=[\s/>])/i),
+    tokenize(source) {
+      const raw = /^<img(?=[\s/>])(?:[^>"']|"[^"]*"|'[^']*')*>/i.exec(source)?.[0];
+      if (!raw) return undefined;
+
+      // Marked parses inline HTML in a separate fragment without its textblock context.
+      return {type: 'html', raw, text: raw.replace(/^<img/i, '$& data-tiptap-inline-image'), block: false};
+    },
   },
 
   addCommands: () => ({}),

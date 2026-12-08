@@ -16,7 +16,6 @@ import {NodeSelection} from '@tiptap/pm/state';
 import {CellSelection} from '@tiptap/pm/tables';
 import {liftTarget} from '@tiptap/pm/transform';
 import {useEditor, useEditorState, type Editor} from '@tiptap/react';
-import {StarterKit} from '@tiptap/starter-kit';
 
 import {emptyTiptapEditorState, TIPTAP_UPLOAD_LIMIT} from './constants';
 import {ActiveTableDecoration} from './extensions/ActiveTableDecoration';
@@ -27,6 +26,7 @@ import {CodeBlockWithCopy} from './extensions/CodeBlockWithCopy';
 import {EditorLink} from './extensions/EditorLink';
 import {EditorMarkdown} from './extensions/EditorMarkdown';
 import {EditorBlockMath, EditorInlineMath} from './extensions/EditorMath';
+import {EditorStarterKit} from './extensions/EditorStarterKit';
 import {PasteMarkdown} from './extensions/PasteMarkdown';
 import {
   canUseLinkHref,
@@ -165,7 +165,7 @@ function resetEditorHistory(editor: Editor) {
 }
 
 const tiptapEditorExtensions = [
-  StarterKit.configure({
+  EditorStarterKit.configure({
     codeBlock: false,
     horizontalRule: false,
     link: false,

@@ -30,6 +30,14 @@ async function download(page, action) {
   return {name: file.suggestedFilename(), buffer: await readFile(await file.path())};
 }
 
+async function saveAsFile(page, ui, name, format) {
+  await ui.saveAs();
+  const dialog = page.getByRole('dialog', {name: 'Save as'});
+  await dialog.getByLabel('File name').fill(name);
+  await dialog.getByLabel('Format').selectOption(format);
+  return download(page, () => dialog.getByRole('button', {name: 'Download', exact: true}).click());
+}
+
 async function verifyDocument(editor) {
   await editor.getByRole('heading', {name: 'Local document'}).waitFor();
   assert.equal(await editor.locator('strong').textContent(), 'saved');
@@ -116,11 +124,7 @@ async function exerciseMarkdownRoundTrip(page, fixture) {
   }
 
   async function saveAndReopen(name, expected) {
-    await ui.saveAs();
-    const dialog = page.getByRole('dialog', {name: 'Save as'});
-    await dialog.getByLabel('File name').fill(name);
-    await dialog.getByLabel('Format').selectOption('markdown');
-    const saved = await download(page, () => dialog.getByRole('button', {name: 'Download', exact: true}).click());
+    const saved = await saveAsFile(page, ui, name, 'markdown');
     assert.equal(saved.name, `${name}.md`);
     await page.reload();
     await loadFile(page, ui, sourceFile(saved.name, saved.buffer));
@@ -148,6 +152,78 @@ async function exerciseMarkdownRoundTrip(page, fixture) {
   assert.deepEqual(savedFromClipboard, savedFromFile);
 }
 
+async function exerciseMixedDocumentRoundTrip(page, fixture) {
+  const url = fixture + '?files';
+  await page.context().grantPermissions(['clipboard-read', 'clipboard-write'], {origin: new URL(url).origin});
+  const image = 'data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///ywAAAAAAQABAAACAUwAOw==';
+  const linkedImage = `<a href="/preview"><img src="${image}" alt="Preview"></a>`;
+  const plainImage = `<img src="${image}" alt="Plain">`;
+  const markdown = [
+    'Read [`npm install`](/docs) and **use `code [x] $y$` literally**.',
+    `Before ${linkedImage} and ${plainImage} after.`,
+    `*Before [![Emphasis](${image})](/emphasis) after* and [$a^2$](/equation).`,
+    '<br>Start  \nMiddle<br>',
+    '| Break |\n| --- |\n| A<br>B |',
+  ].join('\n\n');
+  const ui = documentUI(page);
+  const snapshot = () => ui.editor.evaluate(({editor}) => ({html: editor.getHTML(), json: editor.getJSON()}));
+
+  async function load(name, buffer) {
+    await loadFile(page, ui, {name, mimeType: 'application/octet-stream', buffer});
+    await ui.bar.getByText(name, {exact: true}).waitFor();
+  }
+
+  async function verify() {
+    assert.equal(await ui.editor.locator('a[href="/docs"] code').textContent(), 'npm install');
+    assert.equal(await ui.editor.locator('strong code').textContent(), 'code [x] $y$');
+    assert.equal(await ui.editor.locator('p > a[href="/preview"] > img[alt="Preview"]').count(), 1);
+    assert.equal(await ui.editor.locator('p > img[alt="Plain"]').count(), 1);
+    assert.equal(await ui.editor.locator('p > em:has(+ a[href="/emphasis"])').textContent(), 'Before ');
+    assert.equal(await ui.editor.locator('a[href="/equation"] [data-type="inline-math"]').getAttribute('data-latex'), 'a^2');
+    assert.equal(await ui.editor.locator('p').filter({hasText: 'Start'}).locator('br:not(.ProseMirror-trailingBreak)').count(), 3);
+    assert.equal(await ui.editor.locator('td br:not(.ProseMirror-trailingBreak)').count(), 1);
+  }
+
+  await page.goto(url);
+  await load('mixed.md', Buffer.from(markdown));
+  await verify();
+  const expected = await snapshot();
+  for (const [format, extension] of [['markdown', '.md'], ['html', '.html'], ['json', '.json']]) {
+    const saved = await saveAsFile(page, ui, `mixed-${format}`, format);
+    assert.equal(saved.name, `mixed-${format}${extension}`);
+    await page.reload();
+    await load(saved.name, saved.buffer);
+    await verify();
+    assert.deepEqual(await snapshot(), expected, `${format} changed the mixed document`);
+  }
+
+  await page.reload();
+  const field = page.getByRole('textbox', {name: 'Markdown source'});
+  await field.fill(markdown);
+  await field.press('ControlOrMeta+a');
+  await field.press('ControlOrMeta+c');
+  await page.getByRole('button', {name: 'New blank document'}).click();
+  await ui.editor.focus();
+  await page.keyboard.press('ControlOrMeta+v');
+  await verify();
+  assert.deepEqual(await snapshot(), expected, 'native paste changed the mixed document');
+
+  await page.reload();
+  const standaloneInlineImage = `<img src="${image}" alt="A &quot;quote&quot;" title="x &lt; y">`;
+  await load('external.html', Buffer.from(
+    `<p>Before ${linkedImage} and ${plainImage} after.</p>${linkedImage}<p>${standaloneInlineImage}</p><p>End.</p>`,
+  ));
+  assert.equal(await ui.editor.locator('p > a[href="/preview"] > img[alt="Preview"]').count(), 2);
+  assert.equal(await ui.editor.locator('p > img[alt="Plain"]').count(), 1);
+  assert.equal(await ui.editor.locator('p > img[title="x < y"]').getAttribute('alt'), 'A "quote"');
+  assert.equal(await ui.editor.locator('p').first().textContent(), 'Before  and  after.');
+  const expectedHtml = await snapshot();
+  const converted = await saveAsFile(page, ui, 'from-html', 'markdown');
+  await page.reload();
+  await load(converted.name, converted.buffer);
+  assert.deepEqual(await snapshot(), expectedHtml, 'HTML to Markdown changed the image positions or attributes');
+}
+
 async function assertDocumentControlsFit(ui) {
   const toolbarBounds = await ui.toolbar.boundingBox();
   assert.ok(toolbarBounds);
@@ -155,6 +231,56 @@ async function assertDocumentControlsFit(ui) {
     await control.scrollIntoViewIfNeeded();
     const bounds = await control.boundingBox();
     assert.ok(bounds && bounds.x >= toolbarBounds.x && bounds.x + bounds.width <= toolbarBounds.x + toolbarBounds.width);
+  }
+}
+
+async function exerciseOverlappingLinks(page, fixture) {
+  const ui = documentUI(page);
+  const url = fixture + '?files';
+  await page.context().grantPermissions(['clipboard-read', 'clipboard-write'], {origin: new URL(url).origin});
+  const snapshot = () => ui.editor.evaluate(({editor}) => ({html: editor.getHTML(), json: editor.getJSON()}));
+
+  async function open(name, buffer) {
+    await loadFile(page, ui, {name, mimeType: 'application/octet-stream', buffer});
+    await ui.bar.getByText(name, {exact: true}).waitFor();
+  }
+
+  const html = [
+    '<p><code><a href="/one">One</a> <a href="/two" title="B &amp; C">Two</a></code></p>',
+    '<table><tbody><tr><th>Example</th></tr><tr><td>',
+    '<code><a href="/pipe">A | B</a><strong> &lt;tag&gt; </strong></code>',
+    '</td></tr></tbody></table>',
+  ].join('');
+  const math = [
+    'A [$x\\]$](/math-close) and [$\\left[1\\right]$](/math-balanced).',
+    '| Linked equation |\n| --- |\n| [$\\text{a\\|b}$](/math-table) |',
+  ].join('\n\n');
+  const cases = [
+    ['overlap.html', html, '/one', '/two', '/pipe'],
+    ['formulas.md', math, '/math-close', '/math-balanced', '/math-table'],
+  ];
+  for (const [name, source, ...links] of cases) {
+    await page.goto(url);
+    await open(name, Buffer.from(source));
+    for (const href of links) {
+      const linkedContent = ui.editor.locator(`a[href="${href}"] :is(code, [data-type="inline-math"])`);
+      assert.equal(await linkedContent.count(), 1);
+    }
+    const expected = await snapshot();
+    const saved = await saveAsFile(page, ui, 'saved-' + name, 'markdown');
+    await page.reload();
+    await open(saved.name, saved.buffer);
+    assert.deepEqual(await snapshot(), expected, name + ' changed after Markdown save and reopen');
+    assert.deepEqual((await saveAsFile(page, ui, 'resaved', 'markdown')).buffer, saved.buffer);
+
+    const field = page.getByRole('textbox', {name: 'Markdown source'});
+    await field.fill(saved.buffer.toString());
+    await field.press('ControlOrMeta+a');
+    await field.press('ControlOrMeta+c');
+    await page.getByRole('button', {name: 'New blank document'}).click();
+    await ui.editor.focus();
+    await page.keyboard.press('ControlOrMeta+v');
+    assert.deepEqual(await snapshot(), expected, name + ' changed when pasting the saved Markdown');
   }
 }
 
@@ -247,7 +373,9 @@ async function exerciseDesktopSave(page, fixture, artifactDir) {
   await dialog.getByLabel('Format').selectOption('json');
   const first = await download(page, () => dialog.getByRole('button', {name: 'Download', exact: true}).click());
   assert.equal(first.name, 'notes.json');
-  await ui.editor.press('End');
+  await dialog.waitFor({state: 'hidden'});
+  await ui.editor.click();
+  await page.keyboard.press('End');
   await page.keyboard.insertText(' Revised');
   await ui.dirty.waitFor();
   await ui.save.click();
@@ -394,7 +522,7 @@ async function exerciseExternalDocumentSaves(page, fixture) {
 
 export async function smokeDocumentFiles(browser, url, artifactDir) {
   const fixture = new URL('markdown-editor.html', url).href;
-  for (const test of [exerciseDownloads, exerciseMarkdownRoundTrip, exerciseDesktopSave, exerciseSaveDestination, exerciseHostSaves, exerciseExternalDocumentSaves]) {
+  for (const test of [exerciseDownloads, exerciseMarkdownRoundTrip, exerciseMixedDocumentRoundTrip, exerciseOverlappingLinks, exerciseDesktopSave, exerciseSaveDestination, exerciseHostSaves, exerciseExternalDocumentSaves]) {
     const page = await browser.newPage({acceptDownloads: true});
     page.setDefaultTimeout(10000);
     try {

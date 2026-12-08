@@ -30,9 +30,9 @@ export const EditorLink = Link.extend({
     if (!defaultValidate(href) || !isAllowedUri(href, {protocols, defaultProtocol, defaultValidate})) return content;
 
     const link = {type: 'link', attrs: {href, title: token.title ? decodeHtmlEntities(token.title) : null}};
-    // The same link covers text and images, including any URL inside the label.
+    // The same link covers text and inline atoms, including any URL inside the label.
     return content.map((node) => {
-      if (node.type !== 'text' && node.type !== 'image' && node.type !== 'inlineImage') return node;
+      if (node.type !== 'text' && node.type !== 'image' && node.type !== 'inlineImage' && node.type !== 'inlineMath') return node;
       return {...node, marks: [...(node.marks ?? []).filter(({type}) => type !== 'link'), link]};
     });
   },

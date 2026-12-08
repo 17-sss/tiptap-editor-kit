@@ -1,6 +1,8 @@
 import {BlockMath, InlineMath} from '@tiptap/extension-mathematics';
 import 'katex/dist/katex.min.css';
 
+import {renderMarkdownAtomLink} from '../markdown';
+
 const inlineDollar = /^\$(?![\s$])((?:\\[^\r\n]|[^\\$\r\n])+?)\$(?![\w$])/;
 const inlineParentheses = /^\\\(((?:\\[^\r\n]|[^\\\r\n])+?)\\\)/;
 const blockDollar = /^ {0,3}\$\$(?!\$)((?:\\[\s\S]|[^\\$])+?)\$\$[ \t]*(?=\n|$)/;
@@ -9,7 +11,7 @@ const blockBrackets = /^ {0,3}\\\[((?:\\[\s\S]|[^\\])+?)\\\][ \t]*(?=\n|$)/;
 export const EditorInlineMath = InlineMath.extend({
   addInputRules: () => [],
   // Explicit delimiters survive adjacent words and formulas when reopened.
-  renderMarkdown: (node) => `\\(${node.attrs?.latex ?? ''}\\)`,
+  renderMarkdown: (node) => renderMarkdownAtomLink(node, `\\(${node.attrs?.latex ?? ''}\\)`),
   markdownTokenizer: {
     name: 'inlineMath',
     level: 'inline',
