@@ -47,6 +47,16 @@ async function exerciseMarkdownRoundTrip(page, fixture) {
     `![Block sample](${image})`,
     '[Draft]',
     '> [!NOTE]\n> Keep the brackets.',
+    '\\# Not a heading',
+    '3\\. Not a list',
+    '\\-\\-\\-',
+    'One line\n\\=\\=\\=',
+    'Literal \\=\\=\\=not highlighted\\=\\=\\= next to ==real highlight==.',
+    'Literal money \\$x\\$ next to real math $y^2$ and `code $z$ [x]`.',
+    '\\$\\$not math\\$\\$',
+    '\\$$also not math$$',
+    'Keep www\\.example.com as text.',
+    '\\:::callout\nNot a callout\n\\:::',
     '\\[z^2\\]',
     callout,
     '```text\n\\[literal\\]\n```',
@@ -77,8 +87,17 @@ async function exerciseMarkdownRoundTrip(page, fixture) {
     assert.equal(await ui.editor.locator('[data-node="image"] img[alt="Block sample"]').count(), 1);
     await ui.editor.getByText('[Draft]', {exact: true}).waitFor();
     assert.match(await ui.editor.locator('blockquote').textContent(), /^\[!NOTE\]/);
+    for (const literal of ['# Not a heading', '3. Not a list', '---', '$$not math$$', '$$also not math$$', 'Keep www.example.com as text.']) {
+      await ui.editor.locator('p').getByText(literal, {exact: true}).waitFor();
+    }
+    assert.equal(await ui.editor.locator('hr, ol, a[href*="www.example.com"]').count(), 0);
+    assert.equal(await ui.editor.locator('mark').textContent(), 'real highlight');
+    assert.equal(await ui.editor.locator('p').filter({hasText: 'Not a callout'}).locator('br').count(), 0);
     assert.equal(await ui.editor.locator('[data-type="block-math"]').count(), 1);
     assert.equal(await ui.editor.locator('[data-type="block-math"]').getAttribute('data-latex'), 'z^2');
+    assert.equal(await ui.editor.locator('[data-type="inline-math"]').count(), 1);
+    assert.equal(await ui.editor.locator('[data-type="inline-math"]').getAttribute('data-latex'), 'y^2');
+    assert.equal(await ui.editor.locator('p code').textContent(), 'code $z$ [x]');
     assert.equal(await ui.editor.locator('pre code').textContent(), '\\[literal\\]');
     assert.equal(await calloutNode.textContent(), 'Plain callout text');
   }
@@ -106,6 +125,7 @@ async function exerciseMarkdownRoundTrip(page, fixture) {
   await verifyMarkdown();
   const expected = await snapshot();
   const savedFromFile = await saveAndReopen('from-file', expected);
+  assert.deepEqual(await saveAndReopen('from-reopened-file', expected), savedFromFile);
 
   await page.reload();
   await paste(markdown);

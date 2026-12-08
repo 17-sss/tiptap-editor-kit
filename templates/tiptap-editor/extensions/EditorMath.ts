@@ -29,7 +29,10 @@ export const EditorBlockMath = BlockMath.extend({
   markdownTokenizer: {
     name: 'blockMath',
     level: 'block',
-    start: (source) => source.search(/^ {0,3}(?:\$\$|\\\[)/m),
+    start(source) {
+      const boundary = source.search(/\n {0,3}(?:\$\$|\\\[)/);
+      return boundary === -1 ? -1 : boundary + 1;
+    },
     tokenize(source) {
       const match = blockBrackets.exec(source) ?? blockDollar.exec(source);
       if (!match || !match[1].trim()) return undefined;

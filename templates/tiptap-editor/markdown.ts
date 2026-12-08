@@ -3,6 +3,42 @@ import type {Editor, JSONContent} from '@tiptap/core';
 import '@tiptap/markdown';
 
 const markdownLink = /\[[^\]\r\n]+\][ \t]*(?:\(|\[)|^ {0,3}\[[^\]\r\n]+\]:|<(?:[a-z][a-z\d+.-]*:[^ <>]+|[^ <>@]+@[^ <>@]+)>/im;
+const blockTextMarker = /^( {0,3})(#{1,6}(?=[ \t]|$)|[-+](?=[ \t]|$)|-{2,}(?=[ \t]*$)|=+(?=[ \t]*$)|\d{1,9}[.)](?=[ \t]|$)|:::(?=[\w \t]|$))/gm;
+
+export function serializeMarkdownDocument(editor: Editor) {
+  if (!editor.markdown) throw new Error('Markdown is not enabled for this editor.');
+
+  const doc = editor.getJSON();
+  const source = JSON.stringify(doc);
+  let prefix = '\uE000';
+  while (source.includes(prefix)) prefix += '\uE000';
+
+  // Protect text before rendering, then insert entities after Tiptap's own escaping.
+  const protect = (character: string) => `${prefix}${character.charCodeAt(0)}\uE001`;
+  function escapeText(node: JSONContent, parentType?: string): JSONContent {
+    if (node.type === 'codeBlock' || node.marks?.some(({type}) => type === 'code')) return node;
+    if (node.type === 'text' && node.text) {
+      let text = node.text
+        .replace(/[$[|]/g, protect)
+        .replace(/==+/g, (match) => match.replace(/=/g, protect))
+        .replace(blockTextMarker, (_match, indent: string, marker: string) => {
+          if (/^\d/.test(marker)) return indent + marker.slice(0, -1) + protect(marker.slice(-1));
+          return indent + protect(marker[0]) + marker.slice(1);
+        });
+      if (parentType === 'heading') text = text.replace(/#+(?=[ \t]*$)/, (match) => protect('#') + match.slice(1));
+      if (!node.marks?.some(({type}) => type === 'link')) {
+        text = text.replace(/\b(?:https?:\/\/|www\.)|@(?=[\w-]+\.[a-z]{2,}\b)/gi, (match) => {
+          if (match === '@') return protect('@');
+          return match.replace(/[:.]/, protect);
+        });
+      }
+      return {...node, text};
+    }
+    return node.content ? {...node, content: node.content.map((child) => escapeText(child, node.type))} : node;
+  }
+
+  return editor.markdown.serialize(escapeText(doc)).replace(new RegExp(`${prefix}(\\d+)\uE001`, 'g'), '&#$1;');
+}
 
 export function hasMarkdownFormatting(document: JSONContent, source: string) {
   const explicitLink = markdownLink.test(source);

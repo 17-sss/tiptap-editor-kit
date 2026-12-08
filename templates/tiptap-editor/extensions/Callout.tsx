@@ -24,6 +24,14 @@ const calloutMarkdownSpec = createBlockMarkdownSpec({
 export const Callout = Node.create({
   name: TIPTAP_CALLOUT_NODE_NAME,
   ...calloutMarkdownSpec,
+  markdownTokenizer: {
+    ...calloutMarkdownSpec.markdownTokenizer,
+    start(source) {
+      // Marked passes the paragraph without its first character to block start hooks.
+      const boundary = source.indexOf(`\n:::${CALLOUT_MARKDOWN_NAME}`);
+      return boundary === -1 ? -1 : boundary + 1;
+    },
+  },
   group: 'block',
   content: 'block+',
   defining: true,
