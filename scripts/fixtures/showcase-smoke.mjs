@@ -56,6 +56,15 @@ export async function smokeShowcase(browser, url, artifactDir) {
 
     await page.getByRole('button', {name: 'New document'}).click();
     await editor.getByRole('heading', {name: 'Full editor sample'}).waitFor({state: 'detached'});
+    await page.getByRole('button', {name: 'View only', exact: true}).click();
+    const placeholder = page.locator('.tiptap-editor-placeholder');
+    const themeToggle = page.locator('.tiptap-editor-theme-toggle');
+    await placeholder.waitFor();
+    const placeholderBox = await placeholder.boundingBox();
+    const toggleBox = await themeToggle.boundingBox();
+    assert.ok(placeholderBox && toggleBox && toggleBox.y + toggleBox.height < placeholderBox.y,
+      'view-only theme toggle overlaps the empty-state placeholder');
+    await page.getByRole('button', {name: 'Edit', exact: true}).click();
     await load.click();
     await editor.getByRole('heading', {name: 'Full editor sample'}).waitFor();
     assert.equal(await editor.locator('code.language-java').count(), 1);

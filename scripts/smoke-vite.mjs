@@ -625,23 +625,37 @@ function smokeWithPlaywright(url) {
       throw new Error('formatting controls should be disabled when editable is false');
     }
     const themeToggle = root.locator('.tiptap-editor-theme-toggle');
-    const themePosition = () => themeToggle.evaluate((button) => {
-      const box = button.getBoundingClientRect();
-      const editorBox = button.closest('.tiptap-editor-root').getBoundingClientRect();
-      return {top: box.top - editorBox.top, right: editorBox.right - box.right};
-    });
-    const assertThemePosition = async (expected) => {
-      const actual = await themePosition();
-      if (Math.abs(actual.top - expected.top) > 0.5 || Math.abs(actual.right - expected.right) > 0.5) {
-        throw new Error('Theme toggle moved between editing and view-only: ' + JSON.stringify({expected, actual}));
+    const contentStart = () => editor.evaluate((prose) =>
+      prose.getBoundingClientRect().top - prose.closest('.tiptap-editor-root').getBoundingClientRect().top +
+      parseFloat(getComputedStyle(prose).paddingBlockStart));
+    const assertViewOnlyLayout = async (previousContentStart) => {
+      await root.locator('.tiptap-editor-toolbar-frame').waitFor({state: 'detached'});
+      const layout = await themeToggle.evaluate((button) => {
+        const surface = button.closest('.tiptap-editor-content-box');
+        const prose = surface.querySelector('.ProseMirror');
+        const buttonBox = button.getBoundingClientRect();
+        const proseBox = prose.getBoundingClientRect();
+        const style = getComputedStyle(prose);
+        const contentRight = proseBox.right - parseFloat(style.paddingInlineEnd);
+        const contentTop = proseBox.top + parseFloat(style.paddingBlockStart);
+        return {
+          rightAligned: Math.abs(buttonBox.right - contentRight) < 0.5,
+          topAligned: Math.abs(buttonBox.top - proseBox.top - parseFloat(style.paddingInlineStart)) < 0.5,
+          clearsContent: buttonBox.bottom < contentTop,
+        };
+      });
+      if (!layout.rightAligned || !layout.topAligned || !layout.clearsContent ||
+          await contentStart() >= previousContentStart) {
+        throw new Error('View-only theme toggle must fit the content padding without a toolbar row: ' + JSON.stringify(layout));
       }
     };
-    const themePositionDesktop = await themePosition();
+    const readOnlyContentStart = await contentStart();
     await page.getByTestId('view-only-toggle').click();
     await page.getByTestId('editable-toggle').click();
     await page.locator('.tiptap-editor-toolbar').waitFor({ state: 'detached', timeout: 5000 });
     await themeToggle.waitFor({ state: 'visible', timeout: 5000 });
-    await assertThemePosition(themePositionDesktop);
+    await assertViewOnlyLayout(readOnlyContentStart);
+    if (artifactDir) await root.screenshot({path: artifactDir + '/theme-view-only-desktop.png'});
     if (!(await languageTrigger.isDisabled()) || !(await codeCopy.isEnabled()) ||
         await page.getByTestId('html-output').textContent() !== readOnlyHtml) {
       throw new Error('viewOnly must keep the language and document unchanged without disabling copy');
@@ -847,13 +861,14 @@ function smokeWithPlaywright(url) {
     }
     await page.getByTestId('locale-toggle').click();
 
-    const themePositionNarrow = await themePosition();
+    const narrowContentStart = await contentStart();
     if (artifactDir) await root.screenshot({path: artifactDir + '/theme-editable-320.png'});
     await page.getByTestId('view-only-toggle').click();
     await toolbar.waitFor({state: 'detached'});
-    await assertThemePosition(themePositionNarrow);
+    await assertViewOnlyLayout(narrowContentStart);
     if (artifactDir) await root.screenshot({path: artifactDir + '/theme-view-only-320.png'});
-    await themeToggle.click();
+    await themeToggle.focus();
+    await themeToggle.press('Enter');
     await page.locator('.tiptap-editor-root[data-theme="light"]').waitFor();
     await themeToggle.click();
     await page.locator('.tiptap-editor-root[data-theme="dark"]').waitFor();

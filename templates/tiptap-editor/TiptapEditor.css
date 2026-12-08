@@ -44,10 +44,6 @@
   color: var(--tiptap-fg, #e0e0e0);
 }
 
-.tiptap-editor-toolbar-frame--view-only {
-  background: var(--tiptap-content-bg, #1a1a1a);
-}
-
 .tiptap-editor-toolbar {
   display: flex;
   flex: 1 1 0;
@@ -520,10 +516,23 @@
 }
 
 .tiptap-editor-content-box {
+  --tiptap-editor-content-padding: calc(1.5rem * var(--tiptap-editor-spacing-scale));
   position: relative;
   border: calc(1px * var(--tiptap-editor-component-scale)) solid var(--tiptap-border, #404040);
   border-radius: 0 0 var(--tiptap-editor-panel-radius) var(--tiptap-editor-panel-radius);
   background: var(--tiptap-content-bg, #1a1a1a);
+}
+
+.tiptap-editor-content-box--view-only {
+  --tiptap-editor-content-top: calc(var(--tiptap-editor-content-padding) + var(--tiptap-editor-control-size) + var(--tiptap-editor-control-gap));
+  border-radius: var(--tiptap-editor-panel-radius);
+}
+
+.tiptap-editor-content-box--view-only > .tiptap-editor-theme-toggle {
+  position: absolute;
+  inset-block-start: var(--tiptap-editor-content-padding);
+  inset-inline-end: var(--tiptap-editor-content-padding);
+  z-index: 1;
 }
 
 .tiptap-editor-toolbar-frame + .tiptap-editor-content-box {
@@ -544,7 +553,8 @@
 
 .tiptap-editor-content .ProseMirror {
   min-height: var(--tiptap-min-height, calc(25rem * var(--tiptap-editor-component-scale)));
-  padding: calc(1.5rem * var(--tiptap-editor-spacing-scale));
+  padding: var(--tiptap-editor-content-padding);
+  padding-block-start: var(--tiptap-editor-content-top, var(--tiptap-editor-content-padding));
   outline: 0;
   caret-color: var(--tiptap-fg, #e0e0e0);
   position: relative;
@@ -892,9 +902,8 @@
 
 .tiptap-editor-placeholder {
   position: absolute;
-  top: calc(1.5rem * var(--tiptap-editor-spacing-scale));
-  left: calc(1.5rem * var(--tiptap-editor-spacing-scale));
-  right: calc(1.5rem * var(--tiptap-editor-spacing-scale));
+  inset-block-start: var(--tiptap-editor-content-top, var(--tiptap-editor-content-padding));
+  inset-inline: var(--tiptap-editor-content-padding);
   color: var(--tiptap-muted-fg, #b0b0b0);
   pointer-events: none;
   user-select: none;
