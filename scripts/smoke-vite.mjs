@@ -95,6 +95,7 @@ function smokeWithPlaywright(url) {
     import { smokeMarkdown } from ${JSON.stringify(pathToFileURL(path.join(repoRoot, 'scripts', 'fixtures', 'markdown-smoke.mjs')).href)};
     import { smokeDocumentFiles } from ${JSON.stringify(pathToFileURL(path.join(repoRoot, 'scripts', 'fixtures', 'document-files-smoke.mjs')).href)};
     import { smokeMobileToolbar } from ${JSON.stringify(pathToFileURL(path.join(repoRoot, 'scripts', 'fixtures', 'mobile-toolbar-smoke.mjs')).href)};
+    import { smokeCodeTheme } from ${JSON.stringify(pathToFileURL(path.join(repoRoot, 'scripts', 'fixtures', 'code-theme-smoke.mjs')).href)};
     const artifactDir = ${JSON.stringify(smokeArtifactDir)};
     const browser = await chromium.launch({ headless: true });
     const page = await browser.newPage({ viewport: { width: 1280, height: 900 } });
@@ -979,6 +980,7 @@ function smokeWithPlaywright(url) {
     await smokeMarkdown(browser, ${JSON.stringify(url)}, artifactDir);
     await smokeDocumentFiles(browser, ${JSON.stringify(url)}, artifactDir);
     await smokeMobileToolbar(browser, ${JSON.stringify(url)}, artifactDir);
+    await smokeCodeTheme(browser, ${JSON.stringify(url)}, artifactDir);
     await browser.close();
   `;
   const result = spawnSync(process.execPath, ['--input-type=module', '-e', script], {

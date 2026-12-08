@@ -1,0 +1,123 @@
+/*!
+ * GitHub Light and GitHub Dark adapted from Highlight.js, maintained by @Hirse.
+ * https://github.com/highlightjs/highlight.js/tree/main/src/styles
+ * Some colors are adjusted for contrast in small code text.
+ *
+ * BSD 3-Clause License
+ * Copyright (c) 2006, Ivan Sagalaev.
+ * All rights reserved.
+ *
+ * Redistribution and use in source and binary forms, with or without
+ * modification, are permitted provided that the following conditions are met:
+ *
+ * * Redistributions of source code must retain the above copyright notice, this
+ *   list of conditions and the following disclaimer.
+ * * Redistributions in binary form must reproduce the above copyright notice,
+ *   this list of conditions and the following disclaimer in the documentation
+ *   and/or other materials provided with the distribution.
+ * * Neither the name of the copyright holder nor the names of its
+ *   contributors may be used to endorse or promote products derived from
+ *   this software without specific prior written permission.
+ *
+ * THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS "AS IS"
+ * AND ANY EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT LIMITED TO, THE
+ * IMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS FOR A PARTICULAR PURPOSE ARE
+ * DISCLAIMED. IN NO EVENT SHALL THE COPYRIGHT HOLDER OR CONTRIBUTORS BE LIABLE
+ * FOR ANY DIRECT, INDIRECT, INCIDENTAL, SPECIAL, EXEMPLARY, OR CONSEQUENTIAL
+ * DAMAGES (INCLUDING, BUT NOT LIMITED TO, PROCUREMENT OF SUBSTITUTE GOODS OR
+ * SERVICES; LOSS OF USE, DATA, OR PROFITS; OR BUSINESS INTERRUPTION) HOWEVER
+ * CAUSED AND ON ANY THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY,
+ * OR TORT (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE
+ * OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
+ */
+
+.tiptap-editor-root {
+  --tiptap-syntax-bg: #0d1117;
+  --tiptap-syntax-fg: #c9d1d9;
+  --tiptap-syntax-keyword: #ff7b72;
+  --tiptap-syntax-entity: #d2a8ff;
+  --tiptap-syntax-constant: #79c0ff;
+  --tiptap-syntax-string: #a5d6ff;
+  --tiptap-syntax-builtin: #ffa657;
+  --tiptap-syntax-comment: #8b949e;
+  --tiptap-syntax-tag: #7ee787;
+  --tiptap-syntax-heading: #58a6ff;
+  --tiptap-syntax-bullet: #f2cc60;
+  --tiptap-syntax-addition: #aff5b4;
+  --tiptap-syntax-addition-bg: #033a16;
+  --tiptap-syntax-deletion: #ffdcd7;
+  --tiptap-syntax-deletion-bg: #67060c;
+}
+
+.tiptap-editor-root[data-theme="light"] {
+  --tiptap-syntax-bg: #ffffff;
+  --tiptap-syntax-fg: #24292e;
+  --tiptap-syntax-keyword: #d73a49;
+  --tiptap-syntax-entity: #6f42c1;
+  --tiptap-syntax-constant: #005cc5;
+  --tiptap-syntax-string: #032f62;
+  --tiptap-syntax-builtin: #a94305;
+  --tiptap-syntax-comment: #6a737d;
+  --tiptap-syntax-tag: #22863a;
+  --tiptap-syntax-heading: #005cc5;
+  --tiptap-syntax-bullet: #735c0f;
+  --tiptap-syntax-addition: #22863a;
+  --tiptap-syntax-addition-bg: #f0fff4;
+  --tiptap-syntax-deletion: #b31d28;
+  --tiptap-syntax-deletion-bg: #ffeef0;
+}
+
+.tiptap-editor-content pre:is([data-copy-enabled="true"], .tiptap-mermaid-source) {
+  background: var(--tiptap-syntax-bg);
+}
+
+.tiptap-editor-content pre:is([data-copy-enabled="true"], .tiptap-mermaid-source) code {
+  color: var(--tiptap-syntax-fg);
+  caret-color: currentColor;
+}
+
+.tiptap-editor-content pre code :is(.hljs-doctag, .hljs-keyword, .hljs-template-tag, .hljs-template-variable, .hljs-type, .hljs-variable.language_) {
+  color: var(--tiptap-syntax-keyword);
+}
+.tiptap-editor-content pre code .hljs-title {
+  color: var(--tiptap-syntax-entity);
+}
+.tiptap-editor-content pre code :is(.hljs-attr, .hljs-attribute, .hljs-literal, .hljs-meta, .hljs-number, .hljs-operator, .hljs-variable:not(.language_), .hljs-selector-attr, .hljs-selector-class, .hljs-selector-id) {
+  color: var(--tiptap-syntax-constant);
+}
+.tiptap-editor-content pre code :is(.hljs-regexp, .hljs-string) {
+  color: var(--tiptap-syntax-string);
+}
+.tiptap-editor-content pre code :is(.hljs-built_in, .hljs-symbol) {
+  color: var(--tiptap-syntax-builtin);
+}
+.tiptap-editor-content pre code :is(.hljs-comment, .hljs-code, .hljs-formula) {
+  color: var(--tiptap-syntax-comment);
+}
+.tiptap-editor-content pre code :is(.hljs-name, .hljs-quote, .hljs-selector-tag, .hljs-selector-pseudo) {
+  color: var(--tiptap-syntax-tag);
+}
+.tiptap-editor-content pre code :is(.hljs-subst, .hljs-emphasis, .hljs-strong) {
+  color: var(--tiptap-syntax-fg);
+}
+.tiptap-editor-content pre code .hljs-section {
+  color: var(--tiptap-syntax-heading);
+  font-weight: bold;
+}
+.tiptap-editor-content pre code .hljs-bullet {
+  color: var(--tiptap-syntax-bullet);
+}
+.tiptap-editor-content pre code .hljs-emphasis {
+  font-style: italic;
+}
+.tiptap-editor-content pre code .hljs-strong {
+  font-weight: bold;
+}
+.tiptap-editor-content pre code .hljs-addition {
+  color: var(--tiptap-syntax-addition);
+  background-color: var(--tiptap-syntax-addition-bg);
+}
+.tiptap-editor-content pre code .hljs-deletion {
+  color: var(--tiptap-syntax-deletion);
+  background-color: var(--tiptap-syntax-deletion-bg);
+}

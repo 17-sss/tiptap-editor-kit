@@ -1,3 +1,5 @@
+@import "./TiptapEditorCodeTheme.css";
+
 .tiptap-editor-root,
 .tiptap-editor-root * {
   box-sizing: border-box;
@@ -1430,34 +1432,6 @@
 .tiptap-editor-content .tiptap-mermaid-source code {
   padding-top: calc(0.625rem * var(--tiptap-editor-spacing-scale));
 }
-
-.tiptap-editor-content .hljs-comment,
-.tiptap-editor-content .hljs-quote { color: var(--tiptap-syntax-comment, #6b7280); }
-.tiptap-editor-content .hljs-variable,
-.tiptap-editor-content .hljs-template-variable,
-.tiptap-editor-content .hljs-attribute,
-.tiptap-editor-content .hljs-tag,
-.tiptap-editor-content .hljs-regexp,
-.tiptap-editor-content .hljs-link,
-.tiptap-editor-content .hljs-name,
-.tiptap-editor-content .hljs-selector-id,
-.tiptap-editor-content .hljs-selector-class { color: var(--tiptap-syntax-tag, #f87171); }
-.tiptap-editor-content .hljs-number,
-.tiptap-editor-content .hljs-meta,
-.tiptap-editor-content .hljs-built_in,
-.tiptap-editor-content .hljs-builtin-name,
-.tiptap-editor-content .hljs-literal,
-.tiptap-editor-content .hljs-type,
-.tiptap-editor-content .hljs-params { color: var(--tiptap-syntax-number, #fb923c); }
-.tiptap-editor-content .hljs-string,
-.tiptap-editor-content .hljs-symbol,
-.tiptap-editor-content .hljs-bullet { color: var(--tiptap-syntax-string, #4ade80); }
-.tiptap-editor-content .hljs-title,
-.tiptap-editor-content .hljs-section { color: var(--tiptap-syntax-title, #facc15); }
-.tiptap-editor-content .hljs-keyword,
-.tiptap-editor-content .hljs-selector-tag { color: var(--tiptap-syntax-keyword, #60a5fa); }
-.tiptap-editor-content .hljs-emphasis { font-style: italic; }
-.tiptap-editor-content .hljs-strong { font-weight: 700; }
 
 .tiptap-editor-content blockquote {
   position: relative;
