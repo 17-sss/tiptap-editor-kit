@@ -97,6 +97,7 @@ Enable `documentToolbar` to show **Open**, **Save**, and **Save as** after undo 
 ```
 
 - `onSave` and `onSaveAs` override their corresponding local actions independently. Each receives `{fileName, format, markdown, html, json}` for the same document revision. Return a promise for asynchronous saves. A rejected save leaves the document marked as unsaved. `onChange` continues to report HTML and JSON as you edit.
+- An external `editor` without the Markdown extension supports HTML and JSON file actions. Its save callbacks receive `markdown: null`.
 - Without a handler, the first **Save** and each **Save as** ask for a name and format, then open the browser's destination picker when available. If the picker is unavailable or blocked, the editor asks the user to download a copy explicitly. Later saves can reuse a chosen destination. Opening a file does not grant write access to it.
 - Use Tiptap JSON to reopen a document without losing editor-specific formatting. Markdown cannot represent every rich-text feature. HTML includes static MathML and can be opened without the editor or a CDN; external images are not bundled.
 

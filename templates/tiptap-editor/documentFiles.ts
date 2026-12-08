@@ -13,10 +13,17 @@ export const DOCUMENT_FILE_TYPES = {
   html: {extension: '.html', accept: ['.html', '.htm'], mime: 'text/html'},
 } as const;
 
-export const DOCUMENT_FILE_ACCEPT = Object.values(DOCUMENT_FILE_TYPES).flatMap(({accept}) => [...accept]).join(',');
 export const MAX_DOCUMENT_FILE_SIZE = 32 * 1024 * 1024;
 
 const documentFormats = Object.keys(DOCUMENT_FILE_TYPES) as TiptapDocumentFormat[];
+
+export function getDocumentFileAccept(markdownEnabled: boolean) {
+  return documentFormats
+    .filter((format) => format !== 'markdown' || markdownEnabled)
+    .flatMap((format) => DOCUMENT_FILE_TYPES[format].accept)
+    .join(',');
+}
+
 const sanitization = {
   USE_PROFILES: {html: true},
   ADD_TAGS: ['callout', 'emphasize-box'],
@@ -55,7 +62,7 @@ export class DocumentReadError extends Error {
 
 export async function readDocumentFile(editor: Editor, file: File) {
   const format = getDocumentFileFormat(file.name);
-  if (!format) throw new DocumentReadError('unsupported');
+  if (!format || (format === 'markdown' && !editor.markdown)) throw new DocumentReadError('unsupported');
   if (file.size > MAX_DOCUMENT_FILE_SIZE) throw new DocumentReadError('oversized');
   const source = new TextDecoder('utf-8', {fatal: true}).decode(await file.arrayBuffer());
   return {format, content: parseDocumentFile(editor, format, source)};

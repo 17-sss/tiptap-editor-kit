@@ -356,9 +356,45 @@ async function exerciseHostSaves(page, fixture) {
   assert.deepEqual(downloads, []);
 }
 
+async function exerciseExternalDocumentSaves(page, fixture) {
+  const html = {name: 'external.html', mimeType: 'text/html', buffer: Buffer.from('<p>Imported external document</p>')};
+  const ui = documentUI(page);
+  const result = page.getByTestId('document-host-save');
+  await page.goto(fixture + '?external&host');
+  await ui.editor.getByText('External document', {exact: true}).waitFor();
+  await loadFile(page, ui, html);
+  await ui.bar.getByText(html.name, {exact: true}).waitFor();
+  for (const [action, button] of [['save', ui.save], ['saveAs', ui.saveAsButton]]) {
+    await button.click();
+    await page.waitForFunction((expected) => {
+      const payload = document.querySelector('[data-testid="document-host-save"]')?.textContent;
+      return payload && JSON.parse(payload).action === expected;
+    }, action);
+    const {data} = JSON.parse(await result.textContent());
+    assert.equal(data.format, 'html');
+    assert.equal(data.markdown, null);
+    assert.match(data.html, /Imported external document/);
+    assert.equal(data.json.content[0].content[0].text, 'Imported external document');
+    await ui.bar.and(page.locator('[aria-busy="false"]')).waitFor();
+  }
+
+  await page.goto(fixture + '?external');
+  await ui.editor.getByText('External document', {exact: true}).waitFor();
+  await loadFile(page, ui, html);
+  await ui.bar.getByText(html.name, {exact: true}).waitFor();
+  await ui.saveAs();
+  const dialog = page.getByRole('dialog', {name: 'Save as'});
+  const format = dialog.getByLabel('Format');
+  assert.deepEqual(await format.locator('option').evaluateAll((options) => options.map((option) => option.value)), ['json', 'html']);
+  assert.equal(await format.inputValue(), 'html');
+  const saved = await download(page, () => dialog.getByRole('button', {name: 'Download', exact: true}).click());
+  assert.equal(saved.name, html.name);
+  assert.match(saved.buffer.toString(), /Imported external document/);
+}
+
 export async function smokeDocumentFiles(browser, url, artifactDir) {
   const fixture = new URL('markdown-editor.html', url).href;
-  for (const test of [exerciseDownloads, exerciseMarkdownRoundTrip, exerciseDesktopSave, exerciseSaveDestination, exerciseHostSaves]) {
+  for (const test of [exerciseDownloads, exerciseMarkdownRoundTrip, exerciseDesktopSave, exerciseSaveDestination, exerciseHostSaves, exerciseExternalDocumentSaves]) {
     const page = await browser.newPage({acceptDownloads: true});
     page.setDefaultTimeout(10000);
     try {

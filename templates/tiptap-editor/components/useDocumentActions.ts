@@ -41,7 +41,8 @@ export function useDocumentActions({editor, disabled, documentKey, documentName,
   const [savePickerBlocked, setSavePickerBlocked] = useState(false);
   const canChooseLocation = !savePickerBlocked && canPickSaveDocumentFile();
   const name = location?.fileName ?? documentName ?? untitled;
-  const format = location?.format ?? getDocumentFileFormat(name) ?? 'json';
+  const preferredFormat = location?.format ?? getDocumentFileFormat(name) ?? 'json';
+  const format = preferredFormat === 'markdown' && !editor.markdown ? 'json' : preferredFormat;
 
   useEffect(() => {
     savedDoc.current = editor.state.doc;
@@ -132,7 +133,7 @@ export function useDocumentActions({editor, disabled, documentKey, documentName,
         await handler({
           fileName: target.fileName,
           format: target.format,
-          markdown: serializeDocumentFile(editor, 'markdown', target.fileName),
+          markdown: editor.markdown ? serializeDocumentFile(editor, 'markdown', target.fileName) : null,
           html: serializeDocumentFile(editor, 'html', target.fileName),
           json: editor.getJSON(),
         });

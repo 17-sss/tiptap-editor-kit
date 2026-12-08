@@ -1,7 +1,7 @@
 import {useEffect, type ReactNode} from 'react';
 import type {Editor, JSONContent} from '@tiptap/core';
 
-import {DOCUMENT_FILE_ACCEPT, type TiptapDocumentFormat} from '../documentFiles';
+import {getDocumentFileAccept, type TiptapDocumentFormat} from '../documentFiles';
 import {DocumentOpenIcon, DocumentSaveAsIcon, DocumentSaveIcon} from '../icons/DocumentFileIcons';
 import {useTiptapTranslation} from '../labels';
 import type {TiptapEditorProps} from '../types';
@@ -20,6 +20,7 @@ interface DocumentToolbarProps extends Pick<TiptapEditorProps, 'documentKey' | '
 export function DocumentToolbar({portalContainer, children, ...options}: DocumentToolbarProps) {
   const {labels: {document: labels, dialog}, t} = useTiptapTranslation();
   const actions = useDocumentActions({...options, untitled: labels.untitled});
+  const markdownEnabled = Boolean(options.editor.markdown);
   const disabled = options.disabled || actions.busy;
   const error = actions.notice === 'openFailed' || actions.notice === 'saveFailed' || actions.notice === 'unsupported' || actions.notice === 'oversized';
   const restoreFocus = () => options.editor.commands.focus();
@@ -40,7 +41,7 @@ export function DocumentToolbar({portalContainer, children, ...options}: Documen
       <input
         hidden
         type="file"
-        accept={DOCUMENT_FILE_ACCEPT}
+        accept={getDocumentFileAccept(markdownEnabled)}
         ref={actions.inputRef}
         aria-label={labels.open}
         onChange={(event) => {
@@ -106,7 +107,7 @@ export function DocumentToolbar({portalContainer, children, ...options}: Documen
                 const format = event.target.value as TiptapDocumentFormat;
                 actions.setSaveForm((current) => current && {...current, format});
               }}>
-                <option value="markdown">Markdown (.md)</option>
+                {markdownEnabled ? <option value="markdown">Markdown (.md)</option> : null}
                 <option value="json">Tiptap JSON (.json)</option>
                 <option value="html">HTML (.html)</option>
               </select>

@@ -11,7 +11,7 @@ export type {TiptapDocumentFormat} from './documentFiles';
 export interface TiptapDocumentSaveData {
   fileName: string;
   format: TiptapDocumentFormat;
-  markdown: string;
+  markdown: string | null;
   html: string;
   json: JSONContent;
 }

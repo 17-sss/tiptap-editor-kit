@@ -1,5 +1,7 @@
 import {useState, type ComponentProps} from 'react';
 import {createRoot} from 'react-dom/client';
+import {useEditor} from '@tiptap/react';
+import {StarterKit} from '@tiptap/starter-kit';
 
 import {TiptapEditor, type TiptapDocumentSaveData, type TiptapEditorChangePayload, type TiptapEditorContentType} from './components/TiptapEditor';
 import './components/TiptapEditor/TiptapEditor.css';
@@ -70,4 +72,26 @@ function MarkdownFixture() {
   );
 }
 
-createRoot(document.getElementById('root')!).render(<MarkdownFixture />);
+function ExternalDocumentFixture() {
+  const host = new URLSearchParams(window.location.search).has('host');
+  const editor = useEditor({immediatelyRender: false, extensions: [StarterKit], content: '<p>External document</p>', injectCSS: false});
+  const [hostResult, setHostResult] = useState<{action: 'save' | 'saveAs'; data: TiptapDocumentSaveData}>();
+
+  return (
+    <main>
+      {editor ? (
+        <TiptapEditor
+          editor={editor}
+          locale="en"
+          documentToolbar
+          onSave={host ? (data) => setHostResult({action: 'save', data}) : undefined}
+          onSaveAs={host ? (data) => setHostResult({action: 'saveAs', data}) : undefined}
+        />
+      ) : null}
+      <output data-testid="document-host-save" hidden>{hostResult && JSON.stringify(hostResult)}</output>
+    </main>
+  );
+}
+
+const external = new URLSearchParams(window.location.search).has('external');
+createRoot(document.getElementById('root')!).render(external ? <ExternalDocumentFixture /> : <MarkdownFixture />);
