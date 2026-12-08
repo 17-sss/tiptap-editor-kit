@@ -45,6 +45,10 @@ async function exerciseMarkdownRoundTrip(page, fixture) {
     '# Markdown parity',
     `Before ![Inline sample](${image} "Inline title") after.`,
     `![Block sample](${image})`,
+    `Before [https://example.org ![Linked sample \\]](${image} "Image title")](</target path> "Link \\"title\\"") after.`,
+    `[![Linked only](${image})](/standalone)`,
+    `[Photo: ![Linked with label](${image}) continued](/mixed)`,
+    `| Linked image | Literal pipe |\n| --- | --- |\n| [![Table sample](${image})](/table) | A \\| B |`,
     '[Draft]',
     '> [!NOTE]\n> Keep the brackets.',
     '\\# Not a heading',
@@ -85,6 +89,15 @@ async function exerciseMarkdownRoundTrip(page, fixture) {
     assert.equal(await inlineImage.getAttribute('title'), 'Inline title');
     assert.equal(await inlineImage.locator('..').textContent(), 'Before  after.');
     assert.equal(await ui.editor.locator('[data-node="image"] img[alt="Block sample"]').count(), 1);
+    const linkedImage = ui.editor.locator('p > a[href="/target path"] > img');
+    assert.equal(await linkedImage.getAttribute('title'), 'Image title');
+    assert.equal(await linkedImage.getAttribute('alt'), 'Linked sample ]');
+    assert.equal(await linkedImage.locator('..').getAttribute('title'), 'Link "title"');
+    assert.equal(await linkedImage.locator('..').textContent(), 'https://example.org ');
+    assert.equal(await ui.editor.locator('p > a[href="/standalone"] > img[alt="Linked only"]').count(), 1);
+    assert.equal(await ui.editor.locator('a[href="/mixed"]').textContent(), 'Photo:  continued');
+    assert.equal(await ui.editor.locator('td a[href="/table"] > img[alt="Table sample"]').count(), 1);
+    await ui.editor.getByText('A | B', {exact: true}).waitFor();
     await ui.editor.getByText('[Draft]', {exact: true}).waitFor();
     assert.match(await ui.editor.locator('blockquote').textContent(), /^\[!NOTE\]/);
     for (const literal of ['# Not a heading', '3. Not a list', '---', '$$not math$$', '$$also not math$$', 'Keep www.example.com as text.']) {

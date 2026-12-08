@@ -3,7 +3,6 @@ import {useCallback, useEffect, useRef, useState} from 'react';
 import type {EditorEvents, JSONContent} from '@tiptap/core';
 import {Highlight} from '@tiptap/extension-highlight';
 import {HorizontalRule} from '@tiptap/extension-horizontal-rule';
-import {Link} from '@tiptap/extension-link';
 import {TaskItem, TaskList} from '@tiptap/extension-list';
 import {Subscript} from '@tiptap/extension-subscript';
 import {Superscript} from '@tiptap/extension-superscript';
@@ -25,6 +24,7 @@ import {AlignableImage, InlineImage} from './extensions/AlignableImage';
 import {AlignableTableView} from './extensions/AlignableTableView';
 import {Callout, TIPTAP_CALLOUT_NODE_NAME} from './extensions/Callout';
 import {CodeBlockWithCopy} from './extensions/CodeBlockWithCopy';
+import {EditorLink} from './extensions/EditorLink';
 import {EditorMarkdown} from './extensions/EditorMarkdown';
 import {EditorBlockMath, EditorInlineMath} from './extensions/EditorMath';
 import {PasteMarkdown} from './extensions/PasteMarkdown';
@@ -178,7 +178,7 @@ const tiptapEditorExtensions = [
     tabSize: 2,
   }),
 
-  Link.configure({
+  EditorLink.configure({
     openOnClick: true,
     autolink: true,
     linkOnPaste: true,
@@ -293,7 +293,7 @@ export function useTiptapEditor({
     shouldRerenderOnTransaction: false,
     injectCSS: false,
     // PasteMarkdown owns formatting shortcuts; keep URL detection on paste.
-    enablePasteRules: [Link],
+    enablePasteRules: [EditorLink],
     autofocus,
     editable,
     extensions: tiptapEditorExtensions,

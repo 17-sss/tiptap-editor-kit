@@ -1,9 +1,16 @@
-import type {Editor, JSONContent} from '@tiptap/core';
+import {encodeHtmlEntities, type Editor, type JSONContent} from '@tiptap/core';
 
 import '@tiptap/markdown';
 
 const markdownLink = /\[[^\]\r\n]+\][ \t]*(?:\(|\[)|^ {0,3}\[[^\]\r\n]+\]:|<(?:[a-z][a-z\d+.-]*:[^ <>]+|[^ <>@]+@[^ <>@]+)>/im;
 const blockTextMarker = /^( {0,3})(#{1,6}(?=[ \t]|$)|[-+](?=[ \t]|$)|-{2,}(?=[ \t]*$)|=+(?=[ \t]*$)|\d{1,9}[.)](?=[ \t]|$)|:::(?=[\w \t]|$))/gm;
+
+export function renderMarkdownDestination(url: string, title?: string | null) {
+  const destination = encodeHtmlEntities(url).replace(/\|/g, '&#124;').replace(/\\/g, '\\\\');
+  const href = /\s/.test(destination) ? `<${destination}>` : destination.replace(/[()]/g, '\\$&');
+  const label = title && encodeHtmlEntities(title).replace(/\|/g, '&#124;').replace(/[\\"]/g, '\\$&');
+  return label ? `${href} "${label}"` : href;
+}
 
 export function serializeMarkdownDocument(editor: Editor) {
   if (!editor.markdown) throw new Error('Markdown is not enabled for this editor.');
@@ -26,7 +33,10 @@ export function serializeMarkdownDocument(editor: Editor) {
           return indent + protect(marker[0]) + marker.slice(1);
         });
       if (parentType === 'heading') text = text.replace(/#+(?=[ \t]*$)/, (match) => protect('#') + match.slice(1));
-      if (!node.marks?.some(({type}) => type === 'link')) {
+      if (node.marks?.some(({type}) => type === 'link')) {
+        // Tiptap splits a link around an image. Keep the label's edge spaces in the link.
+        text = text.replace(/^[ \t]+|[ \t]+$/g, (spaces) => spaces.replace(/./g, protect));
+      } else {
         text = text.replace(/\b(?:https?:\/\/|www\.)|@(?=[\w-]+\.[a-z]{2,}\b)/gi, (match) => {
           if (match === '@') return protect('@');
           return match.replace(/[:.]/, protect);

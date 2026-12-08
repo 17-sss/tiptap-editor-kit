@@ -1,6 +1,30 @@
-import {mergeAttributes, ResizableNodeView} from '@tiptap/core';
+import {decodeHtmlEntities, encodeHtmlEntities, mergeAttributes, ResizableNodeView} from '@tiptap/core';
 import {Image} from '@tiptap/extension-image';
 import type {Node as ProseMirrorNode} from '@tiptap/pm/model';
+
+import {isSafeHref} from '../functions';
+import {renderMarkdownDestination} from '../markdown';
+
+const MarkdownImage = Image.extend({
+  parseMarkdown(token, helpers) {
+    return helpers.createNode('image', {
+      src: decodeHtmlEntities(token.href ?? ''),
+      alt: decodeHtmlEntities(token.text ?? ''),
+      title: token.title ? decodeHtmlEntities(token.title) : null,
+    });
+  },
+
+  renderMarkdown(node) {
+    const {src = '', alt, title} = node.attrs ?? {};
+    const label = encodeHtmlEntities(alt ?? '').replace(/[\[\]\\|]/g, (character) => `&#${character.charCodeAt(0)};`);
+    const image = `![${label}](${renderMarkdownDestination(src ?? '', title)})`;
+    const link = node.marks?.find(({type}) => type === 'link');
+    const href = link?.attrs?.href;
+    return typeof href === 'string' && isSafeHref(href)
+      ? `[${image}](${renderMarkdownDestination(href, link?.attrs?.title)})`
+      : image;
+  },
+});
 
 const objectTextAligns = ['left', 'center', 'right', 'justify'] as const;
 type ObjectTextAlign = (typeof objectTextAligns)[number];
@@ -49,7 +73,7 @@ function syncImageObjectAlignment(container: HTMLElement, node: ProseMirrorNode)
  * Tiptap's default resizable image node-view only reads HTMLAttributes on creation,
  * so toolbar alignment changes need an explicit node-view update hook.
  */
-export const AlignableImage = Image.extend({
+export const AlignableImage = MarkdownImage.extend({
   addNodeView() {
     if (!this.options.resize || !this.options.resize.enabled || typeof document === 'undefined') {
       return null;
@@ -132,7 +156,7 @@ export const AlignableImage = Image.extend({
   },
 });
 
-export const InlineImage = Image.extend({
+export const InlineImage = MarkdownImage.extend({
   name: 'inlineImage',
 
   parseHTML() {
