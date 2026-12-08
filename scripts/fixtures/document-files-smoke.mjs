@@ -40,6 +40,7 @@ async function exerciseMarkdownRoundTrip(page, fixture) {
   const url = fixture + '?files';
   await page.context().grantPermissions(['clipboard-read', 'clipboard-write'], {origin: new URL(url).origin});
   const image = 'data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///ywAAAAAAQABAAACAUwAOw==';
+  const callout = ':::callout\nPlain callout text\n:::';
   const markdown = [
     '# Markdown parity',
     `Before ![Inline sample](${image} "Inline title") after.`,
@@ -47,6 +48,7 @@ async function exerciseMarkdownRoundTrip(page, fixture) {
     '[Draft]',
     '> [!NOTE]\n> Keep the brackets.',
     '\\[z^2\\]',
+    callout,
     '```text\n\\[literal\\]\n```',
     'End of document.',
   ].join('\n\n');
@@ -55,6 +57,7 @@ async function exerciseMarkdownRoundTrip(page, fixture) {
   const sourceFile = (name, buffer) => ({name, mimeType: 'text/markdown', buffer});
   const snapshot = () => ui.editor.evaluate(({editor}) => ({html: editor.getHTML(), json: editor.getJSON()}));
   const inlineImage = ui.editor.locator('p > img[alt="Inline sample"]');
+  const calloutNode = ui.editor.locator('[data-tiptap-custom-node="callout"]');
 
   async function paste(source) {
     const field = page.getByRole('textbox', {name: 'Markdown source'});
@@ -77,6 +80,7 @@ async function exerciseMarkdownRoundTrip(page, fixture) {
     assert.equal(await ui.editor.locator('[data-type="block-math"]').count(), 1);
     assert.equal(await ui.editor.locator('[data-type="block-math"]').getAttribute('data-latex'), 'z^2');
     assert.equal(await ui.editor.locator('pre code').textContent(), '\\[literal\\]');
+    assert.equal(await calloutNode.textContent(), 'Plain callout text');
   }
 
   async function saveAndReopen(name, expected) {
@@ -94,6 +98,10 @@ async function exerciseMarkdownRoundTrip(page, fixture) {
   }
 
   await page.goto(url);
+  await paste(callout);
+  await calloutNode.getByText('Plain callout text', {exact: true}).waitFor();
+
+  await page.reload();
   await loadFile(page, ui, sourceFile('source.md', Buffer.from(markdown)));
   await verifyMarkdown();
   const expected = await snapshot();

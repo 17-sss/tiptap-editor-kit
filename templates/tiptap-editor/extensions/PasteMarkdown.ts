@@ -5,7 +5,7 @@ import {insertDocumentBlocks} from '../documentBlocks';
 import {hasMarkdownFormatting, parseMarkdownDocument} from '../markdown';
 
 const MAX_MARKDOWN_PASTE_LENGTH = 2 * 1024 * 1024;
-const markdownPunctuation = /[#$*+\-=>\[\\_`|~]| {2,}\r?\n|^(?: {4}|\t| {0,3}\d+[.)][ \t])/m;
+const markdownPunctuation = /[#$*+\-=>\[\\_`|~]| {2,}\r?\n|^(?: {4}|\t| {0,3}\d+[.)][ \t]|:::callout\b)/m;
 const leadingHtmlTag = /^\s*<(?:\/?[a-z][\w-]*(?=[ \t/>])|!)/i;
 
 export const PasteMarkdown = Extension.create({
