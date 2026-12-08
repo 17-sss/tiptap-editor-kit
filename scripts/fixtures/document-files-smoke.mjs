@@ -36,6 +36,68 @@ async function verifyDocument(editor) {
   assert.equal(await editor.locator('.katex math').count(), 2);
 }
 
+async function exerciseMarkdownRoundTrip(page, fixture) {
+  const url = fixture + '?files';
+  await page.context().grantPermissions(['clipboard-read', 'clipboard-write'], {origin: new URL(url).origin});
+  const image = 'data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///ywAAAAAAQABAAACAUwAOw==';
+  const markdown = [
+    '# Markdown parity',
+    `Before ![Inline sample](${image} "Inline title") after.`,
+    `![Block sample](${image})`,
+    'End of document.',
+  ].join('\n\n');
+
+  const ui = documentUI(page);
+  const sourceFile = (name, buffer) => ({name, mimeType: 'text/markdown', buffer});
+  const snapshot = () => ui.editor.evaluate(({editor}) => ({html: editor.getHTML(), json: editor.getJSON()}));
+  const inlineImage = ui.editor.locator('p > img[alt="Inline sample"]');
+
+  async function paste(source) {
+    const field = page.getByRole('textbox', {name: 'Markdown source'});
+    await field.fill(source);
+    await field.press('ControlOrMeta+a');
+    await field.press('ControlOrMeta+c');
+    await page.getByRole('button', {name: 'New blank document'}).click();
+    await ui.editor.focus();
+    await page.keyboard.press('ControlOrMeta+v');
+  }
+
+  async function verifyMarkdown() {
+    await ui.editor.getByRole('heading', {name: 'Markdown parity'}).waitFor();
+    await inlineImage.waitFor();
+    assert.equal(await inlineImage.getAttribute('title'), 'Inline title');
+    assert.equal(await inlineImage.locator('..').textContent(), 'Before  after.');
+    assert.equal(await ui.editor.locator('[data-node="image"] img[alt="Block sample"]').count(), 1);
+  }
+
+  async function saveAndReopen(name, expected) {
+    await ui.saveAs();
+    const dialog = page.getByRole('dialog', {name: 'Save as'});
+    await dialog.getByLabel('File name').fill(name);
+    await dialog.getByLabel('Format').selectOption('markdown');
+    const saved = await download(page, () => dialog.getByRole('button', {name: 'Download', exact: true}).click());
+    assert.equal(saved.name, `${name}.md`);
+    await page.reload();
+    await loadFile(page, ui, sourceFile(saved.name, saved.buffer));
+    await verifyMarkdown();
+    assert.deepEqual(await snapshot(), expected, `${name}.md changed on reopening`);
+    return saved.buffer;
+  }
+
+  await page.goto(url);
+  await loadFile(page, ui, sourceFile('source.md', Buffer.from(markdown)));
+  await verifyMarkdown();
+  const expected = await snapshot();
+  const savedFromFile = await saveAndReopen('from-file', expected);
+
+  await page.reload();
+  await paste(markdown);
+  await verifyMarkdown();
+  assert.deepEqual(await snapshot(), expected, 'file and native paste produced different documents');
+  const savedFromClipboard = await saveAndReopen('from-clipboard', expected);
+  assert.deepEqual(savedFromClipboard, savedFromFile);
+}
+
 async function assertDocumentControlsFit(ui) {
   const toolbarBounds = await ui.toolbar.boundingBox();
   assert.ok(toolbarBounds);
@@ -246,7 +308,7 @@ async function exerciseHostSaves(page, fixture) {
 
 export async function smokeDocumentFiles(browser, url, artifactDir) {
   const fixture = new URL('markdown-editor.html', url).href;
-  for (const test of [exerciseDownloads, exerciseDesktopSave, exerciseSaveDestination, exerciseHostSaves]) {
+  for (const test of [exerciseDownloads, exerciseMarkdownRoundTrip, exerciseDesktopSave, exerciseSaveDestination, exerciseHostSaves]) {
     const page = await browser.newPage({acceptDownloads: true});
     page.setDefaultTimeout(10000);
     try {

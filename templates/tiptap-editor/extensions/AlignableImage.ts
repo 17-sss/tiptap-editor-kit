@@ -131,3 +131,14 @@ export const AlignableImage = Image.extend({
     };
   },
 });
+
+export const InlineImage = Image.extend({
+  name: 'inlineImage',
+
+  parseHTML() {
+    return [{tag: 'img[src][data-tiptap-inline-image]', priority: 60}];
+  },
+
+  addCommands: () => ({}),
+  addInputRules: () => [],
+}).configure({inline: true, HTMLAttributes: {'data-tiptap-inline-image': ''}});

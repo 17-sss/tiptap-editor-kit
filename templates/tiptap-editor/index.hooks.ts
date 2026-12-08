@@ -21,7 +21,7 @@ import {StarterKit} from '@tiptap/starter-kit';
 
 import {emptyTiptapEditorState, TIPTAP_UPLOAD_LIMIT} from './constants';
 import {ActiveTableDecoration} from './extensions/ActiveTableDecoration';
-import {AlignableImage} from './extensions/AlignableImage';
+import {AlignableImage, InlineImage} from './extensions/AlignableImage';
 import {AlignableTableView} from './extensions/AlignableTableView';
 import {Callout, TIPTAP_CALLOUT_NODE_NAME} from './extensions/Callout';
 import {CodeBlockWithCopy} from './extensions/CodeBlockWithCopy';
@@ -206,6 +206,7 @@ const tiptapEditorExtensions = [
       alwaysPreserveAspectRatio: true,
     },
   }),
+  InlineImage,
   Typography,
   Superscript,
   Subscript,
