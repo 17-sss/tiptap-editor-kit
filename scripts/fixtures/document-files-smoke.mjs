@@ -44,6 +44,10 @@ async function exerciseMarkdownRoundTrip(page, fixture) {
     '# Markdown parity',
     `Before ![Inline sample](${image} "Inline title") after.`,
     `![Block sample](${image})`,
+    '[Draft]',
+    '> [!NOTE]\n> Keep the brackets.',
+    '\\[z^2\\]',
+    '```text\n\\[literal\\]\n```',
     'End of document.',
   ].join('\n\n');
 
@@ -68,6 +72,11 @@ async function exerciseMarkdownRoundTrip(page, fixture) {
     assert.equal(await inlineImage.getAttribute('title'), 'Inline title');
     assert.equal(await inlineImage.locator('..').textContent(), 'Before  after.');
     assert.equal(await ui.editor.locator('[data-node="image"] img[alt="Block sample"]').count(), 1);
+    await ui.editor.getByText('[Draft]', {exact: true}).waitFor();
+    assert.match(await ui.editor.locator('blockquote').textContent(), /^\[!NOTE\]/);
+    assert.equal(await ui.editor.locator('[data-type="block-math"]').count(), 1);
+    assert.equal(await ui.editor.locator('[data-type="block-math"]').getAttribute('data-latex'), 'z^2');
+    assert.equal(await ui.editor.locator('pre code').textContent(), '\\[literal\\]');
   }
 
   async function saveAndReopen(name, expected) {
