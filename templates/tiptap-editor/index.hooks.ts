@@ -337,7 +337,7 @@ export function useTiptapEditor({
     return () => media.removeEventListener('change', update);
   }, [system]);
   const [uncontrolledTheme, setUncontrolledTheme] = useState<TiptapEditorTheme>(
-    () => theme ?? getStoredTiptapEditorTheme() ?? defaultTheme ?? getSystemEditorTheme(),
+    () => theme ?? (!system ? getStoredTiptapEditorTheme() : null) ?? defaultTheme ?? getSystemEditorTheme(),
   );
 
   const resolvedTheme = system ? systemTheme : theme ?? uncontrolledTheme;

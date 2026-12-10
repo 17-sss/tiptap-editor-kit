@@ -47,13 +47,21 @@ function writeCookie(name: string, value: string, expiresDays: number) {
 
 export function getStoredTiptapEditorTheme() {
   if (typeof window === 'undefined') return null;
-  const theme = readCookie(TIPTAP_EDITOR_THEME_COOKIE_KEY);
-  return isTiptapEditorTheme(theme) ? theme : null;
+  try {
+    const theme = readCookie(TIPTAP_EDITOR_THEME_COOKIE_KEY);
+    return isTiptapEditorTheme(theme) ? theme : null;
+  } catch {
+    return null;
+  }
 }
 
 export function setStoredTiptapEditorTheme(theme: TiptapEditorTheme) {
   if (typeof window === 'undefined') return;
-  writeCookie(TIPTAP_EDITOR_THEME_COOKIE_KEY, theme, 365);
+  try {
+    writeCookie(TIPTAP_EDITOR_THEME_COOKIE_KEY, theme, 365);
+  } catch {
+    // The in-memory preference still works when the host blocks cookies.
+  }
 }
 
 function toTiptapTextAlign(value: unknown): TiptapTextAlign | null {

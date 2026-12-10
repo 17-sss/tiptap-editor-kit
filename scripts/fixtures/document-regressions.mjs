@@ -3,6 +3,23 @@ import assert from 'node:assert/strict';
 const file = {name: 'next.md', mimeType: 'text/markdown', buffer: Buffer.from('# Next')};
 const fileInput = (page) => page.locator('input[type=file][accept*=md]');
 
+export async function blockedThemeCookies(page, fixture) {
+  await page.addInitScript(() => {
+    window.themeCookieReads = 0;
+    Object.defineProperty(document, 'cookie', {
+      get() { window.themeCookieReads++; throw new DOMException('Blocked', 'SecurityError'); },
+      set() { throw new DOMException('Blocked', 'SecurityError'); },
+    });
+  });
+  await page.emulateMedia({colorScheme: 'light'});
+  await page.goto(fixture + '?theme-options');
+  await page.locator('.tiptap-editor-root[data-theme="light"]').waitFor();
+  assert.equal(await page.evaluate(() => window.themeCookieReads), 0);
+  await page.goto(fixture + '?files');
+  await page.locator('.tiptap-editor-root[data-theme="dark"] .tiptap-editor-theme-toggle').click();
+  await page.locator('.tiptap-editor-root[data-theme="light"]').waitFor();
+}
+
 export async function themeOptions(page, fixture) {
   await page.emulateMedia({colorScheme: 'light'});
   await page.goto(fixture + '?theme-options');
