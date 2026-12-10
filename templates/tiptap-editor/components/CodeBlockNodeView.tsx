@@ -24,7 +24,9 @@ const codeBlockLanguageSelectOptions = TIPTAP_CODE_BLOCK_LANGUAGE_OPTIONS.map(({
 
 export function CodeBlockNodeView({editor, node, updateAttributes}: NodeViewProps) {
   const {t} = useTiptapTranslation();
-  const editable = useContext(EditorEditabilityContext) ?? editor.isEditable;
+  const interaction = useContext(EditorEditabilityContext);
+  const editable = interaction?.editable ?? editor.isEditable;
+  const viewOnly = interaction?.viewOnly ?? false;
   const [copyState, setCopyState] = useState<CopyState>('idle');
   const [portalContainer, setPortalContainer] = useState<HTMLElement | null>(null);
   const resetTimerRef = useRef<number | null>(null);
@@ -144,22 +146,25 @@ export function CodeBlockNodeView({editor, node, updateAttributes}: NodeViewProp
       as="pre"
       data-copy-enabled="true"
       data-language={selectedLanguage || undefined}
+      data-view-only={viewOnly || undefined}
     >
-      <div
-        ref={setLanguageControlElement}
-        className={codeBlockLanguageSelectBoxCn}
-        contentEditable={false}
-        data-tiptap-code-control="true"
-      >
-        <CodeBlockLanguageDropdown
-          t={t}
-          value={selectedLanguageValue}
-          editable={editable}
-          portalContainer={portalContainer}
-          onOpen={resolvePortalContainer}
-          onValueChange={handleLanguageChange}
-        />
-      </div>
+      {!viewOnly && (
+        <div
+          ref={setLanguageControlElement}
+          className={codeBlockLanguageSelectBoxCn}
+          contentEditable={false}
+          data-tiptap-code-control="true"
+        >
+          <CodeBlockLanguageDropdown
+            t={t}
+            value={selectedLanguageValue}
+            editable={editable}
+            portalContainer={portalContainer}
+            onOpen={resolvePortalContainer}
+            onValueChange={handleLanguageChange}
+          />
+        </div>
+      )}
 
       <button
         className="tiptap-code-copy-button"

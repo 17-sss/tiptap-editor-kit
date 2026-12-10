@@ -1261,6 +1261,21 @@
   padding-top: calc(2.5rem * var(--tiptap-editor-spacing-scale));
 }
 
+.tiptap-editor-content pre[data-copy-enabled="true"][data-view-only] {
+  padding: calc(0.625rem * var(--tiptap-editor-spacing-scale)) calc(0.875rem * var(--tiptap-editor-spacing-scale));
+}
+
+.tiptap-editor-content pre[data-copy-enabled="true"][data-view-only] > code {
+  overflow: visible;
+  padding: 0;
+}
+
+.tiptap-editor-content pre[data-copy-enabled="true"][data-view-only] > .tiptap-code-copy-button {
+  position: static;
+  float: inline-end;
+  margin-inline-start: calc(0.75rem * var(--tiptap-editor-spacing-scale));
+}
+
 .tiptap-editor-code-block-language-select-box,
 .tiptap-editor-mermaid-language-select-box {
   position: absolute;

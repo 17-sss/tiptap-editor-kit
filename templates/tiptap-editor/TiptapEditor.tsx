@@ -1,4 +1,4 @@
-import {forwardRef} from 'react';
+import {forwardRef, useMemo} from 'react';
 import type {ChangeEvent, ClipboardEvent, CSSProperties, DragEvent, MouseEvent, ReactNode} from 'react';
 
 export type {
@@ -171,6 +171,10 @@ export const TiptapEditor = forwardRef<HTMLDivElement, TiptapEditorProps>(functi
   });
 
   const editorCanEdit = Boolean(editor && editorEditable);
+  const editorEditability = useMemo(() => ({
+    editable: editorCanEdit,
+    viewOnly,
+  }), [editorCanEdit, viewOnly]);
   const documentDrop = useDocumentDrop(editor, editorCanEdit, documentKey);
   const isDisabled = !editorCanEdit;
   const themeToggleLabel = t(
@@ -668,7 +672,7 @@ export const TiptapEditor = forwardRef<HTMLDivElement, TiptapEditorProps>(functi
         onDropCapture={handleContentDropCapture}
       >
         {viewOnly ? themeToggle : null}
-        <EditorEditabilityContext.Provider value={editorCanEdit}>
+        <EditorEditabilityContext.Provider value={editorEditability}>
           <EditorContent
             editor={editor}
             className={cx(

@@ -656,9 +656,9 @@ function smokeWithPlaywright(url) {
     await themeToggle.waitFor({ state: 'visible', timeout: 5000 });
     await assertViewOnlyLayout(readOnlyContentStart);
     if (artifactDir) await root.screenshot({path: artifactDir + '/theme-view-only-desktop.png'});
-    if (!(await languageTrigger.isDisabled()) || !(await codeCopy.isEnabled()) ||
+    if ((await languageTrigger.count()) !== 0 || !(await codeCopy.isEnabled()) ||
         await page.getByTestId('html-output').textContent() !== readOnlyHtml) {
-      throw new Error('viewOnly must keep the language and document unchanged without disabling copy');
+      throw new Error('viewOnly must hide the language picker without changing the document or disabling copy');
     }
     await page.getByTestId('view-only-toggle').click();
     await page.locator('.ProseMirror[contenteditable="true"]').waitFor({timeout: 5000});

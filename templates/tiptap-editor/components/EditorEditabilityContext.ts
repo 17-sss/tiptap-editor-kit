@@ -1,3 +1,6 @@
 import {createContext} from 'react';
 
-export const EditorEditabilityContext = createContext<boolean | undefined>(undefined);
+export const EditorEditabilityContext = createContext<{
+  editable: boolean;
+  viewOnly: boolean;
+} | undefined>(undefined);
