@@ -222,6 +222,19 @@ export async function smokeShowcase(browser, url, artifactDir) {
     await load.click();
     await editor.getByRole('heading', {name: 'Full editor sample'}).waitFor();
     assert.equal(await editor.locator('code.language-java').count(), 1);
+
+    const setDiagram = (text) => editor.evaluate(({editor}, text) => editor.commands.setContent({
+      type: 'doc', content: [{type: 'codeBlock', attrs: {language: 'mermaid'}, content: [{type: 'text', text}]}],
+    }), text);
+    for (const label of ['DraftA', 'DraftB']) {
+      await setDiagram('flowchart LR\n' + label + ' -->');
+      await mermaid.locator('.tiptap-mermaid-error').filter({hasText: label}).waitFor();
+    }
+    await setDiagram('flowchart LR\nA --> Restored');
+    await preview.locator('svg').getByText('Restored', {exact: true}).waitFor();
+    assert.equal(await page.locator('svg[id^="tiptap-mermaid-"]').evaluateAll((diagrams) =>
+      diagrams.filter((diagram) => !diagram.closest('.tiptap-editor-root')).length), 0,
+    'failed Mermaid previews left diagrams in the host page');
   } finally {
     await page.close();
   }

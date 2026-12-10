@@ -8,7 +8,7 @@ interface MermaidPreviewProps {
 
 let mermaidInitialized = false;
 
-async function loadMermaid() {
+async function renderMermaid(id: string, code: string) {
   const mermaid = (await import('mermaid')).default;
 
   if (!mermaidInitialized) {
@@ -21,7 +21,15 @@ async function loadMermaid() {
     mermaidInitialized = true;
   }
 
-  return mermaid;
+  // Mermaid needs layout for text measurements and may leave an error SVG when it throws.
+  const container = document.createElement('div');
+  container.style.cssText = 'position:fixed;inset:0;overflow:hidden;visibility:hidden;pointer-events:none';
+  document.body.append(container);
+  try {
+    return await mermaid.render(id, code, container);
+  } finally {
+    container.remove();
+  }
 }
 
 export function MermaidPreview({code}: MermaidPreviewProps) {
@@ -43,11 +51,10 @@ export function MermaidPreview({code}: MermaidPreviewProps) {
       }
 
       try {
-        const mermaid = await loadMermaid();
         const safeId = reactId.replace(/[^a-zA-Z0-9_-]/g, '');
         const renderId = `tiptap-mermaid-${safeId}-${Date.now()}`;
 
-        const result = await mermaid.render(renderId, trimmedCode);
+        const result = await renderMermaid(renderId, trimmedCode);
 
         if (!cancelled) {
           setSvg(result.svg);
