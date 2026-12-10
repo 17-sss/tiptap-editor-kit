@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import * as regressions from './document-regressions.mjs';
 import {readFile} from 'node:fs/promises';
 
 const content = '# Local document\n\nA **saved** equation: $x^2$.\n\n$$\n\\frac{a}{b}\n$$';
@@ -548,7 +549,7 @@ async function exerciseExternalDocumentSaves(page, fixture) {
 
 export async function smokeDocumentFiles(browser, url, artifactDir) {
   const fixture = new URL('markdown-editor.html', url).href;
-  for (const test of [exerciseDownloads, exerciseMarkdownRoundTrip, exerciseMixedDocumentRoundTrip, exerciseOverlappingLinks, exerciseDesktopSave, exerciseSaveDestination, exerciseHostSaves, exerciseExternalDocumentSaves]) {
+  for (const test of [...Object.values(regressions), exerciseDownloads, exerciseMarkdownRoundTrip, exerciseMixedDocumentRoundTrip, exerciseOverlappingLinks, exerciseDesktopSave, exerciseSaveDestination, exerciseHostSaves, exerciseExternalDocumentSaves]) {
     const page = await browser.newPage({acceptDownloads: true});
     page.setDefaultTimeout(10000);
     try {

@@ -1,4 +1,4 @@
-import {useCallback, useEffect, useRef, useState} from 'react';
+import {useCallback, useEffect, useLayoutEffect, useRef, useState} from 'react';
 
 import type {EditorEvents, JSONContent} from '@tiptap/core';
 import {Highlight} from '@tiptap/extension-highlight';
@@ -996,7 +996,7 @@ export function useTiptapEditor({
     [theme],
   );
 
-  useEffect(
+  useLayoutEffect(
     function syncInternalContent() {
       if (!internalEditor || externalEditor) return;
 
