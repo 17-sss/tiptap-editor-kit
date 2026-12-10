@@ -148,6 +148,26 @@ Override only the tokens you need for each light or dark palette. Overrides are 
 }} />
 ```
 
+#### Named themes
+
+Register a base and tokens in `themes`, then select the theme with `value: 'ocean'`. Names are local to each editor. This example keeps the built-in light theme and selects Ocean when the OS switches to dark:
+
+```tsx
+<TiptapEditor themeOptions={{
+  value: 'system',
+  systemThemes: {dark: 'ocean'},
+  themes: {
+    ocean: {base: 'dark', tokens: {
+      '--tiptap-content-bg': '#10232c',
+      '--tiptap-code-control-bg': '#18343e',
+      '--tiptap-syntax-keyword': '#97e5dc',
+    }},
+  },
+}} />
+```
+
+The editor applies the base palette, then `tokens[base]`, then the named theme's tokens. Scope additional CSS with `.tiptap-editor-root[data-theme-name="ocean"]`; `data-theme` remains `light` or `dark`. The host selects named themes and the editor hides its toggle. The names `light`, `dark`, and `system` are reserved. An unknown name falls back to `defaultValue` (or `light`) when selected directly, or to the OS brightness when selected through a system mapping.
+
 ## Generated source and dependencies
 
 The [editor template](../../templates/tiptap-editor) is copied to the destination as React source. Import from its `index.ts` entry point and load `TiptapEditor.css` separately. Components, extensions, local icons, and `labels.json` live in the copied folder.

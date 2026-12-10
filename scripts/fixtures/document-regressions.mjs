@@ -3,6 +3,28 @@ import assert from 'node:assert/strict';
 const file = {name: 'next.md', mimeType: 'text/markdown', buffer: Buffer.from('# Next')};
 const fileInput = (page) => page.locator('input[type=file][accept*=md]');
 
+export async function namedThemes(page, fixture) {
+  await page.emulateMedia({colorScheme: 'dark'});
+  await page.goto(fixture + '?theme-options&named');
+  const roots = page.locator('.tiptap-editor-root');
+  async function check(index, base, name, color) {
+    const root = roots.nth(index);
+    await root.and(page.locator('[data-theme="' + base + '"][data-theme-name="' + name + '"]')).waitFor();
+    assert.equal(await root.locator('.tiptap-editor-content-box').evaluate(el => getComputedStyle(el).backgroundColor), color);
+    assert.equal(await root.locator('.tiptap-editor-theme-toggle').count(), 0);
+  }
+  await check(0, 'dark', 'ocean', 'rgb(16, 51, 68)');
+  await check(1, 'light', 'ocean', 'rgb(255, 238, 204)');
+  assert.equal(await roots.first().locator('pre').evaluate(el => getComputedStyle(el).backgroundColor), 'rgb(35, 69, 103)');
+  await page.emulateMedia({colorScheme: 'light'});
+  await check(0, 'light', 'light', 'rgb(250, 238, 238)');
+  await page.getByRole('button', {name: 'ocean', exact: true}).click();
+  await check(0, 'dark', 'ocean', 'rgb(16, 51, 68)');
+  await page.getByRole('button', {name: 'missing', exact: true}).click();
+  await check(0, 'light', 'light', 'rgb(250, 238, 238)');
+  await check(1, 'light', 'ocean', 'rgb(255, 238, 204)');
+}
+
 export async function codePalette(page, fixture) {
   await page.goto(fixture + '?theme-options');
   await page.getByRole('button', {name: 'fixed', exact: true}).click();

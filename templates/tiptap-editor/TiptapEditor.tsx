@@ -12,6 +12,7 @@ export type {
   TiptapDensity,
   TiptapEditorTheme,
   TiptapThemeOptions,
+  TiptapThemeDefinition,
   TiptapImageUploadHandler,
   TiptapImageUploadItem,
   TiptapImageUploadProgressEvent,
@@ -160,6 +161,8 @@ export const TiptapEditor = forwardRef<HTMLDivElement, TiptapEditorProps>(functi
     uploadError,
     markdownContentError,
     resolvedTheme,
+    themeName,
+    themeTokens,
     showThemeToggle,
     commands,
   } = useTiptapEditor({
@@ -640,8 +643,9 @@ export const TiptapEditor = forwardRef<HTMLDivElement, TiptapEditorProps>(functi
       ref={forwardedRef}
       className={cx(rootCn, className)}
       data-theme={resolvedTheme}
+      data-theme-name={themeName}
       style={mergeStyles(
-        getTiptapDynamicValues(resolvedTheme, themeOptions?.tokens?.[resolvedTheme]),
+        getTiptapDynamicValues(resolvedTheme, themeTokens),
         densityVariables,
         minHeightStyle,
         style,

@@ -13,6 +13,7 @@ export type {
   TiptapEditorProps,
   TiptapEditorTheme,
   TiptapThemeOptions,
+  TiptapThemeDefinition,
   TiptapImageUploadHandler,
   TiptapImageUploadItem,
   TiptapImageUploadProgressEvent,

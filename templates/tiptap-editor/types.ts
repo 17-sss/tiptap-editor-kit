@@ -2,14 +2,21 @@ import type {ComponentPropsWithRef, CSSProperties, ReactNode} from 'react';
 
 import type {Editor, EditorContentProps, JSONContent} from '@tiptap/react';
 import type {TiptapDocumentFormat} from './documentFiles';
+import type {TiptapThemeTokens} from './palette';
 
 export type TiptapEditorTheme = 'light' | 'dark';
+export interface TiptapThemeDefinition {
+  base: TiptapEditorTheme;
+  tokens?: TiptapThemeTokens;
+}
 export interface TiptapThemeOptions {
-  value?: TiptapEditorTheme | 'system';
+  value?: string;
+  themes?: Record<string, TiptapThemeDefinition>;
+  systemThemes?: Partial<Record<TiptapEditorTheme, string>>;
   defaultValue?: TiptapEditorTheme;
   onChange?: (theme: TiptapEditorTheme) => void;
   showToggle?: boolean;
-  tokens?: Partial<Record<TiptapEditorTheme, import('./palette').TiptapThemeTokens>>;
+  tokens?: Partial<Record<TiptapEditorTheme, TiptapThemeTokens>>;
 }
 export type TiptapEditorContentType = 'html' | 'markdown';
 export type TiptapEditorLocale = 'ko' | 'en';

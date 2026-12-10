@@ -324,7 +324,7 @@ export function useTiptapEditor({
   const [linkSelection, setLinkSelection] = useState<TiptapSelectionRange | null>(null);
   const preference = themeOptions?.value ?? legacyTheme;
   const system = preference === 'system';
-  const theme = preference === 'system' ? undefined : preference;
+  const theme = preference === 'light' || preference === 'dark' ? preference : undefined;
   const defaultTheme = themeOptions?.defaultValue ?? legacyDefaultTheme;
   const onThemeChange = themeOptions?.onChange ?? legacyOnThemeChange;
   const [systemTheme, setSystemTheme] = useState<TiptapEditorTheme>(getSystemEditorTheme);
@@ -337,12 +337,19 @@ export function useTiptapEditor({
     return () => media.removeEventListener('change', update);
   }, [system]);
   const [uncontrolledTheme, setUncontrolledTheme] = useState<TiptapEditorTheme>(
-    () => theme ?? (!system ? getStoredTiptapEditorTheme() : null) ?? defaultTheme ?? getSystemEditorTheme(),
+    () => theme ?? (preference === undefined ? getStoredTiptapEditorTheme() : null) ?? defaultTheme ?? getSystemEditorTheme(),
   );
 
-  const resolvedTheme = system ? systemTheme : theme ?? uncontrolledTheme;
+  const requestedName = system ? themeOptions?.systemThemes?.[systemTheme] ?? systemTheme : preference ?? uncontrolledTheme;
+  const definitions = themeOptions?.themes;
+  const custom = requestedName !== 'light' && requestedName !== 'dark' && requestedName !== 'system'
+    && definitions && Object.prototype.hasOwnProperty.call(definitions, requestedName) ? definitions[requestedName] : undefined;
+  const resolvedTheme = custom?.base ?? (requestedName === 'light' || requestedName === 'dark'
+    ? requestedName : system ? systemTheme : defaultTheme ?? 'light');
+  const themeName = custom ? requestedName : resolvedTheme;
+  const themeTokens = {...themeOptions?.tokens?.[resolvedTheme], ...custom?.tokens};
   const showThemeToggle = !system && themeOptions?.showToggle !== false
-    && (!themeOptions?.value || Boolean(onThemeChange));
+    && (themeOptions?.value === undefined || (theme !== undefined && Boolean(onThemeChange)));
   const resolvedEditorState = editorState ?? emptyTiptapEditorState;
   const canOpenLink = canUseLinkHref(editor, linkInputValue);
   const uploading = imageUploads.some(
@@ -1055,6 +1062,8 @@ export function useTiptapEditor({
     uploadError,
     markdownContentError,
     resolvedTheme,
+    themeName,
+    themeTokens,
     showThemeToggle,
     commands: {
       openDocumentContent,

@@ -148,6 +148,26 @@ KaTeX가 표준 모드에서 렌더링되도록 호스트 페이지에 `<!doctyp
 }} />
 ```
 
+#### 이름 있는 테마
+
+`themes`에 밝기 기준(`base`)과 토큰을 등록하고 `value: 'ocean'`으로 선택할 수 있습니다. 같은 이름이라도 각 에디터에 전달한 정의만 사용합니다. 아래 설정은 낮에는 기본 라이트 테마를, 시스템이 다크 모드일 때는 `ocean`을 적용합니다.
+
+```tsx
+<TiptapEditor themeOptions={{
+  value: 'system',
+  systemThemes: {dark: 'ocean'},
+  themes: {
+    ocean: {base: 'dark', tokens: {
+      '--tiptap-content-bg': '#10232c',
+      '--tiptap-code-control-bg': '#18343e',
+      '--tiptap-syntax-keyword': '#97e5dc',
+    }},
+  },
+}} />
+```
+
+기본 팔레트 위에 `tokens[base]`, 이름 있는 테마의 `tokens` 순으로 적용됩니다. 추가 CSS는 `.tiptap-editor-root[data-theme-name="ocean"]`으로 제한하세요. `data-theme`는 계속 `light` 또는 `dark`입니다. 이름 있는 테마는 앱에서 선택하며 편집기 토글은 숨깁니다. `light`, `dark`, `system`은 예약 이름입니다. 등록하지 않은 이름을 직접 지정하면 `defaultValue`(생략 시 `light`), 시스템 매핑에서 지정하면 해당 시스템 밝기로 돌아갑니다.
+
 ## 생성 소스와 의존성
 
 [에디터 템플릿](../../templates/tiptap-editor)은 복사 위치에 React 소스로 들어갑니다. `index.ts` 진입점에서 에디터를 가져오고 `TiptapEditor.css`를 별도로 추가합니다. 컴포넌트, 확장, 로컬 아이콘과 `labels.json`은 복사된 폴더 안에서 관리합니다.

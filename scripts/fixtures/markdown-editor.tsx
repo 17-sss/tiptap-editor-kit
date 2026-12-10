@@ -100,12 +100,15 @@ function ExternalDocumentFixture() {
 
 const external = new URLSearchParams(window.location.search).has('external');
 function ThemeFixture() {
-  const [mode, setMode] = useState<'system' | 'fixed' | 'controlled' | 'manual'>('system');
+  const named = new URLSearchParams(window.location.search).has('named');
+  const [mode, setMode] = useState('system');
   const [value, setValue] = useState<TiptapEditorTheme>('dark');
   const [hidden, setHidden] = useState(false);
   const [viewOnly, setViewOnly] = useState(false);
   const options: TiptapThemeOptions = {
-    value: mode === 'fixed' ? 'light' : mode === 'controlled' ? value : mode === 'system' ? mode : undefined,
+    value: mode === 'fixed' ? 'light' : mode === 'controlled' ? value : mode === 'manual' ? undefined : mode,
+    themes: named ? {ocean: {base: 'dark', tokens: {'--tiptap-content-bg': '#103344', '--tiptap-syntax-bg': '#234567'}}} : undefined,
+    systemThemes: named ? {dark: 'ocean'} : undefined,
     onChange: mode === 'controlled' ? setValue : undefined,
     showToggle: !hidden,
     tokens: {
@@ -115,11 +118,14 @@ function ThemeFixture() {
     },
   };
   return <>
-    {(['system', 'fixed', 'controlled', 'manual'] as const).map(m => <button key={m} onClick={() => setMode(m)}>{m}</button>)}
+    {['system', 'fixed', 'controlled', 'manual', ...(named ? ['ocean', 'missing'] : [])].map(m => <button key={m} onClick={() => setMode(m)}>{m}</button>)}
     <button onClick={() => setValue('dark')}>Host dark</button>
     <button onClick={() => setHidden(!hidden)}>Hide toggle</button>
     <button onClick={() => setViewOnly(!viewOnly)}>Viewer</button>
     <TiptapEditor themeOptions={options} viewOnly={viewOnly} content={'<pre><code class="language-javascript">const value = 1;</code></pre>'} />
+    {named && <TiptapEditor themeOptions={{
+      value: 'ocean', themes: {ocean: {base: 'light', tokens: {'--tiptap-content-bg': '#ffeecc'}}},
+    }} />}
   </>;
 }
 const testTheme = new URLSearchParams(window.location.search).has('theme-options');
