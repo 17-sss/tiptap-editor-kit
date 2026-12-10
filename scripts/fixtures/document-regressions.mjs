@@ -3,6 +3,20 @@ import assert from 'node:assert/strict';
 const file = {name: 'next.md', mimeType: 'text/markdown', buffer: Buffer.from('# Next')};
 const fileInput = (page) => page.locator('input[type=file][accept*=md]');
 
+export async function codePalette(page, fixture) {
+  await page.goto(fixture + '?theme-options');
+  await page.getByRole('button', {name: 'fixed', exact: true}).click();
+  const root = page.locator('.tiptap-editor-root');
+  const css = (selector, property) => root.locator(selector).first().evaluate((el, key) => getComputedStyle(el)[key], property);
+  assert.equal(await css('.ProseMirror pre', 'backgroundColor'), 'rgb(52, 86, 120)');
+  assert.equal(await css('code', 'color'), 'rgb(171, 205, 239)');
+  assert.equal(await css('.hljs-keyword', 'color'), 'rgb(254, 220, 186)');
+  const trigger = '.tiptap-editor-code-block-language-trigger';
+  await root.locator(trigger).click();
+  assert.equal(await css(trigger, 'backgroundColor'), 'rgb(32, 48, 64)');
+  assert.equal(await css('.tiptap-editor-code-block-language-content', 'backgroundColor'), 'rgb(32, 48, 64)');
+}
+
 export async function blockedThemeCookies(page, fixture) {
   await page.addInitScript(() => {
     window.themeCookieReads = 0;

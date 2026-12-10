@@ -8,7 +8,6 @@ import {DropdownMenu} from 'radix-ui';
 import {useTiptapTranslation} from '../labels';
 import {TIPTAP_CODE_BLOCK_LANGUAGE_OPTIONS} from '../constants';
 import {copyTextToClipboard, toTiptapCodeBlockLanguage} from '../functions';
-import {getTiptapCodeControlDynamicValues} from '../palette';
 import type {TiptapCodeBlockLanguage} from '../types';
 import {EditorEditabilityContext} from './EditorEditabilityContext';
 import {MermaidPreview} from './MermaidPreview';
@@ -267,7 +266,6 @@ function CodeBlockLanguageDropdown({
       <DropdownMenu.Portal container={portalContainer ?? undefined}>
         <DropdownMenu.Content
           className={codeBlockLanguageContentCn}
-          style={getTiptapCodeControlDynamicValues()}
           data-tiptap-code-control="true"
           sideOffset={4}
           align="start"

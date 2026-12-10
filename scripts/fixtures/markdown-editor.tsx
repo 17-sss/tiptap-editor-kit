@@ -108,14 +108,18 @@ function ThemeFixture() {
     value: mode === 'fixed' ? 'light' : mode === 'controlled' ? value : mode === 'system' ? mode : undefined,
     onChange: mode === 'controlled' ? setValue : undefined,
     showToggle: !hidden,
-    tokens: {light: {'--tiptap-content-bg': '#faeeee'}, dark: {'--tiptap-content-bg': '#123456'}},
+    tokens: {
+      light: {'--tiptap-content-bg': '#faeeee', '--tiptap-code-control-bg': '#203040',
+        '--tiptap-pre-bg': '#345678', '--tiptap-pre-code-text': '#abcdef', '--tiptap-syntax-keyword': '#fedcba'},
+      dark: {'--tiptap-content-bg': '#123456'},
+    },
   };
   return <>
     {(['system', 'fixed', 'controlled', 'manual'] as const).map(m => <button key={m} onClick={() => setMode(m)}>{m}</button>)}
     <button onClick={() => setValue('dark')}>Host dark</button>
     <button onClick={() => setHidden(!hidden)}>Hide toggle</button>
     <button onClick={() => setViewOnly(!viewOnly)}>Viewer</button>
-    <TiptapEditor themeOptions={options} viewOnly={viewOnly} content="<p>Theme fixture</p>" />
+    <TiptapEditor themeOptions={options} viewOnly={viewOnly} content={'<pre><code class="language-javascript">const value = 1;</code></pre>'} />
   </>;
 }
 const testTheme = new URLSearchParams(window.location.search).has('theme-options');

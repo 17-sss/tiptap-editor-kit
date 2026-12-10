@@ -68,12 +68,12 @@
 }
 
 .tiptap-editor-content pre:is([data-copy-enabled="true"], .tiptap-mermaid-source) {
-  background: var(--tiptap-syntax-bg);
+  background: var(--tiptap-pre-bg);
 }
 
 .tiptap-editor-content pre:is([data-copy-enabled="true"], .tiptap-mermaid-source) code {
-  color: var(--tiptap-syntax-fg);
-  caret-color: currentColor;
+  color: var(--tiptap-pre-code-text);
+  caret-color: var(--tiptap-pre-caret);
 }
 
 .tiptap-editor-content pre code :is(.hljs-doctag, .hljs-keyword, .hljs-template-tag, .hljs-template-variable, .hljs-type, .hljs-variable.language_) {
@@ -98,7 +98,7 @@
   color: var(--tiptap-syntax-tag);
 }
 .tiptap-editor-content pre code :is(.hljs-subst, .hljs-emphasis, .hljs-strong) {
-  color: var(--tiptap-syntax-fg);
+  color: var(--tiptap-pre-code-text);
 }
 .tiptap-editor-content pre code .hljs-section {
   color: var(--tiptap-syntax-heading);

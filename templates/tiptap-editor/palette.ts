@@ -196,9 +196,9 @@ const createTiptapDynamicValues = (theme: TiptapEditorTheme) => {
     '--tiptap-code-bg': palette.inlineCodeBg,
     '--tiptap-code-text': palette.inlineCodeText,
     '--tiptap-code-border': palette.inlineCodeBorder,
-    '--tiptap-pre-bg': palette.codeBlockBg,
-    '--tiptap-pre-code-text': palette.codeBlockText,
-    '--tiptap-pre-caret': palette.codeBlockCaret,
+    '--tiptap-pre-bg': `var(--tiptap-syntax-bg, ${palette.codeBlockBg})`,
+    '--tiptap-pre-code-text': `var(--tiptap-syntax-fg, ${palette.codeBlockText})`,
+    '--tiptap-pre-caret': 'currentColor',
     '--tiptap-pre-shadow':
       theme === 'dark' ? '0 4px 10px rgba(0,0,0,0.5)' : '0 4px 10px rgba(0,0,0,0.2)',
     '--tiptap-blockquote-bg': palette.blockquoteBg,
@@ -249,29 +249,12 @@ const createTiptapDynamicValues = (theme: TiptapEditorTheme) => {
   } as const;
 };
 
-export type TiptapThemeTokens = Partial<Record<keyof ReturnType<typeof createTiptapDynamicValues>, string>>;
+type SyntaxColor = 'bg' | 'fg' | 'keyword' | 'entity' | 'constant' | 'string' | 'builtin' | 'comment'
+  | 'tag' | 'heading' | 'bullet' | 'addition' | 'addition-bg' | 'deletion' | 'deletion-bg';
+export type TiptapThemeTokens = Partial<Record<keyof ReturnType<typeof createTiptapDynamicValues> | `--tiptap-syntax-${SyntaxColor}`, string>>;
 
 export const getTiptapDynamicValues = (theme: TiptapEditorTheme, tokens?: TiptapThemeTokens): CSSProperties => {
   return {...createTiptapDynamicValues(theme), ...tokens} as CSSProperties;
-};
-
-export const getTiptapCodeControlDynamicValues = (): CSSProperties => {
-  const palette = TIPTAP_DARK_PALETTE;
-
-  return {
-    '--tiptap-code-control-bg': palette.codeControlBg,
-    '--tiptap-code-control-hover-bg': palette.codeControlHoverBg,
-    '--tiptap-code-control-text': palette.codeControlText,
-    '--tiptap-code-control-border': palette.codeControlBorder,
-    '--tiptap-code-control-muted-text': palette.codeControlMutedText,
-    '--tiptap-code-control-active-text': palette.codeControlActiveText,
-    '--tiptap-code-control-focus-border': palette.codeControlFocusBorder,
-    '--tiptap-code-control-focus-shadow': palette.codeControlFocusShadow,
-    '--tiptap-code-control-menu-shadow': palette.codeControlMenuShadow,
-    '--tiptap-scrollbar-thumb': TIPTAP_DARK_CHROME_PALETTE.scrollbarThumb,
-    '--tiptap-scrollbar-thumb-hover': TIPTAP_DARK_CHROME_PALETTE.scrollbarThumbHover,
-    '--tiptap-scrollbar-track': TIPTAP_DARK_CHROME_PALETTE.scrollbarTrack,
-  } as CSSProperties;
 };
 
 export const DEFAULT_TIPTAP_TEXT_COLOR = '#f8fafc';
