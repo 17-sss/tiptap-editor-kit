@@ -33,6 +33,59 @@ export async function arrowUpCaret(page, fixture) {
   }
 }
 
+export async function caretAtParagraphBoundary(page, fixture) {
+  await page.setViewportSize({width: 800, height: 640});
+  for (const height of ['auto', '400px']) {
+    for (const key of ['ArrowLeft', 'Shift+ArrowUp', 'Backspace']) {
+      await page.goto(fixture + '?files');
+      await page.getByLabel('Markdown source').fill(Array.from({length: 90}, (_, i) => 'Line ' + i).join('\n\n'));
+      await page.getByText('Load Markdown string').click();
+      await page.locator('.tiptap-editor-root').evaluate((el, h) => { el.style.height = h; }, height);
+      await page.locator('.ProseMirror p').nth(45).click();
+      const pageTop = await page.evaluate(() => scrollY);
+      for (let i = 1; i <= 16; i++) {
+        if (key !== 'Shift+ArrowUp') await page.keyboard.press('Home');
+        await page.keyboard.press(key);
+        const result = await page.evaluate(async () => {
+          await new Promise(requestAnimationFrame);
+          const s = getSelection();
+          const r = document.createRange();
+          r.setStart(s.focusNode, s.focusOffset);
+          r.collapse(true);
+          const rect = r.getBoundingClientRect();
+          return {
+            visible: rect.top >= document.querySelector('[role=toolbar]').getBoundingClientRect().bottom,
+            text: s.focusNode.textContent,
+            selected: !s.isCollapsed,
+          };
+        });
+        assert.ok(result.visible, height + ': ' + key + ' hid caret on step ' + i);
+        const lines = key === 'Backspace' ? i + 1 : 1;
+        assert.equal(result.text, Array.from({length: lines}, (_, j) => 'Line ' + (45 - i + j)).join(''));
+        assert.equal(result.selected, key.startsWith('Shift'));
+      }
+      if (height !== 'auto') assert.equal(await page.evaluate(() => scrollY), pageTop);
+      if (key === 'Backspace') {
+        const paragraphs = page.locator('.ProseMirror p');
+        const mergedCount = await paragraphs.count();
+        await page.keyboard.press('ControlOrMeta+z');
+        assert.ok(await paragraphs.count() > mergedCount);
+        await page.keyboard.press('ControlOrMeta+Shift+z');
+        assert.equal(await paragraphs.count(), mergedCount);
+      }
+    }
+  }
+  await page.locator('.tiptap-editor-root').evaluate(el => { el.style.height = 'auto'; });
+  await page.locator('.ProseMirror p').nth(10).click();
+  const before = await page.evaluate(() => scrollY);
+  await page.mouse.wheel(0, 600);
+  await page.waitForFunction(y => scrollY >= y + 500, before);
+  const reading = await page.evaluate(() => scrollY);
+  await page.keyboard.press('Shift');
+  await page.evaluate(() => new Promise(requestAnimationFrame));
+  assert.equal(await page.evaluate(() => scrollY), reading);
+}
+
 export async function stickyToolbar(page, fixture) {
   await page.setViewportSize({width: 320, height: 720});
   await page.goto(fixture + '?files');

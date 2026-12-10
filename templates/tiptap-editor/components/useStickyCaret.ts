@@ -41,15 +41,39 @@ export function useStickyCaret(editor: Editor | null, editable: boolean) {
       win.scrollBy({top: -Math.ceil(overlap), behavior: 'instant'});
     };
 
-    const handleKey = (event: KeyboardEvent) => {
-      if (event.key !== 'ArrowUp' || event.isComposing) return;
+    const cancel = () => {
       win.cancelAnimationFrame(frame);
-      frame = win.requestAnimationFrame(revealCaret);
+      frame = 0;
     };
-    dom.addEventListener('keydown', handleKey, true);
+    const afterEdit = (event: KeyboardEvent | InputEvent | CompositionEvent) => {
+      if (frame || ('isComposing' in event && event.isComposing)) return;
+      const selection = doc.getSelection();
+      const node = selection?.focusNode;
+      const offset = selection?.focusOffset;
+      const revision = editor.state.doc;
+      const committed = event.type === 'compositionend';
+      frame = win.requestAnimationFrame(() => {
+        frame = 0;
+        const next = doc.getSelection();
+        if (committed || revision !== editor.state.doc || node !== next?.focusNode || offset !== next?.focusOffset) {
+          revealCaret();
+        }
+      });
+    };
+    dom.addEventListener('keydown', afterEdit, true);
+    dom.addEventListener('beforeinput', afterEdit, true);
+    dom.addEventListener('compositionend', afterEdit, true);
+    dom.addEventListener('compositionstart', cancel, true);
+    root.addEventListener('pointerdown', cancel, true);
+    root.addEventListener('wheel', cancel, {capture: true, passive: true});
     return () => {
-      dom.removeEventListener('keydown', handleKey, true);
-      win.cancelAnimationFrame(frame);
+      dom.removeEventListener('keydown', afterEdit, true);
+      dom.removeEventListener('beforeinput', afterEdit, true);
+      dom.removeEventListener('compositionend', afterEdit, true);
+      dom.removeEventListener('compositionstart', cancel, true);
+      root.removeEventListener('pointerdown', cancel, true);
+      root.removeEventListener('wheel', cancel, true);
+      cancel();
     };
   }, [editor, editable]);
 }
