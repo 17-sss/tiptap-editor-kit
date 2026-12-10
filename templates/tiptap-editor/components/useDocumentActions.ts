@@ -1,4 +1,4 @@
-import {useEffect, useRef, useState} from 'react';
+import {useEffect, useLayoutEffect, useRef, useState} from 'react';
 import type {Editor, JSONContent} from '@tiptap/core';
 
 import {DocumentReadError, getDocumentFileFormat, readDocumentFile, serializeDocumentFile, type TiptapDocumentFormat} from '../documentFiles';
@@ -29,7 +29,7 @@ export function useDocumentActions({editor, disabled, documentKey, documentName,
   const inputRef = useRef<HTMLInputElement>(null);
   const savedDoc = useRef(editor.state.doc);
   const session = useRef(0);
-  const inFlight = useRef(false);
+  const inFlight = useRef<false | 'open' | 'save'>(false);
   const editable = useRef(!disabled);
   editable.current = !disabled;
   const [location, setLocation] = useState<FileLocation>();
@@ -44,8 +44,13 @@ export function useDocumentActions({editor, disabled, documentKey, documentName,
   const preferredFormat = location?.format ?? getDocumentFileFormat(name) ?? 'json';
   const format = preferredFormat === 'markdown' && !editor.markdown ? 'json' : preferredFormat;
 
-  useEffect(() => {
+  useLayoutEffect(() => {
     if (disabled) {
+      if (inFlight.current === 'open') {
+        session.current += 1;
+        inFlight.current = false;
+        setBusy(false);
+      }
       setOpening(undefined);
       setSaveForm(undefined);
     }
@@ -97,7 +102,7 @@ export function useDocumentActions({editor, disabled, documentKey, documentName,
     if (!isEditable() || inFlight.current) return;
     const initialSession = session.current;
     const isCurrent = () => session.current === initialSession && !editor.isDestroyed;
-    inFlight.current = true;
+    inFlight.current = failure === 'openFailed' ? 'open' : 'save';
     setBusy(true);
     setNotice(undefined);
     try {
