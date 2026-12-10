@@ -38,6 +38,7 @@ export async function smokeShowcase(browser, url, artifactDir) {
     await page.getByTitle('Switch to dark theme').click();
     await page.getByTitle('Switch to light theme').waitFor();
     const javaBlock = editor.locator('pre[data-language="java"]');
+    const javaCopy = javaBlock.getByRole('button', {name: 'Copy code', exact: true});
     const assertCompactCode = async () => {
       const layout = await javaBlock.evaluate((element) => {
         const block = element.getBoundingClientRect();
@@ -83,7 +84,7 @@ export async function smokeShowcase(browser, url, artifactDir) {
 
     await page.getByRole('button', {name: 'Read only', exact: true}).click();
     await editor.and(page.locator('[contenteditable="false"]')).waitFor();
-    assert.equal(await javaBlock.getByRole('button', {name: 'Copy', exact: true}).isEnabled(), true);
+    assert.equal(await javaCopy.isEnabled(), true);
     assert.ok(await javaBlock.getByRole('button', {name: 'Code language'}).isDisabled());
     await source.waitFor({state: 'visible'});
     await page.getByRole('button', {name: 'View only', exact: true}).click();
@@ -92,8 +93,16 @@ export async function smokeShowcase(browser, url, artifactDir) {
     assert.ok(await javaBlock.locator('.hljs-keyword').first().isVisible());
     await assertCompactCode();
     if (artifactDir) await javaBlock.screenshot({path: artifactDir + '/showcase-code-view-desktop.png'});
-    await javaBlock.getByRole('button', {name: 'Copy', exact: true}).click();
-    await javaBlock.getByText('Copied', {exact: true}).waitFor();
+    assert.equal(await javaCopy.getAttribute('title'), 'Copy code');
+    assert.equal(await javaCopy.textContent(), '');
+    const buttonBox = await javaCopy.boundingBox();
+    assert.ok(buttonBox && buttonBox.width === buttonBox.height && buttonBox.width <= 32);
+    const idleIcon = await javaCopy.locator('svg').innerHTML();
+    await javaCopy.press('Enter');
+    await javaBlock.getByRole('status').filter({hasText: /^Copied$/}).waitFor();
+    assert.notEqual(await javaCopy.locator('svg').innerHTML(), idleIcon);
+    const checkedBox = await javaCopy.boundingBox();
+    assert.ok(checkedBox && checkedBox.width === buttonBox.width && checkedBox.height === buttonBox.height);
     assert.equal(await page.evaluate(() => navigator.clipboard.readText()), await javaBlock.locator('code').textContent());
 
     const viewSelect = mermaid.getByRole('combobox', {name: 'Mermaid view mode'});
@@ -101,10 +110,12 @@ export async function smokeShowcase(browser, url, artifactDir) {
     await preview.locator('svg').waitFor({state: 'visible'});
     await source.waitFor({state: 'hidden'});
     const copySource = mermaid.getByRole('button', {name: 'Copy source', exact: true});
-    const copyButtonWidth = (await copySource.boundingBox()).width;
+    assert.equal(await copySource.getAttribute('title'), 'Copy source');
+    assert.equal(await copySource.textContent(), '');
+    assert.equal((await copySource.boundingBox()).width, buttonBox.width);
     await copySource.click();
-    await mermaid.getByText('Copied', {exact: true}).waitFor();
-    assert.equal((await copySource.boundingBox()).width, copyButtonWidth);
+    await mermaid.getByRole('status').filter({hasText: /^Copied$/}).waitFor();
+    assert.equal((await copySource.boundingBox()).width, buttonBox.width);
     assert.equal(await page.evaluate(() => navigator.clipboard.readText()), await source.locator('code').textContent());
 
     await viewSelect.focus();
@@ -151,7 +162,9 @@ export async function smokeShowcase(browser, url, artifactDir) {
     await page.getByRole('button', {name: 'View only', exact: true}).click();
     await assertCompactCode();
     if (artifactDir) await javaBlock.screenshot({path: artifactDir + '/showcase-code-view-320.png'});
-    await assertHeaderlessMermaid(mermaid.getByRole('button', {name: '원문 복사', exact: true}));
+    const mobileCopySource = mermaid.getByRole('button', {name: '원문 복사', exact: true});
+    await assertHeaderlessMermaid(mobileCopySource);
+    assert.equal(await mobileCopySource.getAttribute('title'), '원문 복사');
     if (artifactDir) await mermaid.screenshot({path: artifactDir + '/showcase-mermaid-no-header-320.png'});
     await hideMermaidHeader.uncheck();
     const mobileViewSelect = mermaid.getByRole('combobox', {name: 'Mermaid 표시 방식'});
@@ -159,11 +172,12 @@ export async function smokeShowcase(browser, url, artifactDir) {
     const previewNarrow = await preview.boundingBox();
     const sourceNarrow = await source.boundingBox();
     const selectNarrow = await mobileViewSelect.boundingBox();
-    const controlsNarrow = await mermaid.getByRole('button', {name: '원문 복사', exact: true}).boundingBox();
+    const controlsNarrow = await mobileCopySource.boundingBox();
     assert.ok(previewNarrow && sourceNarrow && selectNarrow && controlsNarrow &&
       previewNarrow.y + previewNarrow.height <= sourceNarrow.y &&
       sourceNarrow.x + sourceNarrow.width <= 320 && controlsNarrow.x + controlsNarrow.width <= 320 &&
-      selectNarrow.x + selectNarrow.width <= controlsNarrow.x && selectNarrow.y === controlsNarrow.y,
+      selectNarrow.x + selectNarrow.width <= controlsNarrow.x &&
+      Math.abs(selectNarrow.y + selectNarrow.height / 2 - controlsNarrow.y - controlsNarrow.height / 2) <= 1,
       '320px Mermaid panels or controls overflow');
     if (artifactDir) await mermaid.screenshot({path: artifactDir + '/showcase-mermaid-both-320.png'});
     assert.deepEqual(await snapshot(), originalDocument);

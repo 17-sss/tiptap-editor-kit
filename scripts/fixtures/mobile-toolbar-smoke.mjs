@@ -48,6 +48,7 @@ async function selectText(locator, end = false) {
 export async function smokeMobileToolbar(browser, url, artifactDir) {
   const page = await browser.newPage({viewport: {width: 320, height: 720}, isMobile: true, hasTouch: true});
   try {
+    await page.context().grantPermissions(['clipboard-read', 'clipboard-write'], {origin: new URL(url).origin});
     await page.goto(url);
     await page.getByTestId('locale-toggle').tap();
     const toolbar = page.getByRole('toolbar', {name: 'Text editing tools'});
@@ -59,6 +60,14 @@ export async function smokeMobileToolbar(browser, url, artifactDir) {
     const formula = toolbar.getByRole('button', {name: 'Insert formula'});
     await assertSingleRow(toolbar, true);
     if (artifactDir) await page.screenshot({path: `${artifactDir}/mobile-toolbar-320.png`});
+
+    const code = editor.locator('pre[data-language="python"]');
+    const copy = code.getByRole('button', {name: 'Copy code', exact: true});
+    const copyBounds = await copy.boundingBox();
+    assert.ok(copyBounds && copyBounds.width >= 36 && copyBounds.height >= 36);
+    await copy.tap();
+    await code.getByRole('status').filter({hasText: /^Copied$/}).waitFor();
+    assert.equal(await page.evaluate(() => navigator.clipboard.readText()), await code.locator('code').textContent());
 
     await selectText(paragraph);
     await link.tap();

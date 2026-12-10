@@ -1257,8 +1257,21 @@
   white-space: pre-wrap;
 }
 
+.tiptap-editor-content :is(pre[data-copy-enabled="true"], .tiptap-mermaid-block) {
+  --tiptap-code-copy-size: max(28px, calc(2rem * var(--tiptap-editor-component-scale)));
+}
+
+@media (any-pointer: coarse) {
+  .tiptap-editor-content :is(pre[data-copy-enabled="true"], .tiptap-mermaid-block) {
+    --tiptap-code-copy-size: max(36px, calc(2rem * var(--tiptap-editor-component-scale)));
+  }
+}
+
 .tiptap-editor-content pre[data-copy-enabled="true"] code {
-  padding-top: calc(2.5rem * var(--tiptap-editor-spacing-scale));
+  padding-top: max(
+    calc(2.5rem * var(--tiptap-editor-spacing-scale)),
+    calc(var(--tiptap-code-copy-size) + 0.5rem * var(--tiptap-editor-spacing-scale))
+  );
 }
 
 .tiptap-editor-content :is(pre[data-copy-enabled="true"][data-view-only], .tiptap-mermaid-block[data-hide-header]) {
@@ -1360,19 +1373,42 @@
 .tiptap-editor-content .tiptap-code-copy-button,
 .tiptap-editor-content .tiptap-mermaid-copy-button {
   position: absolute;
+  display: inline-grid;
+  place-items: center;
+  box-sizing: border-box;
+  flex: none;
   top: calc(0.5rem * var(--tiptap-editor-spacing-scale));
   right: calc(0.5rem * var(--tiptap-editor-spacing-scale));
   z-index: 2;
-  min-width: calc(4.5rem * var(--tiptap-editor-component-scale));
-  padding: calc(0.25rem * var(--tiptap-editor-spacing-scale)) calc(0.5rem * var(--tiptap-editor-spacing-scale));
+  inline-size: var(--tiptap-code-copy-size);
+  block-size: var(--tiptap-code-copy-size);
+  padding: 0;
   border: calc(1px * var(--tiptap-editor-component-scale)) solid var(--tiptap-code-control-border, #4b5563);
   border-radius: calc(0.25rem * var(--tiptap-editor-component-scale));
   background: var(--tiptap-code-control-bg, #111827);
   color: var(--tiptap-code-control-text, #fff);
-  font-size: calc(0.75rem * var(--tiptap-editor-font-scale));
-  font-weight: 600;
+  font-size: 1rem;
   cursor: pointer;
   transition: background-color 0.2s ease, transform 0.2s ease;
+}
+
+.tiptap-editor-content :is(.tiptap-code-copy-button, .tiptap-mermaid-copy-button) > svg {
+  pointer-events: none;
+}
+
+.tiptap-editor-content :is(.tiptap-code-copy-button, .tiptap-mermaid-copy-button):focus-visible {
+  outline: 2px solid var(--tiptap-code-control-focus-border, #60a5fa);
+  outline-offset: 2px;
+}
+
+.tiptap-editor-content .tiptap-code-copy-status {
+  position: absolute;
+  inline-size: 1px;
+  block-size: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+  pointer-events: none;
 }
 
 @media (hover: hover) and (pointer: fine) {
@@ -1447,23 +1483,9 @@
   color-scheme: dark;
 }
 
-.tiptap-editor-content .tiptap-mermaid-header[data-view-only] .tiptap-mermaid-copy-button {
+.tiptap-editor-content .tiptap-mermaid-header .tiptap-mermaid-copy-button {
   position: static;
-  min-block-size: calc(1.9375rem * var(--tiptap-editor-component-scale));
   margin-inline-start: auto;
-}
-
-.tiptap-editor-content :is(.tiptap-mermaid-header[data-view-only], .tiptap-mermaid-block[data-hide-header]) > .tiptap-mermaid-copy-button {
-  display: inline-grid;
-  place-items: center;
-}
-
-.tiptap-editor-content .tiptap-mermaid-copy-button > span {
-  grid-area: 1 / 1;
-}
-
-.tiptap-editor-content .tiptap-mermaid-copy-button > [aria-hidden="true"] {
-  visibility: hidden;
 }
 
 .tiptap-editor-content .tiptap-mermaid-panels[data-view-mode] > [hidden] {

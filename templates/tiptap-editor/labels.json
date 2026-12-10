@@ -163,10 +163,10 @@
       "unset": "콜아웃 해제"
     },
     "codeBlock": {
-      "copy": "복사",
+      "copy": "코드 복사",
       "copied": "복사됨",
-      "failed": "실패",
-      "copyMermaid": "Mermaid 복사"
+      "failed": "복사 실패",
+      "copyMermaid": "Mermaid 원문 복사"
     },
     "codeLanguages": {
       "plaintext": "일반 텍스트",
@@ -366,10 +366,10 @@
       "unset": "Remove callout"
     },
     "codeBlock": {
-      "copy": "Copy",
+      "copy": "Copy code",
       "copied": "Copied",
-      "failed": "Failed",
-      "copyMermaid": "Copy Mermaid"
+      "failed": "Copy failed",
+      "copyMermaid": "Copy Mermaid source"
     },
     "codeLanguages": {
       "plaintext": "Plain text",

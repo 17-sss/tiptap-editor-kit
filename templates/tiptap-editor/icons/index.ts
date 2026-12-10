@@ -42,6 +42,7 @@ export * from './ClearIcon';
 export * from './HighlighterIcon';
 export * from './ChevronDownIcon';
 export * from './CheckIcon';
+export * from './CopyCodeIcon';
 export * from './ArrowLeftIcon';
 
 export {AlignCenterIcon as LuAlignCenter} from './AlignCenterIcon';

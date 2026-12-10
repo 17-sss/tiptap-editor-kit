@@ -62,7 +62,7 @@ export async function smokeCodeTheme(browser, url, artifactDir) {
 
     await page.setViewportSize({width: 320, height: 720});
     await assertTheme('light');
-    const copy = json.locator('..').getByRole('button', {name: 'Copy', exact: true});
+    const copy = json.locator('..').getByRole('button', {name: 'Copy code', exact: true});
     await copy.waitFor();
     const blockBox = await json.locator('..').boundingBox();
     const copyBox = await copy.boundingBox();

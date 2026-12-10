@@ -549,6 +549,8 @@ function smokeWithPlaywright(url) {
 
     await resetSample();
     const copyButton = editor.locator('.tiptap-code-copy-button').first();
+    const copyIcon = await copyButton.locator('svg').innerHTML();
+    const copyBounds = await copyButton.boundingBox();
     await page.evaluate(() => {
       Object.defineProperty(navigator, 'clipboard', {
         configurable: true,
@@ -558,7 +560,12 @@ function smokeWithPlaywright(url) {
     await copyButton.click();
     const copyFailed = copyButton.and(page.locator('[data-copy-state="failure"]'));
     await copyFailed.waitFor({timeout: 5000});
-    if (await copyFailed.textContent() !== '실패') throw new Error('copy failure is not visible');
+    const failedBounds = await copyFailed.boundingBox();
+    if (await copyFailed.locator('svg').innerHTML() === copyIcon ||
+        !copyBounds || !failedBounds || copyBounds.width !== failedBounds.width || copyBounds.height !== failedBounds.height) {
+      throw new Error('copy failure did not change the icon or shifted the button size');
+    }
+    await editor.getByRole('status').filter({hasText: '복사 실패'}).waitFor({timeout: 5000});
     await copyButton.and(page.locator('[data-copy-state="idle"]')).waitFor({timeout: 5000});
 
     await page.evaluate(() => {
