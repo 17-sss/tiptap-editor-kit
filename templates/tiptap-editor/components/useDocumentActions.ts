@@ -45,6 +45,13 @@ export function useDocumentActions({editor, disabled, documentKey, documentName,
   const format = preferredFormat === 'markdown' && !editor.markdown ? 'json' : preferredFormat;
 
   useEffect(() => {
+    if (disabled) {
+      setOpening(undefined);
+      setSaveForm(undefined);
+    }
+  }, [disabled]);
+
+  useEffect(() => {
     savedDoc.current = editor.state.doc;
     inFlight.current = false;
     setLocation(undefined);

@@ -25,6 +25,14 @@ async function loadFile(page, ui, file) {
   await chooser.setFiles(file);
 }
 
+async function previewAndResume(page, ui) {
+  const toggle = page.getByRole('button', {name: 'Toggle view only'});
+  await toggle.click();
+  await ui.toolbar.waitFor({state: 'detached'});
+  await toggle.click();
+  await ui.bar.waitFor();
+}
+
 async function download(page, action) {
   const [file] = await Promise.all([page.waitForEvent('download'), action()]);
   return {name: file.suggestedFilename(), buffer: await readFile(await file.path())};
@@ -316,6 +324,7 @@ async function exerciseDownloads(page, fixture, artifactDir) {
   await ui.bar.waitFor({state: 'attached'});
   await page.keyboard.press('Escape');
   await linkInput.waitFor({state: 'hidden'});
+  await previewAndResume(page, ui);
   await ui.dirty.waitFor();
 
   await loadFile(page, ui, markdownFile);
@@ -446,6 +455,7 @@ async function exerciseSaveDestination(page, fixture) {
   await choose.click();
   const status = page.getByRole('status').getByText('Saved', {exact: true});
   await status.waitFor();
+  await previewAndResume(page, ui);
   await ui.bar.getByText('chosen-notes.md', {exact: true}).waitFor();
   await ui.save.click();
   await page.waitForFunction(() => window.fileWrites.length === 2);

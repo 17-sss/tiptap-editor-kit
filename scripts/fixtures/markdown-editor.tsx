@@ -17,6 +17,7 @@ function MarkdownFixture() {
     initialMarkdown ? '# Initial Markdown' : '<p>Existing content</p>',
   );
   const [documentKey, setDocumentKey] = useState(0);
+  const [viewOnly, setViewOnly] = useState(false);
   const [change, setChange] = useState<TiptapEditorChangePayload>();
   const [hostResult, setHostResult] = useState<{action: 'save' | 'saveAs'; data: TiptapDocumentSaveData}>();
 
@@ -49,6 +50,7 @@ function MarkdownFixture() {
       <div>
         <button onClick={() => load(source, 'markdown')}>Load Markdown string</button>
         <button onClick={() => load('')}>New blank document</button>
+        {files && <button onClick={() => setViewOnly((value) => !value)}>Toggle view only</button>}
         <button onClick={save} disabled={!change}>Save HTML and JSON</button>
         <button onClick={() => reopen('html')}>Reopen HTML</button>
         <button onClick={() => reopen('json')}>Reopen JSON</button>
@@ -57,6 +59,7 @@ function MarkdownFixture() {
         content={content}
         contentType={contentType}
         documentKey={documentKey}
+        viewOnly={viewOnly}
         documentToolbar={files || Boolean(host)}
         documentName={host ? 'Hosted document' : undefined}
         onSave={host ? (data) => saveToHost('save', data) : undefined}

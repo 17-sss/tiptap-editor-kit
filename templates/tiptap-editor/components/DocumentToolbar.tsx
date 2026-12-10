@@ -11,13 +11,14 @@ import {useDocumentActions} from './useDocumentActions';
 
 interface DocumentToolbarProps extends Pick<TiptapEditorProps, 'documentKey' | 'documentName' | 'onSave' | 'onSaveAs'> {
   editor: Editor;
+  hidden: boolean;
   disabled: boolean;
   openContent: (content: JSONContent) => boolean;
   portalContainer: HTMLElement | null;
   children: (controls: ReactNode) => ReactNode;
 }
 
-export function DocumentToolbar({portalContainer, children, ...options}: DocumentToolbarProps) {
+export function DocumentToolbar({portalContainer, children, hidden, ...options}: DocumentToolbarProps) {
   const {labels: {document: labels, dialog}, t} = useTiptapTranslation();
   const actions = useDocumentActions({...options, untitled: labels.untitled});
   const markdownEnabled = Boolean(options.editor.markdown);
@@ -26,15 +27,18 @@ export function DocumentToolbar({portalContainer, children, ...options}: Documen
   const restoreFocus = () => options.editor.commands.focus();
 
   useEffect(() => {
+    if (disabled) return;
     const dom = options.editor.view.dom;
     const handleSaveShortcut = (event: KeyboardEvent) => {
-      if (disabled || event.defaultPrevented || event.altKey || !(event.ctrlKey || event.metaKey) || event.key.toLowerCase() !== 's') return;
+      if (event.defaultPrevented || event.altKey || !(event.ctrlKey || event.metaKey) || event.key.toLowerCase() !== 's') return;
       event.preventDefault();
       actions.requestSave(event.shiftKey);
     };
     dom.addEventListener('keydown', handleSaveShortcut);
     return () => dom.removeEventListener('keydown', handleSaveShortcut);
   }, [actions, disabled, options.editor]);
+
+  if (hidden) return null;
 
   return (
     <>

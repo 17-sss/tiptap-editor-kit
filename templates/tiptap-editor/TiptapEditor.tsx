@@ -642,9 +642,10 @@ export const TiptapEditor = forwardRef<HTMLDivElement, TiptapEditorProps>(functi
       )}
       {...props}
     >
-      {viewOnly ? null : documentToolbar && editor ? (
+      {documentToolbar && editor ? (
         <DocumentToolbar
           editor={editor}
+          hidden={viewOnly}
           documentKey={documentKey}
           documentName={documentName}
           disabled={!editorCanEdit}
@@ -655,7 +656,7 @@ export const TiptapEditor = forwardRef<HTMLDivElement, TiptapEditorProps>(functi
         >
           {renderToolbar}
         </DocumentToolbar>
-      ) : renderToolbar()}
+      ) : !viewOnly && renderToolbar()}
 
       <ImageUploadStatusList
         items={imageUploads}
