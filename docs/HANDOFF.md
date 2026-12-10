@@ -6,7 +6,7 @@
 - Project ID: tiptap-editor
 - Repo Root: .
 - Branch: main
-- Last Updated: 2026-12-07T17:37:09+09:00
+- Last Updated: 2026-12-10
 - Updated By: Codex
 
 ## TL;DR
@@ -47,9 +47,9 @@
 
 ## Recent Changes
 
-- `935c221` improves narrow-screen popups and dialogs. `716393d` keeps the toolbar in a single row at all widths.
-- `1a38a8f` aligns the theme toggle in read-only mode. `02bb62c` restores destination selection on the first local save when the browser supports it.
-- `d20db5a` integrates file actions into the toolbar. `674c91b` makes the formula button open the editor directly.
+- Switching `documentKey` uses the new content as the saved baseline. Hiding the file controls preserves the draft and filename. Entering view-only mode cancels a pending file open (`430d0a9`, `73d13e0`, `23f3160`).
+- The toolbar stays visible while scrolling. With a fixed editor height, only the document scrolls, and its scrollbar matches the toolbar in both themes (`fa9caed`, `74f721c`).
+- [Browser regression tests](../scripts/fixtures/document-regressions.mjs) cover caret visibility when moving across paragraphs, extending a selection, or merging paragraphs in both auto-height and fixed-height editors (`cb13130`). They also check that short block formulas fit vertically and wide formulas scroll horizontally (`277a05a`).
 
 ## Known Issues / Watch List
 
@@ -85,13 +85,14 @@
 
 ### Checks Run
 
+- 2026-12-10, `74f721c`: `pnpm check` passed (96 copied source files, 28 external imports, 27 dependencies). The scrollbar change was checked in Chromium with a 300 px editor in light and dark themes.
+- 2026-12-10, `cb13130`: `pnpm test` passed in a copied consumer test setup, including the Vite production build and Chromium editing tests. This was the last full run before the scrollbar-only change.
 - 2026-12-07, code at `935c221`: ran `pnpm test` in an isolated copy, with screenshot capture enabled.
 - 2026-12-04, recorded in `bccb5ec`: `pnpm test` and a GitHub SSH installation into a temporary consumer passed. The SSH installation was not rerun during the documentation review.
 
 ### Results
 
-- `pnpm check` validated 90 copied source files, 27 external imports, and 26 dependencies.
-- CLI copy, Vite build, and Chromium smoke passed. The smoke run captured desktop and 320 px screenshots; the temporary artifacts were not kept as baselines.
+- At `935c221`, `pnpm check` validated 90 copied source files, 27 external imports, and 26 dependencies. That run captured desktop and 320 px screenshots; the temporary artifacts were not kept as baselines.
 
 ## Next Actions
 
