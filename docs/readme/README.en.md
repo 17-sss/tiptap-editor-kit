@@ -88,6 +88,8 @@ When the same internal editor is reused for different records, pass a stable `do
 
 Enable `documentToolbar` to show **Open**, **Save**, and **Save as** after undo and redo. The full toolbar scrolls horizontally on narrow screens.
 
+By default the editor grows with its content and the toolbar sticks to the top while the editor is in view. Set `style={{height: '400px'}}` or `style={{height: '100dvh'}}` to scroll the document inside the editor instead.
+
 ```tsx
 <TiptapEditor
   documentToolbar

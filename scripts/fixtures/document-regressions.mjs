@@ -3,6 +3,29 @@ import assert from 'node:assert/strict';
 const file = {name: 'next.md', mimeType: 'text/markdown', buffer: Buffer.from('# Next')};
 const fileInput = (page) => page.locator('input[type=file][accept*=md]');
 
+export async function stickyToolbar(page, fixture) {
+  await page.setViewportSize({width: 320, height: 720});
+  await page.goto(fixture + '?files');
+  await page.getByLabel('Markdown source').fill(Array(90).fill('Paragraph').join('\n\n'));
+  await page.getByText('Load Markdown string').click();
+  const bar = page.getByRole('toolbar');
+  const body = page.locator('.tiptap-editor-content-box');
+  await body.getByText('Paragraph', {exact: true}).last().waitFor();
+  await page.evaluate(() => window.scrollTo(0, 500));
+  assert.ok(Math.abs((await bar.boundingBox()).y) <= 1);
+  for (const height of ['400px', '100dvh']) {
+    await page.locator('.tiptap-editor-root').evaluate((el, h) => { el.style.height = h; el.scrollIntoView(); }, height);
+    const before = (await bar.boundingBox()).y;
+    assert.ok(await body.evaluate(el => { el.scrollTop = 450; return el.scrollTop >= 450; }));
+    assert.ok(Math.abs((await bar.boundingBox()).y - before) <= 1);
+    await bar.getByRole('button', {name: 'Link', exact: true}).click();
+    await page.getByRole('textbox', {name: 'Link URL'}).click();
+    await page.keyboard.press('Escape');
+    await bar.getByRole('button', {name: 'Insert formula'}).click();
+    await page.getByRole('dialog').getByRole('button', {name: 'Cancel'}).click();
+  }
+}
+
 export async function mathOverflow(page, fixture) {
   await page.setViewportSize({width: 320, height: 700});
   await page.goto(fixture);
