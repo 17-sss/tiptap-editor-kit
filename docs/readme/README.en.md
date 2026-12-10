@@ -136,6 +136,8 @@ The default editor uses the regular DOM, so host styles can still affect it. If 
 
 Fixed and system modes have no toggle. In manual mode, the initial theme comes from the saved preference, then `defaultValue`, then the system. The existing `theme`, `defaultTheme`, and `onThemeChange` props still work; corresponding `themeOptions` fields take precedence.
 
+SSR renders the editor shell; the editing surface mounts in the browser. Without access to the OS preference or browser cookie, the server uses the dark mapping in system mode and `defaultValue` (dark if omitted) in manual mode. The browser applies its preference after hydration. To show the same colors on the server, pass an app-selected theme via `value`.
+
 Override only the tokens you need for each light or dark palette. Overrides are scoped to the editor instance, so two editors on one page can use different palettes.
 
 ```tsx

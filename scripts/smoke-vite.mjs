@@ -1128,6 +1128,8 @@ run('npm', ['install', '--silent']);
 run('npm', ['run', 'build']);
 run('npm', ['install', '-D', 'playwright@^1.56.0', '--silent']);
 run('npx', ['playwright', 'install', 'chromium']);
+fs.copyFileSync(path.join(repoRoot, 'scripts/fixtures/ssr-theme-smoke.mjs'), path.join(sampleRoot, 'ssr-theme-smoke.mjs'));
+run(process.execPath, ['ssr-theme-smoke.mjs']);
 
 const vitePort = await getFreePort();
 const viteUrl = `http://127.0.0.1:${vitePort}/`;

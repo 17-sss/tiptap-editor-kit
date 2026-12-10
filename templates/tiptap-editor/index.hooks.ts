@@ -1,4 +1,4 @@
-import {useCallback, useEffect, useLayoutEffect, useRef, useState} from 'react';
+import {useCallback, useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore} from 'react';
 
 import type {EditorEvents, JSONContent} from '@tiptap/core';
 import {Highlight} from '@tiptap/extension-highlight';
@@ -151,6 +151,11 @@ function getContentSyncKey(content: TiptapEditorProps['content'], contentType: T
 function getEditorContentSyncKeys(editor: Editor) {
   return new Set([getContentSyncKey(editor.getHTML()), getContentSyncKey(editor.getJSON())]);
 }
+
+// React uses the server snapshot for hydration, but skips it for client-only mounts.
+const subscribeToHydration = () => () => {};
+const clientSnapshot = () => true;
+const serverSnapshot = () => false;
 
 const historyPluginKey = history().spec.key;
 
@@ -327,7 +332,9 @@ export function useTiptapEditor({
   const theme = preference === 'light' || preference === 'dark' ? preference : undefined;
   const defaultTheme = themeOptions?.defaultValue ?? legacyDefaultTheme;
   const onThemeChange = themeOptions?.onChange ?? legacyOnThemeChange;
-  const [systemTheme, setSystemTheme] = useState<TiptapEditorTheme>(getSystemEditorTheme);
+  const canUseBrowserTheme = useSyncExternalStore(subscribeToHydration, clientSnapshot, serverSnapshot);
+  const [browserSystemTheme, setSystemTheme] = useState<TiptapEditorTheme>(getSystemEditorTheme);
+  const systemTheme = canUseBrowserTheme ? browserSystemTheme : 'dark';
   useEffect(() => {
     if (!system || !window.matchMedia) return;
     const media = window.matchMedia('(prefers-color-scheme: light)');
@@ -340,7 +347,8 @@ export function useTiptapEditor({
     () => theme ?? (preference === undefined ? getStoredTiptapEditorTheme() : null) ?? defaultTheme ?? getSystemEditorTheme(),
   );
 
-  const requestedName = system ? themeOptions?.systemThemes?.[systemTheme] ?? systemTheme : preference ?? uncontrolledTheme;
+  const manualTheme = canUseBrowserTheme ? uncontrolledTheme : defaultTheme ?? 'dark';
+  const requestedName = system ? themeOptions?.systemThemes?.[systemTheme] ?? systemTheme : preference ?? manualTheme;
   const definitions = themeOptions?.themes;
   const custom = requestedName !== 'light' && requestedName !== 'dark' && requestedName !== 'system'
     && definitions && Object.prototype.hasOwnProperty.call(definitions, requestedName) ? definitions[requestedName] : undefined;
