@@ -116,7 +116,7 @@ Serve the host page with `<!doctype html>` so KaTeX renders in standards mode. F
 | Change language | Use `locale="ko"` or `locale="en"`. Use `labels` to override selected strings for the active locale. |
 | Change density | Pass a number such as `density={0.9}` to scale everything, or use `{fontScale, spacingScale, componentScale}` to adjust each separately. Missing or invalid values fall back to `1`. |
 | Lock editing | Use `editable={false}` to disable editing. `viewOnly` hides editing controls and the code-language picker. Readers can still switch themes, copy code, and show the Mermaid preview, source, or both. |
-| Mermaid display | Use `hideMermaidHeader` with `viewOnly` to hide the header and display menu while keeping the diagram and source copy button. |
+| Mermaid display | Set `codeBlockOptions.mermaid.viewOnlyMode` with `viewOnly`. `'interactive'` (default) offers a display menu and source copy. `'preview-with-copy'` shows the diagram and source copy button only. `'preview-only'` shows just the diagram. |
 | Customize image uploads | Provide `onImageUpload` to integrate storage. Uploads are processed in order, support progress and cancellation, and use a base64 fallback without a handler. |
 
 `TiptapEditor.css` scopes the editor and its base ProseMirror styles under `.tiptap-editor-root`. The internal editor disables Tiptap's automatic CSS injection into `document.head`. Set `injectCSS: false` on external editor instances as well if you want to avoid global injection.

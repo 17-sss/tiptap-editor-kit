@@ -1,6 +1,7 @@
 export {TiptapEditor, default} from './TiptapEditor';
 export {DEFAULT_TIPTAP_LABELS, DEFAULT_TIPTAP_LOCALE} from './labels';
 export type {
+  TiptapCodeBlockOptions,
   TiptapDocumentFormat,
   TiptapDocumentSaveData,
   TiptapDocumentSaveHandler,
@@ -15,4 +16,5 @@ export type {
   TiptapImageUploadItem,
   TiptapImageUploadProgressEvent,
   TiptapImageUploadStatus,
+  TiptapMermaidViewOnlyMode,
 } from './types';

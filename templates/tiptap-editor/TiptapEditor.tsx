@@ -2,6 +2,7 @@ import {forwardRef, useMemo} from 'react';
 import type {ChangeEvent, ClipboardEvent, CSSProperties, DragEvent, MouseEvent, ReactNode} from 'react';
 
 export type {
+  TiptapCodeBlockOptions,
   TiptapDocumentFormat,
   TiptapDocumentSaveData,
   TiptapDocumentSaveHandler,
@@ -14,6 +15,7 @@ export type {
   TiptapImageUploadItem,
   TiptapImageUploadProgressEvent,
   TiptapImageUploadStatus,
+  TiptapMermaidViewOnlyMode,
 } from './types';
 
 import {EditorContent} from '@tiptap/react';
@@ -105,7 +107,7 @@ export const TiptapEditor = forwardRef<HTMLDivElement, TiptapEditorProps>(functi
   onSaveAs,
   editable = true,
   viewOnly = false,
-  hideMermaidHeader = false,
+  codeBlockOptions,
   autofocus = false,
   placeholder,
   minHeight,
@@ -172,11 +174,12 @@ export const TiptapEditor = forwardRef<HTMLDivElement, TiptapEditorProps>(functi
   });
 
   const editorCanEdit = Boolean(editor && editorEditable);
+  const mermaidViewOnlyMode = viewOnly ? (codeBlockOptions?.mermaid?.viewOnlyMode ?? 'interactive') : 'interactive';
   const editorEditability = useMemo(() => ({
     editable: editorCanEdit,
     viewOnly,
-    hideMermaidHeader: viewOnly && hideMermaidHeader,
-  }), [editorCanEdit, viewOnly, hideMermaidHeader]);
+    mermaidViewOnlyMode,
+  } as const), [editorCanEdit, viewOnly, mermaidViewOnlyMode]);
   const documentDrop = useDocumentDrop(editor, editorCanEdit, documentKey);
   const isDisabled = !editorCanEdit;
   const themeToggleLabel = t(

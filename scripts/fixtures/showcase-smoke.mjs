@@ -65,7 +65,7 @@ export async function smokeShowcase(browser, url, artifactDir) {
     const preview = mermaid.locator('.tiptap-mermaid-preview-panel');
     const source = mermaid.locator('.tiptap-mermaid-source');
     const languagePicker = editor.getByRole('button', {name: 'Code language'});
-    const hideMermaidHeader = page.getByRole('checkbox', {name: 'Hide Mermaid header'});
+    const mermaidDisplay = page.getByRole('combobox', {name: 'Mermaid display', exact: true});
     const mermaidHeader = mermaid.locator('.tiptap-mermaid-header');
     const assertHeaderlessMermaid = async (copyButton) => {
       await mermaidHeader.waitFor({state: 'detached'});
@@ -78,6 +78,16 @@ export async function smokeShowcase(browser, url, artifactDir) {
         diagram.x + diagram.width <= copy.x && copy.x + copy.width <= block.x + block.width,
         'headerless Mermaid should have only the diagram and copy button side by side');
     };
+    const assertMermaidPreviewOnly = async () => {
+      await mermaidHeader.waitFor({state: 'detached'});
+      await mermaid.locator('.tiptap-mermaid-copy-button').waitFor({state: 'detached'});
+      await preview.locator('svg').waitFor({state: 'visible'});
+      await source.waitFor({state: 'hidden'});
+      const block = await mermaid.boundingBox();
+      const diagram = await preview.boundingBox();
+      assert.ok(block && diagram && block.width - diagram.width <= 2 && diagram.y - block.y <= 1,
+        'the Mermaid preview should use the full block without reserving room for controls');
+    };
     const snapshot = () => editor.evaluate(({editor}) => [editor.getHTML(), editor.getJSON(), editor.getMarkdown()]);
     const originalDocument = await snapshot();
     if (artifactDir) await javaBlock.screenshot({path: artifactDir + '/showcase-java-dark.png'});
@@ -89,6 +99,7 @@ export async function smokeShowcase(browser, url, artifactDir) {
     await source.waitFor({state: 'visible'});
     await page.getByRole('button', {name: 'View only', exact: true}).click();
     await page.getByRole('toolbar').waitFor({state: 'detached'});
+    assert.equal(await mermaidDisplay.inputValue(), 'interactive');
     assert.equal(await languagePicker.count(), 0);
     assert.ok(await javaBlock.locator('.hljs-keyword').first().isVisible());
     await assertCompactCode();
@@ -131,17 +142,29 @@ export async function smokeShowcase(browser, url, artifactDir) {
       previewWide.x === sourceWide.x && previewWide.width === sourceWide.width,
       'wide Mermaid preview and source should stack at full width');
     if (artifactDir) await mermaid.screenshot({path: artifactDir + '/showcase-mermaid-both-desktop.png'});
-    await hideMermaidHeader.check();
+    await mermaidDisplay.selectOption('preview-only');
+    await assertMermaidPreviewOnly();
+    assert.ok(await javaCopy.isVisible());
+    assert.deepEqual(await snapshot(), originalDocument, 'preview-only changed the document');
+    if (artifactDir) await mermaid.screenshot({path: artifactDir + '/showcase-mermaid-preview-only.png'});
+    await mermaidDisplay.selectOption('interactive');
+    assert.equal(await viewSelect.inputValue(), 'split');
+    await source.waitFor({state: 'visible'});
+    await mermaidDisplay.selectOption('preview-with-copy');
     await assertHeaderlessMermaid(copySource);
     if (artifactDir) await mermaid.screenshot({path: artifactDir + '/showcase-mermaid-no-header.png'});
     await page.evaluate(() => navigator.clipboard.writeText(''));
     await copySource.click();
     await page.waitForFunction(async (code) => await navigator.clipboard.readText() === code, await source.locator('code').textContent());
-    await hideMermaidHeader.uncheck();
+    await mermaidDisplay.selectOption('interactive');
     assert.equal(await viewSelect.inputValue(), 'split');
     await source.waitFor({state: 'visible'});
-    await hideMermaidHeader.check();
+    await mermaidDisplay.selectOption('preview-only');
     assert.deepEqual(await snapshot(), originalDocument, 'Mermaid view changes modified serialized content');
+    await page.getByRole('button', {name: 'Read only', exact: true}).click();
+    assert.ok(await mermaidDisplay.isDisabled());
+    await mermaidHeader.getByRole('button', {name: 'Copy Mermaid source'}).waitFor();
+    await source.waitFor({state: 'visible'});
     await page.getByRole('button', {name: 'Edit', exact: true}).click();
     await editor.and(page.locator('[contenteditable="true"]')).waitFor();
     assert.ok(await javaBlock.getByRole('button', {name: 'Code language'}).isEnabled());
@@ -162,11 +185,15 @@ export async function smokeShowcase(browser, url, artifactDir) {
     await page.getByRole('button', {name: 'View only', exact: true}).click();
     await assertCompactCode();
     if (artifactDir) await javaBlock.screenshot({path: artifactDir + '/showcase-code-view-320.png'});
+    await assertMermaidPreviewOnly();
+    assert.deepEqual(await snapshot(), originalDocument, 'preview-only changed the document at 320px');
+    if (artifactDir) await mermaid.screenshot({path: artifactDir + '/showcase-mermaid-preview-only-320.png'});
+    await mermaidDisplay.selectOption('preview-with-copy');
     const mobileCopySource = mermaid.getByRole('button', {name: '원문 복사', exact: true});
     await assertHeaderlessMermaid(mobileCopySource);
     assert.equal(await mobileCopySource.getAttribute('title'), '원문 복사');
     if (artifactDir) await mermaid.screenshot({path: artifactDir + '/showcase-mermaid-no-header-320.png'});
-    await hideMermaidHeader.uncheck();
+    await mermaidDisplay.selectOption('interactive');
     const mobileViewSelect = mermaid.getByRole('combobox', {name: 'Mermaid 표시 방식'});
     await mobileViewSelect.selectOption({label: '둘 다'});
     const previewNarrow = await preview.boundingBox();

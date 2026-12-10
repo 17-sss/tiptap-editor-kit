@@ -123,11 +123,18 @@ export function CodeBlockNodeView({editor, node, updateAttributes}: NodeViewProp
   );
 
   if (isMermaid) {
-    const hideHeader = interaction?.hideMermaidHeader ?? false;
-    const viewMode = viewOnly ? (hideHeader ? 'preview' : mermaidViewMode) : undefined;
+    const mermaidViewOnlyMode = interaction?.mermaidViewOnlyMode ?? 'interactive';
+    const previewOnly = mermaidViewOnlyMode === 'preview-only';
+    const showCopyWithoutHeader = mermaidViewOnlyMode === 'preview-with-copy';
+    const viewMode = viewOnly ? (mermaidViewOnlyMode === 'interactive' ? mermaidViewMode : 'preview') : undefined;
     return (
-      <NodeViewWrapper as="div" className="tiptap-mermaid-block" data-language="mermaid" data-hide-header={hideHeader || undefined}>
-        {hideHeader ? copyButton : (
+      <NodeViewWrapper
+        as="div"
+        className="tiptap-mermaid-block"
+        data-language="mermaid"
+        data-hide-header={showCopyWithoutHeader || undefined}
+      >
+        {previewOnly ? null : showCopyWithoutHeader ? copyButton : (
           <div className="tiptap-mermaid-header" data-view-only={viewOnly || undefined} contentEditable={false}>
             {viewOnly ? (
               <select
@@ -160,7 +167,7 @@ export function CodeBlockNodeView({editor, node, updateAttributes}: NodeViewProp
           </div>
         )}
 
-        {copyStatus}
+        {!previewOnly && copyStatus}
         <div className="tiptap-mermaid-panels" data-view-mode={viewMode}>
           <div className="tiptap-mermaid-preview-panel" contentEditable={false} hidden={viewMode === 'code'}>
             <MermaidPreview code={node.textContent} />

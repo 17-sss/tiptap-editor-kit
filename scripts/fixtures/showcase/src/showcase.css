@@ -39,11 +39,7 @@ body {
   font-size: .875rem;
 }
 
-.showcase-option input {
-  margin: 0;
-}
-
-.showcase-option:has(input:disabled) {
+.showcase-option:has(select:disabled) {
   color: #526070;
 }
 

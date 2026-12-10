@@ -1,7 +1,7 @@
 import {useState} from 'react';
 import {createRoot} from 'react-dom/client';
 
-import {TiptapEditor, type TiptapEditorLocale} from './components/TiptapEditor';
+import {TiptapEditor, type TiptapEditorLocale, type TiptapMermaidViewOnlyMode} from './components/TiptapEditor';
 import {fullSample, initialSample} from './showcase-content';
 import './components/TiptapEditor/TiptapEditor.css';
 import './showcase.css';
@@ -14,11 +14,17 @@ const modes = [
 
 type Mode = typeof modes[number]['value'];
 
+const mermaidModes = [
+  {value: 'interactive', label: 'Interactive'},
+  {value: 'preview-with-copy', label: 'Preview + copy'},
+  {value: 'preview-only', label: 'Preview only'},
+] as const;
+
 function EditorShowcase() {
   const [document, setDocument] = useState({content: initialSample, name: 'Welcome', key: 0});
   const [mode, setMode] = useState<Mode>('edit');
   const [locale, setLocale] = useState<TiptapEditorLocale>('en');
-  const [hideMermaidHeader, setHideMermaidHeader] = useState(false);
+  const [mermaidMode, setMermaidMode] = useState<TiptapMermaidViewOnlyMode>();
 
   function load(content: string, name: string) {
     setDocument((previous) => ({content, name, key: previous.key + 1}));
@@ -47,9 +53,17 @@ function EditorShowcase() {
             <option value="ko">한국어</option>
           </select>
           <label className="showcase-option">
-            <input type="checkbox" checked={hideMermaidHeader} disabled={mode !== 'view'}
-              onChange={(event) => setHideMermaidHeader(event.currentTarget.checked)} />
-            Hide Mermaid header
+            Mermaid display
+            <select
+              value={mermaidMode ?? 'interactive'}
+              disabled={mode !== 'view'}
+              onChange={(event) => {
+                const value = event.currentTarget.value;
+                setMermaidMode(mermaidModes.find((option) => option.value === value)?.value);
+              }}
+            >
+              {mermaidModes.map(({value, label}) => <option key={value} value={value}>{label}</option>)}
+            </select>
           </label>
         </div>
       </header>
@@ -61,7 +75,7 @@ function EditorShowcase() {
         defaultTheme="light"
         editable={mode === 'edit'}
         viewOnly={mode === 'view'}
-        hideMermaidHeader={hideMermaidHeader}
+        codeBlockOptions={mermaidMode && {mermaid: {viewOnlyMode: mermaidMode}}}
         locale={locale}
       />
     </main>
