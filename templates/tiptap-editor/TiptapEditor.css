@@ -577,6 +577,13 @@
   margin-block: 8px;
   padding: 4px;
   overflow-x: auto;
+  overflow-y: hidden;
+}
+
+.tiptap-editor-content [data-type="block-math"] .block-math-inner {
+  width: max-content;
+  min-width: 100%;
+  padding-block: 0.25em;
 }
 
 .tiptap-editor-content .tiptap-mathematics-render .katex-display { margin: 0.45em 0; }

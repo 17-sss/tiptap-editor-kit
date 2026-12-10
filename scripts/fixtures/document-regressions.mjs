@@ -3,6 +3,24 @@ import assert from 'node:assert/strict';
 const file = {name: 'next.md', mimeType: 'text/markdown', buffer: Buffer.from('# Next')};
 const fileInput = (page) => page.locator('input[type=file][accept*=md]');
 
+export async function mathOverflow(page, fixture) {
+  await page.setViewportSize({width: 320, height: 700});
+  await page.goto(fixture);
+  await page.getByLabel('Markdown source').fill(['$$', String.raw`\frac{a}{b}=\sqrt{x^2+y^2}`, '$$', '', '$$', Array(60).fill('x').join('+'), '$$'].join('\n'));
+  await page.getByText('Load Markdown string').click();
+  const blocks = page.locator('.ProseMirror [data-type="block-math"]');
+  await blocks.nth(1).waitFor();
+  await page.evaluate(() => document.fonts.ready);
+  for (const [i, block] of (await blocks.all()).entries()) {
+    const size = await block.evaluate(el => {
+      const rect = el.getBoundingClientRect();
+      const glyphs = [...el.querySelectorAll('.katex-html .mord')].map(node => node.getBoundingClientRect());
+      return {wide: el.scrollWidth > el.clientWidth, visible: glyphs.length > 0 && glyphs.every(g => g.top >= rect.top && g.bottom <= rect.bottom), y: getComputedStyle(el).overflowY};
+    });
+    assert.deepEqual(size, {wide: i === 1, visible: true, y: 'hidden'});
+  }
+}
+
 export async function lateOpen(page, fixture) {
   await page.goto(fixture + '?files');
   await page.evaluate(() => {
