@@ -2,7 +2,7 @@ import type {CSSProperties, FormEvent, MouseEvent, PointerEvent, ReactNode} from
 
 import {HighlighterIcon, ClearIcon} from '../icons';
 
-import {cx, makeRecipe} from '../utils';
+import {makeRecipe} from '../utils';
 
 interface ColorToolbarButtonProps {
   label: string;

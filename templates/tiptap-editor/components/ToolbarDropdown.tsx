@@ -3,7 +3,7 @@ import type {MouseEvent, ReactNode} from 'react';
 import {DropdownMenu} from 'radix-ui';
 import {ChevronDownIcon} from '../icons';
 
-import {cx, makeRecipe} from '../utils';
+import {makeRecipe} from '../utils';
 
 import type {ToolbarMenuItem} from '../types';
 import {ToolbarButton} from './ToolbarButton';

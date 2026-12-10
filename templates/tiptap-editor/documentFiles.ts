@@ -72,8 +72,11 @@ export function parseDocumentFile(editor: Editor, format: TiptapDocumentFormat, 
 }
 
 export class DocumentReadError extends Error {
-  constructor(readonly reason: 'unsupported' | 'oversized') {
+  readonly reason: 'unsupported' | 'oversized';
+
+  constructor(reason: DocumentReadError['reason']) {
     super(reason);
+    this.reason = reason;
   }
 }
 

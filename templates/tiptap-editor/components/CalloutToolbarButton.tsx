@@ -11,7 +11,7 @@ import type {
 import {Popover} from 'radix-ui';
 import {ClearIcon} from '../icons';
 
-import {cx, makeRecipe} from '../utils';
+import {makeRecipe} from '../utils';
 
 import type {TiptapCalloutBorderWidth} from '../types';
 import {useRestoreFocusOnEscape} from './useRestoreFocusOnEscape';
