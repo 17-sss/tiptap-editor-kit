@@ -19,6 +19,7 @@ export type {
 } from './types';
 
 import {EditorContent} from '@tiptap/react';
+import {useStickyCaret} from './components/useStickyCaret';
 import {
   LuAlignCenter as AlignCenterIcon,
   LuAlignJustify as AlignJustifyIcon,
@@ -174,6 +175,7 @@ export const TiptapEditor = forwardRef<HTMLDivElement, TiptapEditorProps>(functi
   });
 
   const editorCanEdit = Boolean(editor && editorEditable);
+  useStickyCaret(editor, editorCanEdit);
   const mermaidViewOnlyMode = viewOnly ? (codeBlockOptions?.mermaid?.viewOnlyMode ?? 'interactive') : 'interactive';
   const editorEditability = useMemo(() => ({
     editable: editorCanEdit,

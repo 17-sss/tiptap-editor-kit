@@ -3,6 +3,36 @@ import assert from 'node:assert/strict';
 const file = {name: 'next.md', mimeType: 'text/markdown', buffer: Buffer.from('# Next')};
 const fileInput = (page) => page.locator('input[type=file][accept*=md]');
 
+export async function arrowUpCaret(page, fixture) {
+  await page.setViewportSize({width: 800, height: 640});
+  await page.goto(fixture + '?files');
+  await page.getByLabel('Markdown source').fill(Array.from({length: 90}, (_, i) => 'Paragraph ' + i).join('\n\n'));
+  await page.getByText('Load Markdown string').click();
+  await page.locator('.ProseMirror p').nth(35).click();
+  await page.keyboard.press('Home');
+  await page.keyboard.press('Shift+End');
+  await page.keyboard.press('Backspace');
+  for (const height of ['auto', '400px']) {
+    await page.locator('.tiptap-editor-root').evaluate((el, h) => { el.style.height = h; }, height);
+    await page.locator('.ProseMirror p').nth(45).click();
+    const pageTop = await page.evaluate(() => scrollY);
+    for (let i = 1; i <= 16; i++) {
+      await page.keyboard.press('ArrowUp');
+      const {line, visible} = await page.evaluate(async () => {
+        await new Promise(requestAnimationFrame);
+        const selection = getSelection();
+        const rangeRect = selection.getRangeAt(0).getBoundingClientRect();
+        const rect = rangeRect.height ? rangeRect : selection.focusNode.querySelector('br').getBoundingClientRect();
+        const bar = document.querySelector('[role=toolbar]').getBoundingClientRect();
+        return {line: selection.focusNode.textContent, visible: rect.top >= bar.bottom && rect.bottom <= innerHeight};
+      });
+      assert.equal(line, i === 10 ? '' : 'Paragraph ' + (45 - i));
+      assert.ok(visible, height + ': caret hidden on ' + line);
+    }
+    if (height !== 'auto') assert.equal(await page.evaluate(() => scrollY), pageTop);
+  }
+}
+
 export async function stickyToolbar(page, fixture) {
   await page.setViewportSize({width: 320, height: 720});
   await page.goto(fixture + '?files');
