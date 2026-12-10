@@ -642,13 +642,14 @@ export const TiptapEditor = forwardRef<HTMLDivElement, TiptapEditorProps>(functi
       )}
       {...props}
     >
-      {documentToolbar && editor ? (
+      {editor ? (
         <DocumentToolbar
           editor={editor}
           hidden={viewOnly}
+          showControls={Boolean(documentToolbar)}
           documentKey={documentKey}
           documentName={documentName}
-          disabled={!editorCanEdit}
+          disabled={!editorCanEdit || !documentToolbar}
           openContent={commands.openDocumentContent}
           onSave={onSave}
           onSaveAs={onSaveAs}

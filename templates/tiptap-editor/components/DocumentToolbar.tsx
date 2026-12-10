@@ -12,13 +12,14 @@ import {useDocumentActions} from './useDocumentActions';
 interface DocumentToolbarProps extends Pick<TiptapEditorProps, 'documentKey' | 'documentName' | 'onSave' | 'onSaveAs'> {
   editor: Editor;
   hidden: boolean;
+  showControls: boolean;
   disabled: boolean;
   openContent: (content: JSONContent) => boolean;
   portalContainer: HTMLElement | null;
-  children: (controls: ReactNode) => ReactNode;
+  children: (controls?: ReactNode) => ReactNode;
 }
 
-export function DocumentToolbar({portalContainer, children, hidden, ...options}: DocumentToolbarProps) {
+export function DocumentToolbar({portalContainer, children, hidden, showControls, ...options}: DocumentToolbarProps) {
   const {labels: {document: labels, dialog}, t} = useTiptapTranslation();
   const actions = useDocumentActions({...options, untitled: labels.untitled});
   const markdownEnabled = Boolean(options.editor.markdown);
@@ -39,6 +40,7 @@ export function DocumentToolbar({portalContainer, children, hidden, ...options}:
   }, [actions, disabled, options.editor]);
 
   if (hidden) return null;
+  if (!showControls) return children();
 
   return (
     <>

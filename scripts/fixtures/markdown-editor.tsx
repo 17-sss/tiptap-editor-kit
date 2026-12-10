@@ -10,6 +10,7 @@ function MarkdownFixture() {
   const params = new URLSearchParams(window.location.search);
   const initialMarkdown = params.has('initial');
   const files = params.has('files');
+  const [showFiles, setShowFiles] = useState(files);
   const host = params.get('host');
   const [source, setSource] = useState('');
   const [contentType, setContentType] = useState<TiptapEditorContentType>(initialMarkdown ? 'markdown' : 'html');
@@ -51,6 +52,7 @@ function MarkdownFixture() {
         <button onClick={() => load(source, 'markdown')}>Load Markdown string</button>
         <button onClick={() => load('')}>New blank document</button>
         {files && <button onClick={() => setViewOnly((value) => !value)}>Toggle view only</button>}
+        {files && <button onClick={() => setShowFiles((value) => !value)}>Toggle file controls</button>}
         <button onClick={save} disabled={!change}>Save HTML and JSON</button>
         <button onClick={() => reopen('html')}>Reopen HTML</button>
         <button onClick={() => reopen('json')}>Reopen JSON</button>
@@ -60,7 +62,7 @@ function MarkdownFixture() {
         contentType={contentType}
         documentKey={documentKey}
         viewOnly={viewOnly}
-        documentToolbar={files || Boolean(host)}
+        documentToolbar={showFiles || Boolean(host)}
         documentName={host ? 'Hosted document' : undefined}
         onSave={host ? (data) => saveToHost('save', data) : undefined}
         onSaveAs={host ? (data) => saveToHost('saveAs', data) : undefined}
