@@ -125,6 +125,29 @@ By default the editor grows with its content and the toolbar sticks to the top w
 
 The default editor uses the regular DOM, so host styles can still affect it. If you wrap the editor in a Shadow DOM, load both `TiptapEditor.css` and `katex/dist/katex.min.css` inside that boundary.
 
+### Theme
+
+| Behavior | `themeOptions` |
+| --- | --- |
+| Hide only the toggle | `{showToggle: false}` |
+| Always light or dark | `{value: 'light'}` or `{value: 'dark'}` |
+| Follow the operating system | `{value: 'system'}`. Updates while the page is open. |
+| Control from the host app | `{value: appTheme, onChange: setAppTheme}`. The toggle requests a change from the host. |
+
+Fixed and system modes have no toggle. In manual mode, the initial theme comes from the saved preference, then `defaultValue`, then the system. The existing `theme`, `defaultTheme`, and `onThemeChange` props still work; corresponding `themeOptions` fields take precedence.
+
+Override only the tokens you need for each light or dark palette. Overrides are scoped to the editor instance, so two editors on one page can use different palettes.
+
+```tsx
+<TiptapEditor themeOptions={{
+  value: 'system',
+  tokens: {
+    light: {'--tiptap-content-bg': '#fffaf4', '--tiptap-fg': '#33291e'},
+    dark: {'--tiptap-content-bg': '#201e24', '--tiptap-fg': '#f5edf8'},
+  },
+}} />
+```
+
 ## Generated source and dependencies
 
 The [editor template](../../templates/tiptap-editor) is copied to the destination as React source. Import from its `index.ts` entry point and load `TiptapEditor.css` separately. Components, extensions, local icons, and `labels.json` live in the copied folder.

@@ -541,8 +541,11 @@
 }
 
 .tiptap-editor-content-box--view-only {
-  --tiptap-editor-content-top: calc(var(--tiptap-editor-content-padding) + var(--tiptap-editor-control-size) + var(--tiptap-editor-control-gap));
   border-radius: var(--tiptap-editor-panel-radius);
+}
+
+.tiptap-editor-content-box--view-only:has(> .tiptap-editor-theme-toggle) {
+  --tiptap-editor-content-top: calc(var(--tiptap-editor-content-padding) + var(--tiptap-editor-control-size) + var(--tiptap-editor-control-gap));
 }
 
 .tiptap-editor-content-box--view-only > .tiptap-editor-theme-toggle {

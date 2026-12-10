@@ -11,6 +11,7 @@ export type {
   TiptapEditorProps,
   TiptapDensity,
   TiptapEditorTheme,
+  TiptapThemeOptions,
   TiptapImageUploadHandler,
   TiptapImageUploadItem,
   TiptapImageUploadProgressEvent,
@@ -115,6 +116,7 @@ export const TiptapEditor = forwardRef<HTMLDivElement, TiptapEditorProps>(functi
   locale,
   theme,
   defaultTheme,
+  themeOptions,
   onThemeChange,
   editor: externalEditor,
   onChange,
@@ -158,6 +160,7 @@ export const TiptapEditor = forwardRef<HTMLDivElement, TiptapEditorProps>(functi
     uploadError,
     markdownContentError,
     resolvedTheme,
+    showThemeToggle,
     commands,
   } = useTiptapEditor({
     content,
@@ -168,6 +171,7 @@ export const TiptapEditor = forwardRef<HTMLDivElement, TiptapEditorProps>(functi
     autofocus,
     theme,
     defaultTheme,
+    themeOptions,
     onThemeChange,
     onChange,
     onImageUpload,
@@ -451,7 +455,7 @@ export const TiptapEditor = forwardRef<HTMLDivElement, TiptapEditorProps>(functi
     </div>
   );
 
-  const themeToggle = (
+  const themeToggle = showThemeToggle && (
     <ToolbarButton
       className="tiptap-editor-theme-toggle"
       label={themeToggleLabel}
@@ -637,7 +641,7 @@ export const TiptapEditor = forwardRef<HTMLDivElement, TiptapEditorProps>(functi
       className={cx(rootCn, className)}
       data-theme={resolvedTheme}
       style={mergeStyles(
-        getTiptapDynamicValues(resolvedTheme),
+        getTiptapDynamicValues(resolvedTheme, themeOptions?.tokens?.[resolvedTheme]),
         densityVariables,
         minHeightStyle,
         style,

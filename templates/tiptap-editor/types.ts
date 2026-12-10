@@ -4,6 +4,13 @@ import type {Editor, EditorContentProps, JSONContent} from '@tiptap/react';
 import type {TiptapDocumentFormat} from './documentFiles';
 
 export type TiptapEditorTheme = 'light' | 'dark';
+export interface TiptapThemeOptions {
+  value?: TiptapEditorTheme | 'system';
+  defaultValue?: TiptapEditorTheme;
+  onChange?: (theme: TiptapEditorTheme) => void;
+  showToggle?: boolean;
+  tokens?: Partial<Record<TiptapEditorTheme, import('./palette').TiptapThemeTokens>>;
+}
 export type TiptapEditorContentType = 'html' | 'markdown';
 export type TiptapEditorLocale = 'ko' | 'en';
 export type {TiptapDocumentFormat} from './documentFiles';
@@ -297,6 +304,7 @@ export interface TiptapEditorProps extends Omit<
   minHeight?: string;
   locale?: TiptapEditorLocale;
   theme?: TiptapEditorTheme;
+  themeOptions?: TiptapThemeOptions;
   defaultTheme?: TiptapEditorTheme;
   onThemeChange?: (theme: TiptapEditorTheme) => void;
   onChange?: (payload: TiptapEditorChangePayload) => void;

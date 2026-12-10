@@ -125,6 +125,29 @@ KaTeX가 표준 모드에서 렌더링되도록 호스트 페이지에 `<!doctyp
 
 기본 에디터는 일반 DOM을 사용하므로 사용처의 스타일이 영향을 줄 수 있습니다. Shadow DOM으로 감싼다면 그 안에 `TiptapEditor.css`와 `katex/dist/katex.min.css`를 함께 로드합니다.
 
+### 테마
+
+| 원하는 동작 | `themeOptions` |
+| --- | --- |
+| 토글만 숨기기 | `{showToggle: false}` |
+| 항상 밝게 또는 어둡게 | `{value: 'light'}` 또는 `{value: 'dark'}` |
+| 운영체제 설정 따라가기 | `{value: 'system'}`. 페이지를 열어 둔 상태에서도 반영됩니다. |
+| 앱 상태로 제어하기 | `{value: appTheme, onChange: setAppTheme}`. 토글을 누르면 앱에 변경을 요청합니다. |
+
+고정 모드와 시스템 모드에는 토글이 없습니다. 직접 전환하는 기본 모드는 저장된 테마, `defaultValue`, 시스템 설정 순으로 초기값을 선택합니다. 기존 `theme`, `defaultTheme`, `onThemeChange`도 계속 사용할 수 있으며, 함께 지정하면 대응하는 `themeOptions` 값이 우선합니다.
+
+색상을 바꾸려면 밝은 테마와 어두운 테마 중 필요한 쪽의 토큰만 지정하세요. 값은 에디터 인스턴스에만 적용되므로 같은 페이지에서도 서로 다른 팔레트를 사용할 수 있습니다.
+
+```tsx
+<TiptapEditor themeOptions={{
+  value: 'system',
+  tokens: {
+    light: {'--tiptap-content-bg': '#fffaf4', '--tiptap-fg': '#33291e'},
+    dark: {'--tiptap-content-bg': '#201e24', '--tiptap-fg': '#f5edf8'},
+  },
+}} />
+```
+
 ## 생성 소스와 의존성
 
 [에디터 템플릿](../../templates/tiptap-editor)은 복사 위치에 React 소스로 들어갑니다. `index.ts` 진입점에서 에디터를 가져오고 `TiptapEditor.css`를 별도로 추가합니다. 컴포넌트, 확장, 로컬 아이콘과 `labels.json`은 복사된 폴더 안에서 관리합니다.

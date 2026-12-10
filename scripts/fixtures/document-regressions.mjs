@@ -3,6 +3,46 @@ import assert from 'node:assert/strict';
 const file = {name: 'next.md', mimeType: 'text/markdown', buffer: Buffer.from('# Next')};
 const fileInput = (page) => page.locator('input[type=file][accept*=md]');
 
+export async function themeOptions(page, fixture) {
+  await page.emulateMedia({colorScheme: 'light'});
+  await page.goto(fixture + '?theme-options');
+  const toggle = page.locator('.tiptap-editor-theme-toggle');
+  const click = name => page.getByRole('button', {name, exact: true}).click();
+  const check = async (theme, visible) => {
+    const root = page.locator('.tiptap-editor-root[data-theme="' + theme + '"]');
+    await root.waitFor();
+    assert.equal(await toggle.count(), Number(visible));
+    assert.equal(await root.locator('.tiptap-editor-content-box').evaluate(el => getComputedStyle(el).backgroundColor),
+      theme === 'light' ? 'rgb(250, 238, 238)' : 'rgb(18, 52, 86)');
+  };
+  await check('light', false);
+  await page.emulateMedia({colorScheme: 'dark'});
+  await check('dark', false);
+  await click('fixed');
+  await check('light', false);
+  await click('controlled');
+  await check('dark', true);
+  await toggle.click();
+  await check('light', true);
+  await click('Host dark');
+  await check('dark', true);
+  await click('Viewer');
+  await check('dark', true);
+  await click('Hide toggle');
+  await check('dark', false);
+  const padding = await page.locator('.ProseMirror').evaluate(el => {
+    const style = getComputedStyle(el);
+    return [style.paddingTop, style.paddingBottom];
+  });
+  assert.equal(padding[0], padding[1]);
+  assert.equal(await page.evaluate(() => document.cookie), '');
+  await click('Viewer');
+  await click('Hide toggle');
+  await click('manual');
+  await toggle.click();
+  await check('light', true);
+}
+
 export async function arrowUpCaret(page, fixture) {
   await page.setViewportSize({width: 800, height: 640});
   await page.goto(fixture + '?files');

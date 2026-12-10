@@ -21,7 +21,7 @@ import type {
 } from './types';
 
 export function getSystemEditorTheme() {
-  if (typeof window === 'undefined') return 'dark';
+  if (typeof window === 'undefined' || !window.matchMedia) return 'dark';
   return window.matchMedia('(prefers-color-scheme: light)').matches ? 'light' : 'dark';
 }
 

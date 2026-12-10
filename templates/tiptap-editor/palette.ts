@@ -249,8 +249,10 @@ const createTiptapDynamicValues = (theme: TiptapEditorTheme) => {
   } as const;
 };
 
-export const getTiptapDynamicValues = (theme: TiptapEditorTheme): CSSProperties => {
-  return createTiptapDynamicValues(theme) as CSSProperties;
+export type TiptapThemeTokens = Partial<Record<keyof ReturnType<typeof createTiptapDynamicValues>, string>>;
+
+export const getTiptapDynamicValues = (theme: TiptapEditorTheme, tokens?: TiptapThemeTokens): CSSProperties => {
+  return {...createTiptapDynamicValues(theme), ...tokens} as CSSProperties;
 };
 
 export const getTiptapCodeControlDynamicValues = (): CSSProperties => {

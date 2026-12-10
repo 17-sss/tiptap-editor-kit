@@ -250,6 +250,7 @@ interface UseTiptapEditorProps extends Pick<
   | 'editable'
   | 'autofocus'
   | 'theme'
+  | 'themeOptions'
   | 'defaultTheme'
   | 'onThemeChange'
   | 'onChange'
@@ -270,9 +271,10 @@ export function useTiptapEditor({
   editor: externalEditor,
   editable = true,
   autofocus = false,
-  theme,
-  defaultTheme,
-  onThemeChange,
+  theme: legacyTheme,
+  defaultTheme: legacyDefaultTheme,
+  onThemeChange: legacyOnThemeChange,
+  themeOptions,
   onChange,
   onImageUpload,
   errorMessages,
@@ -320,11 +322,27 @@ export function useTiptapEditor({
   const [markdownContentError, setMarkdownContentError] = useState(false);
   const [portalContainer, setPortalContainer] = useState<HTMLDivElement | null>(null);
   const [linkSelection, setLinkSelection] = useState<TiptapSelectionRange | null>(null);
+  const preference = themeOptions?.value ?? legacyTheme;
+  const system = preference === 'system';
+  const theme = preference === 'system' ? undefined : preference;
+  const defaultTheme = themeOptions?.defaultValue ?? legacyDefaultTheme;
+  const onThemeChange = themeOptions?.onChange ?? legacyOnThemeChange;
+  const [systemTheme, setSystemTheme] = useState<TiptapEditorTheme>(getSystemEditorTheme);
+  useEffect(() => {
+    if (!system || !window.matchMedia) return;
+    const media = window.matchMedia('(prefers-color-scheme: light)');
+    const update = () => setSystemTheme(media.matches ? 'light' : 'dark');
+    update();
+    media.addEventListener('change', update);
+    return () => media.removeEventListener('change', update);
+  }, [system]);
   const [uncontrolledTheme, setUncontrolledTheme] = useState<TiptapEditorTheme>(
     () => theme ?? getStoredTiptapEditorTheme() ?? defaultTheme ?? getSystemEditorTheme(),
   );
 
-  const resolvedTheme = theme ?? uncontrolledTheme;
+  const resolvedTheme = system ? systemTheme : theme ?? uncontrolledTheme;
+  const showThemeToggle = !system && themeOptions?.showToggle !== false
+    && (!themeOptions?.value || Boolean(onThemeChange));
   const resolvedEditorState = editorState ?? emptyTiptapEditorState;
   const canOpenLink = canUseLinkHref(editor, linkInputValue);
   const uploading = imageUploads.some(
@@ -682,10 +700,10 @@ export function useTiptapEditor({
   const setTheme = useCallback(
     (nextTheme: TiptapEditorTheme) => {
       if (!theme) setUncontrolledTheme(nextTheme);
-      setStoredTiptapEditorTheme(nextTheme);
+      if (!themeOptions?.value) setStoredTiptapEditorTheme(nextTheme);
       onThemeChange?.(nextTheme);
     },
-    [onThemeChange, theme],
+    [onThemeChange, theme, themeOptions?.value],
   );
 
   const toggleTheme = useCallback(() => {
@@ -1037,6 +1055,7 @@ export function useTiptapEditor({
     uploadError,
     markdownContentError,
     resolvedTheme,
+    showThemeToggle,
     commands: {
       openDocumentContent,
       focusEditor,

@@ -3,7 +3,7 @@ import {createRoot} from 'react-dom/client';
 import {useEditor} from '@tiptap/react';
 import {StarterKit} from '@tiptap/starter-kit';
 
-import {TiptapEditor, type TiptapDocumentSaveData, type TiptapEditorChangePayload, type TiptapEditorContentType} from './components/TiptapEditor';
+import {TiptapEditor, type TiptapDocumentSaveData, type TiptapEditorChangePayload, type TiptapEditorContentType, type TiptapEditorTheme, type TiptapThemeOptions} from './components/TiptapEditor';
 import './components/TiptapEditor/TiptapEditor.css';
 
 function MarkdownFixture() {
@@ -99,4 +99,24 @@ function ExternalDocumentFixture() {
 }
 
 const external = new URLSearchParams(window.location.search).has('external');
-createRoot(document.getElementById('root')!).render(external ? <ExternalDocumentFixture /> : <MarkdownFixture />);
+function ThemeFixture() {
+  const [mode, setMode] = useState<'system' | 'fixed' | 'controlled' | 'manual'>('system');
+  const [value, setValue] = useState<TiptapEditorTheme>('dark');
+  const [hidden, setHidden] = useState(false);
+  const [viewOnly, setViewOnly] = useState(false);
+  const options: TiptapThemeOptions = {
+    value: mode === 'fixed' ? 'light' : mode === 'controlled' ? value : mode === 'system' ? mode : undefined,
+    onChange: mode === 'controlled' ? setValue : undefined,
+    showToggle: !hidden,
+    tokens: {light: {'--tiptap-content-bg': '#faeeee'}, dark: {'--tiptap-content-bg': '#123456'}},
+  };
+  return <>
+    {(['system', 'fixed', 'controlled', 'manual'] as const).map(m => <button key={m} onClick={() => setMode(m)}>{m}</button>)}
+    <button onClick={() => setValue('dark')}>Host dark</button>
+    <button onClick={() => setHidden(!hidden)}>Hide toggle</button>
+    <button onClick={() => setViewOnly(!viewOnly)}>Viewer</button>
+    <TiptapEditor themeOptions={options} viewOnly={viewOnly} content="<p>Theme fixture</p>" />
+  </>;
+}
+const testTheme = new URLSearchParams(window.location.search).has('theme-options');
+createRoot(document.getElementById('root')!).render(testTheme ? <ThemeFixture /> : external ? <ExternalDocumentFixture /> : <MarkdownFixture />);
