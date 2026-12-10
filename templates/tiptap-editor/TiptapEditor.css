@@ -59,11 +59,16 @@
   gap: var(--tiptap-editor-control-gap);
   overflow-x: auto;
   overflow-y: hidden;
+}
+
+.tiptap-editor-toolbar,
+.tiptap-editor-content-box {
   scrollbar-width: thin;
   scrollbar-color: var(--tiptap-scrollbar-thumb, #546e7a) var(--tiptap-scrollbar-track, transparent);
 }
 
 .tiptap-editor-toolbar::-webkit-scrollbar,
+.tiptap-editor-content-box::-webkit-scrollbar,
 .tiptap-editor-content .ProseMirror::-webkit-scrollbar,
 .tiptap-editor-root pre code::-webkit-scrollbar,
 .tiptap-editor-code-block-language-content::-webkit-scrollbar,
@@ -73,6 +78,7 @@
 }
 
 .tiptap-editor-toolbar::-webkit-scrollbar-track,
+.tiptap-editor-content-box::-webkit-scrollbar-track,
 .tiptap-editor-content .ProseMirror::-webkit-scrollbar-track,
 .tiptap-editor-root pre code::-webkit-scrollbar-track,
 .tiptap-editor-code-block-language-content::-webkit-scrollbar-track,
@@ -81,6 +87,7 @@
 }
 
 .tiptap-editor-toolbar::-webkit-scrollbar-thumb,
+.tiptap-editor-content-box::-webkit-scrollbar-thumb,
 .tiptap-editor-content .ProseMirror::-webkit-scrollbar-thumb,
 .tiptap-editor-root pre code::-webkit-scrollbar-thumb,
 .tiptap-editor-code-block-language-content::-webkit-scrollbar-thumb,
@@ -90,6 +97,7 @@
 }
 
 .tiptap-editor-toolbar::-webkit-scrollbar-thumb:hover,
+.tiptap-editor-content-box::-webkit-scrollbar-thumb:hover,
 .tiptap-editor-content .ProseMirror::-webkit-scrollbar-thumb:hover,
 .tiptap-editor-root pre code::-webkit-scrollbar-thumb:hover,
 .tiptap-editor-code-block-language-content::-webkit-scrollbar-thumb:hover,
