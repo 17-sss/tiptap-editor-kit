@@ -34,6 +34,8 @@ export async function codePalette(page, fixture) {
   assert.equal(await css('code', 'color'), 'rgb(171, 205, 239)');
   assert.equal(await css('.hljs-keyword', 'color'), 'rgb(254, 220, 186)');
   const trigger = '.tiptap-editor-code-block-language-trigger';
+  assert.equal(await css(trigger + ' > svg', 'color'), 'rgb(170, 187, 204)');
+  assert.equal(await css(trigger + ' > span', 'color'), 'rgb(255, 255, 255)');
   await root.locator(trigger).click();
   assert.equal(await css(trigger, 'backgroundColor'), 'rgb(32, 48, 64)');
   assert.equal(await css('.tiptap-editor-code-block-language-content', 'backgroundColor'), 'rgb(32, 48, 64)');

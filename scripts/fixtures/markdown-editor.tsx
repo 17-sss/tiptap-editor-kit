@@ -113,6 +113,7 @@ function ThemeFixture() {
     showToggle: !hidden,
     tokens: {
       light: {'--tiptap-content-bg': '#faeeee', '--tiptap-code-control-bg': '#203040',
+        '--tiptap-code-control-text': '#ffffff', '--tiptap-code-control-muted-text': '#aabbcc',
         '--tiptap-pre-bg': '#345678', '--tiptap-pre-code-text': '#abcdef', '--tiptap-syntax-keyword': '#fedcba'},
       dark: {'--tiptap-content-bg': '#123456'},
     },

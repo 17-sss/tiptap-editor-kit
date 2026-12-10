@@ -1358,6 +1358,10 @@
   box-shadow: var(--tiptap-code-control-focus-shadow, 0 0 0 2px rgba(37,99,235,0.45));
 }
 
+.tiptap-editor-code-block-language-trigger > svg {
+  color: var(--tiptap-code-control-muted-text, currentColor);
+}
+
 .tiptap-editor-code-block-language-trigger-label {
   overflow: hidden;
   text-overflow: ellipsis;
