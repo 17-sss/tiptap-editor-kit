@@ -105,6 +105,7 @@ export const TiptapEditor = forwardRef<HTMLDivElement, TiptapEditorProps>(functi
   onSaveAs,
   editable = true,
   viewOnly = false,
+  hideMermaidHeader = false,
   autofocus = false,
   placeholder,
   minHeight,
@@ -174,7 +175,8 @@ export const TiptapEditor = forwardRef<HTMLDivElement, TiptapEditorProps>(functi
   const editorEditability = useMemo(() => ({
     editable: editorCanEdit,
     viewOnly,
-  }), [editorCanEdit, viewOnly]);
+    hideMermaidHeader: viewOnly && hideMermaidHeader,
+  }), [editorCanEdit, viewOnly, hideMermaidHeader]);
   const documentDrop = useDocumentDrop(editor, editorCanEdit, documentKey);
   const isDisabled = !editorCanEdit;
   const themeToggleLabel = t(

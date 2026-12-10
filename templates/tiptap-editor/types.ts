@@ -281,6 +281,8 @@ export interface TiptapEditorProps extends Omit<
   editor?: Editor | null;
   editable?: boolean;
   viewOnly?: boolean;
+  /** In view-only mode, show Mermaid diagrams with only the source copy button. */
+  hideMermaidHeader?: boolean;
   autofocus?: boolean | 'start' | 'end' | 'all' | number;
   placeholder?: string;
   minHeight?: string;

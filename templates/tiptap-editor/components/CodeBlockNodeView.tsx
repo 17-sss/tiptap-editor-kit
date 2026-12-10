@@ -15,6 +15,7 @@ import {MermaidPreview} from './MermaidPreview';
 import {useRestoreFocusOnEscape} from './useRestoreFocusOnEscape';
 
 type CopyState = 'idle' | 'success' | 'failure';
+const mermaidViewModes = ['code', 'preview', 'split'] as const;
 
 const COPY_RESET_DELAY_MS = 2000;
 
@@ -27,6 +28,7 @@ export function CodeBlockNodeView({editor, node, updateAttributes}: NodeViewProp
   const interaction = useContext(EditorEditabilityContext);
   const editable = interaction?.editable ?? editor.isEditable;
   const viewOnly = interaction?.viewOnly ?? false;
+  const [mermaidViewMode, setMermaidViewMode] = useState<typeof mermaidViewModes[number]>('preview');
   const [copyState, setCopyState] = useState<CopyState>('idle');
   const [portalContainer, setPortalContainer] = useState<HTMLElement | null>(null);
   const resetTimerRef = useRef<number | null>(null);
@@ -99,44 +101,70 @@ export function CodeBlockNodeView({editor, node, updateAttributes}: NodeViewProp
   const isMermaid = normalizedLanguage === 'mermaid';
 
   if (isMermaid) {
+    const hideHeader = interaction?.hideMermaidHeader ?? false;
+    const viewMode = viewOnly ? (hideHeader ? 'preview' : mermaidViewMode) : undefined;
+    const copyLabel = viewOnly && !hideHeader ? t('mermaid.copySource') : t('codeBlock.copy');
+    const copyButton = (
+      <button
+        className="tiptap-mermaid-copy-button"
+        type="button"
+        contentEditable={false}
+        data-tiptap-code-control="true"
+        data-copy-state={copyState}
+        aria-label={t(viewOnly ? 'mermaid.copySource' : 'codeBlock.copyMermaid')}
+        onMouseDown={handleCopyMouseDown}
+        onClick={handleCopyClick}
+      >
+        {viewOnly ? (['idle', 'success', 'failure'] as const).map((state) => (
+          <span key={state} aria-hidden={copyState !== state || undefined}>
+            {getCopyButtonLabel(t, state, copyLabel)}
+          </span>
+        )) : getCopyButtonLabel(t, copyState)}
+      </button>
+    );
     return (
-      <NodeViewWrapper as="div" className="tiptap-mermaid-block" data-language="mermaid">
-        <div className="tiptap-mermaid-header" contentEditable={false}>
-          <div
-            ref={setLanguageControlElement}
-            className={mermaidLanguageSelectBoxCn}
-            data-tiptap-code-control="true"
-          >
-            <CodeBlockLanguageDropdown
-              t={t}
-              value={selectedLanguageValue}
-              editable={editable}
-              portalContainer={portalContainer}
-              onOpen={resolvePortalContainer}
-              onValueChange={handleLanguageChange}
-            />
+      <NodeViewWrapper as="div" className="tiptap-mermaid-block" data-language="mermaid" data-hide-header={hideHeader || undefined}>
+        {hideHeader ? copyButton : (
+          <div className="tiptap-mermaid-header" data-view-only={viewOnly || undefined} contentEditable={false}>
+            {viewOnly ? (
+              <select
+                className="tiptap-mermaid-view-select"
+                aria-label={t('mermaid.viewLabel')}
+                data-tiptap-code-control="true"
+                value={mermaidViewMode}
+                onChange={(event) => setMermaidViewMode(mermaidViewModes[event.currentTarget.selectedIndex] ?? 'preview')}
+              >
+                {mermaidViewModes.map((mode) => <option key={mode} value={mode}>{t(`mermaid.view.${mode}`)}</option>)}
+              </select>
+            ) : (
+              <div
+                ref={setLanguageControlElement}
+                className={mermaidLanguageSelectBoxCn}
+                data-tiptap-code-control="true"
+              >
+                <CodeBlockLanguageDropdown
+                  t={t}
+                  value={selectedLanguageValue}
+                  editable={editable}
+                  portalContainer={portalContainer}
+                  onOpen={resolvePortalContainer}
+                  onValueChange={handleLanguageChange}
+                />
+              </div>
+            )}
+
+            {copyButton}
           </div>
+        )}
 
-          <button
-            className="tiptap-mermaid-copy-button"
-            type="button"
-            data-tiptap-code-control="true"
-            data-copy-state={copyState}
-            aria-label={t('codeBlock.copyMermaid')}
-            onMouseDown={handleCopyMouseDown}
-            onClick={handleCopyClick}
-          >
-            {getCopyButtonLabel(t, copyState)}
-          </button>
+        <div className="tiptap-mermaid-panels" data-view-mode={viewMode}>
+          <div className="tiptap-mermaid-preview-panel" contentEditable={false} hidden={viewMode === 'code'}>
+            <MermaidPreview code={node.textContent} />
+          </div>
+          <pre className="tiptap-mermaid-source" hidden={viewMode === 'preview'}>
+            <NodeViewContent<'code'> as="code" className={codeClassName} spellCheck={false} />
+          </pre>
         </div>
-
-        <div contentEditable={false}>
-          <MermaidPreview code={node.textContent} />
-        </div>
-
-        <pre className="tiptap-mermaid-source">
-          <NodeViewContent<'code'> as="code" className={codeClassName} spellCheck={false} />
-        </pre>
       </NodeViewWrapper>
     );
   }
@@ -283,10 +311,10 @@ function getCodeBlockLanguageLabel(t: (key: string) => string, value: string) {
   return t(`codeLanguages.${value || 'plaintext'}`);
 }
 
-function getCopyButtonLabel(t: (key: string) => string, copyState: CopyState) {
+function getCopyButtonLabel(t: (key: string) => string, copyState: CopyState, idleLabel = t('codeBlock.copy')) {
   if (copyState === 'success') return t('codeBlock.copied');
   if (copyState === 'failure') return t('codeBlock.failed');
-  return t('codeBlock.copy');
+  return idleLabel;
 }
 
 const codeBlockLanguageSelectBoxCn = 'tiptap-editor-code-block-language-select-box';

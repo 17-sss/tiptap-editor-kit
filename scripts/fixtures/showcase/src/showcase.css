@@ -32,6 +32,21 @@ body {
   gap: .5rem;
 }
 
+.showcase-option {
+  display: inline-flex;
+  align-items: center;
+  gap: .375rem;
+  font-size: .875rem;
+}
+
+.showcase-option input {
+  margin: 0;
+}
+
+.showcase-option:has(input:disabled) {
+  color: #526070;
+}
+
 .showcase-header button,
 .showcase-header select {
   min-height: 2.25rem;

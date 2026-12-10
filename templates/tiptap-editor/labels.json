@@ -185,7 +185,14 @@
     },
     "mermaid": {
       "errorTitle": "Mermaid 렌더링 오류",
-      "emptyPreview": "Mermaid 코드를 입력하세요."
+      "emptyPreview": "Mermaid 코드를 입력하세요.",
+      "copySource": "원문 복사",
+      "viewLabel": "Mermaid 표시 방식",
+      "view": {
+        "code": "코드",
+        "preview": "미리보기",
+        "split": "둘 다"
+      }
     },
     "errors": {
       "imageUploadMaxCount": "이미지는 최대 {{max}}개까지 업로드할 수 있습니다.",
@@ -381,7 +388,14 @@
     },
     "mermaid": {
       "errorTitle": "Mermaid render error",
-      "emptyPreview": "Enter Mermaid code."
+      "emptyPreview": "Enter Mermaid code.",
+      "copySource": "Copy source",
+      "viewLabel": "Mermaid view mode",
+      "view": {
+        "code": "Code",
+        "preview": "Preview",
+        "split": "Both"
+      }
     },
     "errors": {
       "imageUploadMaxCount": "You can upload up to {{max}} images.",
