@@ -179,9 +179,9 @@ export function deriveTiptapEditorState(editor: Editor | null): TiptapEditorStat
 
 export function toTiptapCodeBlockLanguage(language?: string | null): TiptapCodeBlockLanguage {
   const normalized = (language ?? '').trim().toLowerCase();
-  if (normalized === 'txt' || normalized === 'text') return 'plaintext';
-
-  const matched = TIPTAP_CODE_BLOCK_LANGUAGE_OPTIONS.find((option) => option.value === normalized);
+  const matched = TIPTAP_CODE_BLOCK_LANGUAGE_OPTIONS.find(
+    (option) => option.value === normalized || option.aliases?.includes(normalized),
+  );
   return matched?.value ?? '';
 }
 

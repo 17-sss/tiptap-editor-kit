@@ -47,7 +47,12 @@ export async function languageCopyOptions(page, fixture) {
   const mermaid = page.locator('.tiptap-mermaid-block');
   const copy = '.tiptap-code-copy-button, .tiptap-mermaid-copy-button';
   await ts.locator('.hljs-keyword').waitFor();
-  await ts.locator('.tiptap-editor-code-block-language-trigger').waitFor();
+  assert.equal((await ts.locator('.tiptap-editor-code-block-language-trigger').innerText()).trim(), 'TypeScript');
+  const serialized = await page.locator('.ProseMirror').evaluate(({editor}) => ({
+    language: editor.getJSON().content[0].attrs.language, markdown: editor.getMarkdown(),
+  }));
+  assert.equal(serialized.language, 'ts');
+  assert.match(serialized.markdown, /^`{3}ts\n/);
   assert.equal(await ts.locator(copy).count(), 0);
   assert.equal(await mermaid.locator(copy).count(), 0);
   await page.getByText('Viewer', {exact: true}).click();

@@ -31,20 +31,21 @@ export const TIPTAP_CALLOUT_BORDER_WIDTH_OPTIONS: {
 export const TIPTAP_CODE_BLOCK_LANGUAGE_OPTIONS: {
   label: string;
   value: TiptapCodeBlockLanguage;
+  aliases?: readonly string[];
 }[] = [
-  {label: 'Plain text', value: 'plaintext'},
-  {label: 'Bash', value: 'bash'},
-  {label: 'C++', value: 'cpp'},
+  {label: 'Plain text', value: 'plaintext', aliases: ['text', 'txt']},
+  {label: 'Bash', value: 'bash', aliases: ['sh', 'zsh']},
+  {label: 'C++', value: 'cpp', aliases: ['cc', 'c++', 'h++', 'hpp', 'hh', 'hxx', 'cxx']},
   {label: 'CSS', value: 'css'},
-  {label: 'HTML', value: 'html'},
-  {label: 'Java', value: 'java'},
-  {label: 'JavaScript', value: 'javascript'},
-  {label: 'JSON', value: 'json'},
-  {label: 'Markdown', value: 'markdown'},
+  {label: 'HTML', value: 'html', aliases: ['xhtml', 'rss', 'atom', 'xjb', 'xsd', 'xsl', 'plist', 'wsf', 'svg']},
+  {label: 'Java', value: 'java', aliases: ['jsp']},
+  {label: 'JavaScript', value: 'javascript', aliases: ['js', 'jsx', 'mjs', 'cjs']},
+  {label: 'JSON', value: 'json', aliases: ['jsonc', 'json5']},
+  {label: 'Markdown', value: 'markdown', aliases: ['md', 'mkdown', 'mkd']},
   {label: 'Mermaid', value: 'mermaid'},
-  {label: 'Python', value: 'python'},
+  {label: 'Python', value: 'python', aliases: ['py', 'gyp', 'ipython']},
   {label: 'SQL', value: 'sql'},
-  {label: 'TypeScript', value: 'typescript'},
+  {label: 'TypeScript', value: 'typescript', aliases: ['ts', 'tsx', 'mts', 'cts']},
 ];
 
 export const emptyTiptapEditorState: TiptapEditorState = {

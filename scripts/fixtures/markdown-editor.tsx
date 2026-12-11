@@ -139,7 +139,7 @@ function CodeOptionsFixture() {
     <TiptapEditor viewOnly={viewOnly} codeBlockOptions={{
       typescript: {showCopyButton: !hide},
       mermaid: {showCopyButton: !hide, preview: true},
-    }} content={'<pre><code class="language-typescript">const n = 1;</code></pre><pre><code class="language-java">class A {}</code></pre><pre><code class="language-mermaid">graph LR; A-->B</code></pre>'} />
+    }} contentType="markdown" content={'~~~ts\nconst n = 1;\n~~~\n\n~~~java\nclass A {}\n~~~\n\n~~~mermaid\ngraph LR; A-->B\n~~~'} />
   </>;
 }
 const testCodeOptions = new URLSearchParams(window.location.search).has('code-options');
