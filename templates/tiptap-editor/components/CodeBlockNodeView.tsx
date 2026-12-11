@@ -98,9 +98,11 @@ export function CodeBlockNodeView({editor, node, updateAttributes}: NodeViewProp
   const selectedLanguageValue = selectedLanguage;
   const codeClassName = selectedLanguage ? `language-${selectedLanguage}` : undefined;
   const isMermaid = normalizedLanguage === 'mermaid';
+  const options = interaction?.codeBlockOptions;
+  const showCopy = options?.[selectedLanguage || 'plaintext']?.showCopyButton !== false;
   const copyLabel = t(isMermaid ? (viewOnly ? 'mermaid.copySource' : 'codeBlock.copyMermaid') : 'codeBlock.copy');
   const CopyStateIcon = copyState === 'idle' ? CopyCodeIcon : copyState === 'success' ? CheckIcon : ClearIcon;
-  const copyButton = (
+  const copyButton = showCopy && (
     <button
       className={isMermaid ? 'tiptap-mermaid-copy-button' : 'tiptap-code-copy-button'}
       type="button"
@@ -115,25 +117,23 @@ export function CodeBlockNodeView({editor, node, updateAttributes}: NodeViewProp
       <CopyStateIcon aria-hidden="true" />
     </button>
   );
-  const copyStatus = (
+  const copyStatus = showCopy && (
     <span className="tiptap-code-copy-status" contentEditable={false} role="status">
       {copyState === 'idle' ? '' : t(copyState === 'success' ? 'codeBlock.copied' : 'codeBlock.failed')}
     </span>
   );
 
   if (isMermaid) {
-    const mermaidViewOnlyMode = interaction?.mermaidViewOnlyMode ?? 'interactive';
-    const previewOnly = mermaidViewOnlyMode === 'preview-only';
-    const showCopyWithoutHeader = mermaidViewOnlyMode === 'preview-with-copy';
-    const viewMode = viewOnly ? (mermaidViewOnlyMode === 'interactive' ? mermaidViewMode : 'preview') : undefined;
+    const headerless = viewOnly && options?.mermaid?.preview === true;
+    const viewMode = viewOnly ? (headerless ? 'preview' : mermaidViewMode) : undefined;
     return (
       <NodeViewWrapper
         as="div"
         className="tiptap-mermaid-block"
         data-language="mermaid"
-        data-hide-header={showCopyWithoutHeader || undefined}
+        data-hide-header={(headerless && showCopy) || undefined}
       >
-        {previewOnly ? null : showCopyWithoutHeader ? copyButton : (
+        {headerless ? copyButton : (
           <div className="tiptap-mermaid-header" data-view-only={viewOnly || undefined} contentEditable={false}>
             {viewOnly ? (
               <select
@@ -166,7 +166,7 @@ export function CodeBlockNodeView({editor, node, updateAttributes}: NodeViewProp
           </div>
         )}
 
-        {!previewOnly && copyStatus}
+        {copyStatus}
         <div className="tiptap-mermaid-panels" data-view-mode={viewMode}>
           <div className="tiptap-mermaid-preview-panel" contentEditable={false} hidden={viewMode === 'code'}>
             <MermaidPreview code={node.textContent} />
@@ -182,7 +182,7 @@ export function CodeBlockNodeView({editor, node, updateAttributes}: NodeViewProp
   return (
     <NodeViewWrapper
       as="pre"
-      data-copy-enabled="true"
+      data-copy-enabled={showCopy}
       data-language={selectedLanguage || undefined}
       data-view-only={viewOnly || undefined}
     >

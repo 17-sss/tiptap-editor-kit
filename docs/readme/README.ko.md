@@ -118,8 +118,11 @@ KaTeX가 표준 모드에서 렌더링되도록 호스트 페이지에 `<!doctyp
 | 언어 변경 | `locale="ko"` 또는 `locale="en"`을 지정합니다. 일부 문구만 바꾸려면 `labels`를 사용합니다. |
 | 표시 밀도 조절 | `density={0.9}`처럼 숫자 하나를 넘기거나 `{fontScale, spacingScale, componentScale}`로 따로 지정합니다. 생략하거나 유효하지 않은 값은 `1`로 처리합니다. |
 | 편집 잠금 | `editable={false}`로 편집을 막을 수 있습니다. `viewOnly`는 편집 도구와 코드 언어 선택을 숨깁니다. 테마 전환과 코드 복사는 가능하며, Mermaid는 미리보기, 코드, 둘 다 중에서 선택할 수 있습니다. |
-| Mermaid 표시 | `viewOnly`에서 `codeBlockOptions.mermaid.viewOnlyMode`로 지정합니다. `'interactive'`(기본값)는 표시 메뉴와 원문 복사를 제공합니다. `'preview-with-copy'`는 다이어그램과 원문 복사 버튼만, `'preview-only'`는 다이어그램만 표시합니다. |
+| Mermaid 표시 | View Only에서 기본값은 코드, 미리보기, 둘 다를 선택할 수 있는 메뉴입니다. `codeBlockOptions={{ mermaid: { preview: true } }}`는 메뉴 없이 다이어그램과 복사 버튼을 표시합니다. 편집 화면에는 영향을 주지 않습니다. |
+| 코드 복사 버튼 | 예: `codeBlockOptions={{ typescript: { showCopyButton: false } }}`. 지원 언어 키마다 지정할 수 있고 기본값은 표시입니다. 언어가 없거나 인식되지 않으면 `plaintext` 설정을 사용합니다. 버튼을 숨겨도 선택한 텍스트는 복사할 수 있습니다. |
 | 이미지 업로드 연동 | `onImageUpload`로 저장소를 연결합니다. 업로드는 순차 처리되며 진행 상태와 취소를 지원합니다. 핸들러가 없으면 base64를 사용합니다. |
+
+기존 Mermaid `viewOnlyMode`는 제거되었습니다. `interactive`는 설정을 생략하고, `preview-with-copy`는 `{ preview: true }`로 바꾸세요. `preview-only`처럼 뷰어에서만 복사를 숨기려면 `{ preview: true, showCopyButton: !viewOnly }`를 사용하세요.
 
 `TiptapEditor.css`는 에디터와 기본 ProseMirror 스타일을 `.tiptap-editor-root` 아래로 제한합니다. 내부 에디터는 Tiptap이 `document.head`에 CSS를 자동 삽입하지 않도록 설정합니다. 외부 에디터를 넘길 때도 전역 삽입을 막으려면 `injectCSS: false`를 지정하세요.
 

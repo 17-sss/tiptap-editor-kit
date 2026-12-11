@@ -18,6 +18,5 @@ export type {
   TiptapImageUploadItem,
   TiptapImageUploadProgressEvent,
   TiptapImageUploadStatus,
-  TiptapMermaidViewOnlyMode,
 } from './types';
 export type {TiptapThemeTokens} from './palette';

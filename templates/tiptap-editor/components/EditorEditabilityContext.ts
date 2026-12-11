@@ -1,8 +1,8 @@
 import {createContext} from 'react';
-import type {TiptapMermaidViewOnlyMode} from '../types';
+import type {TiptapCodeBlockOptions} from '../types';
 
 export const EditorEditabilityContext = createContext<{
   editable: boolean;
   viewOnly: boolean;
-  mermaidViewOnlyMode: TiptapMermaidViewOnlyMode;
+  codeBlockOptions?: TiptapCodeBlockOptions;
 } | undefined>(undefined);

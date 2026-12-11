@@ -67,11 +67,11 @@
   --tiptap-syntax-deletion-bg: #ffeef0;
 }
 
-.tiptap-editor-content pre:is([data-copy-enabled="true"], .tiptap-mermaid-source) {
+.tiptap-editor-content pre:is([data-copy-enabled], .tiptap-mermaid-source) {
   background: var(--tiptap-pre-bg);
 }
 
-.tiptap-editor-content pre:is([data-copy-enabled="true"], .tiptap-mermaid-source) code {
+.tiptap-editor-content pre:is([data-copy-enabled], .tiptap-mermaid-source) code {
   color: var(--tiptap-pre-code-text);
   caret-color: var(--tiptap-pre-caret);
 }

@@ -118,8 +118,11 @@ By default the editor grows with its content and the toolbar sticks to the top w
 | Change language | Use `locale="ko"` or `locale="en"`. Use `labels` to override selected strings for the active locale. |
 | Change density | Pass a number such as `density={0.9}` to scale everything, or use `{fontScale, spacingScale, componentScale}` to adjust each separately. Missing or invalid values fall back to `1`. |
 | Lock editing | Use `editable={false}` to disable editing. `viewOnly` hides editing controls and the code-language picker. Readers can still switch themes, copy code, and show the Mermaid preview, source, or both. |
-| Mermaid display | Set `codeBlockOptions.mermaid.viewOnlyMode` with `viewOnly`. `'interactive'` (default) offers a display menu and source copy. `'preview-with-copy'` shows the diagram and source copy button only. `'preview-only'` shows just the diagram. |
+| Mermaid display | In view-only mode the menu lets readers select code, preview, or both. Set `codeBlockOptions={{ mermaid: { preview: true } }}` to show the diagram and copy button without the menu. Editing mode is unaffected. |
+| Code copy button | Example: `codeBlockOptions={{ typescript: { showCopyButton: false } }}`. Set this for any supported language; the button is visible by default. Missing or unrecognized languages use the `plaintext` setting. Hiding the button does not prevent copying selected text. |
 | Customize image uploads | Provide `onImageUpload` to integrate storage. Uploads are processed in order, support progress and cancellation, and use a base64 fallback without a handler. |
+
+The Mermaid `viewOnlyMode` option was removed. Omit it for the old `interactive` behavior, or replace `preview-with-copy` with `{ preview: true }`. For the old `preview-only` behavior, hide copy only in the viewer with `{ preview: true, showCopyButton: !viewOnly }`.
 
 `TiptapEditor.css` scopes the editor and its base ProseMirror styles under `.tiptap-editor-root`. The internal editor disables Tiptap's automatic CSS injection into `document.head`. Set `injectCSS: false` on external editor instances as well if you want to avoid global injection.
 

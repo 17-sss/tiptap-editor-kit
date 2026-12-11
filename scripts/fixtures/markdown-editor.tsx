@@ -130,4 +130,17 @@ function ThemeFixture() {
   </>;
 }
 const testTheme = new URLSearchParams(window.location.search).has('theme-options');
-createRoot(document.getElementById('root')!).render(testTheme ? <ThemeFixture /> : external ? <ExternalDocumentFixture /> : <MarkdownFixture />);
+function CodeOptionsFixture() {
+  const [viewOnly, setViewOnly] = useState(false);
+  const [hide, setHide] = useState(true);
+  return <>
+    <button onClick={() => setViewOnly(!viewOnly)}>Viewer</button>
+    <button onClick={() => setHide(!hide)}>Toggle copy</button>
+    <TiptapEditor viewOnly={viewOnly} codeBlockOptions={{
+      typescript: {showCopyButton: !hide},
+      mermaid: {showCopyButton: !hide, preview: true},
+    }} content={'<pre><code class="language-typescript">const n = 1;</code></pre><pre><code class="language-java">class A {}</code></pre><pre><code class="language-mermaid">graph LR; A-->B</code></pre>'} />
+  </>;
+}
+const testCodeOptions = new URLSearchParams(window.location.search).has('code-options');
+createRoot(document.getElementById('root')!).render(testCodeOptions ? <CodeOptionsFixture /> : testTheme ? <ThemeFixture /> : external ? <ExternalDocumentFixture /> : <MarkdownFixture />);

@@ -72,14 +72,22 @@ export type TiptapCodeBlockLanguage =
   | 'sql'
   | 'typescript';
 
-export type TiptapMermaidViewOnlyMode = 'interactive' | 'preview-with-copy' | 'preview-only';
+type CodeBlockLanguageOptions = {
+  /** Defaults to true. Does not restrict copying selected text. */
+  showCopyButton?: boolean;
+};
 
-export interface TiptapCodeBlockOptions {
-  mermaid?: {
-    /** Only applies when viewOnly is enabled. Defaults to 'interactive'. */
-    viewOnlyMode?: TiptapMermaidViewOnlyMode;
+type LanguageExtras = {
+  mermaid: {
+    /** In view-only mode, show the diagram without the display menu. */
+    preview?: boolean;
   };
-}
+};
+
+export type TiptapCodeBlockOptions = {
+  [L in Exclude<TiptapCodeBlockLanguage, ''>]?: CodeBlockLanguageOptions
+    & (L extends keyof LanguageExtras ? LanguageExtras[L] : unknown);
+};
 
 export type TiptapMarkType =
   | 'bold'

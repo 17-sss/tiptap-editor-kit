@@ -17,7 +17,6 @@ export type {
   TiptapImageUploadItem,
   TiptapImageUploadProgressEvent,
   TiptapImageUploadStatus,
-  TiptapMermaidViewOnlyMode,
 } from './types';
 
 import {EditorContent} from '@tiptap/react';
@@ -183,12 +182,11 @@ export const TiptapEditor = forwardRef<HTMLDivElement, TiptapEditorProps>(functi
 
   const editorCanEdit = Boolean(editor && editorEditable);
   useStickyCaret(editor, editorCanEdit);
-  const mermaidViewOnlyMode = viewOnly ? (codeBlockOptions?.mermaid?.viewOnlyMode ?? 'interactive') : 'interactive';
   const editorEditability = useMemo(() => ({
     editable: editorCanEdit,
     viewOnly,
-    mermaidViewOnlyMode,
-  } as const), [editorCanEdit, viewOnly, mermaidViewOnlyMode]);
+    codeBlockOptions,
+  } as const), [editorCanEdit, viewOnly, codeBlockOptions]);
   const documentDrop = useDocumentDrop(editor, editorCanEdit, documentKey);
   const isDisabled = !editorCanEdit;
   const themeToggleLabel = t(

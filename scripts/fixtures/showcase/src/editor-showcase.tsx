@@ -1,7 +1,7 @@
 import {useState} from 'react';
 import {createRoot} from 'react-dom/client';
 
-import {TiptapEditor, type TiptapEditorLocale, type TiptapMermaidViewOnlyMode} from './components/TiptapEditor';
+import {TiptapEditor, type TiptapEditorLocale} from './components/TiptapEditor';
 import {fullSample, initialSample} from './showcase-content';
 import './components/TiptapEditor/TiptapEditor.css';
 import './showcase.css';
@@ -24,7 +24,7 @@ function EditorShowcase() {
   const [document, setDocument] = useState({content: initialSample, name: 'Welcome', key: 0});
   const [mode, setMode] = useState<Mode>('edit');
   const [locale, setLocale] = useState<TiptapEditorLocale>('en');
-  const [mermaidMode, setMermaidMode] = useState<TiptapMermaidViewOnlyMode>();
+  const [mermaidMode, setMermaidMode] = useState<typeof mermaidModes[number]['value']>('interactive');
 
   function load(content: string, name: string) {
     setDocument((previous) => ({content, name, key: previous.key + 1}));
@@ -55,11 +55,11 @@ function EditorShowcase() {
           <label className="showcase-option">
             Mermaid display
             <select
-              value={mermaidMode ?? 'interactive'}
+              value={mermaidMode}
               disabled={mode !== 'view'}
               onChange={(event) => {
                 const value = event.currentTarget.value;
-                setMermaidMode(mermaidModes.find((option) => option.value === value)?.value);
+                setMermaidMode(mermaidModes.find((option) => option.value === value)?.value ?? 'interactive');
               }}
             >
               {mermaidModes.map(({value, label}) => <option key={value} value={value}>{label}</option>)}
@@ -75,7 +75,10 @@ function EditorShowcase() {
         defaultTheme="light"
         editable={mode === 'edit'}
         viewOnly={mode === 'view'}
-        codeBlockOptions={mermaidMode && {mermaid: {viewOnlyMode: mermaidMode}}}
+        codeBlockOptions={{mermaid: {
+          preview: mermaidMode !== 'interactive',
+          showCopyButton: mode !== 'view' || mermaidMode !== 'preview-only',
+        }}}
         locale={locale}
       />
     </main>

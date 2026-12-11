@@ -41,6 +41,25 @@ export async function codePalette(page, fixture) {
   assert.equal(await css('.tiptap-editor-code-block-language-content', 'backgroundColor'), 'rgb(32, 48, 64)');
 }
 
+export async function languageCopyOptions(page, fixture) {
+  await page.goto(fixture + '?code-options');
+  const ts = page.locator('pre[data-language="typescript"]');
+  const mermaid = page.locator('.tiptap-mermaid-block');
+  const copy = '.tiptap-code-copy-button, .tiptap-mermaid-copy-button';
+  await ts.locator('.hljs-keyword').waitFor();
+  await ts.locator('.tiptap-editor-code-block-language-trigger').waitFor();
+  assert.equal(await ts.locator(copy).count(), 0);
+  assert.equal(await mermaid.locator(copy).count(), 0);
+  await page.getByText('Viewer', {exact: true}).click();
+  await mermaid.locator('.tiptap-mermaid-preview svg').waitFor();
+  assert.equal(await mermaid.locator('.tiptap-mermaid-header, [data-hide-header], button').count(), 0);
+  assert.equal(await ts.locator('button').count(), 0);
+  await page.locator('pre[data-language="java"]').locator(copy).waitFor();
+  await page.getByText('Toggle copy', {exact: true}).click();
+  await ts.locator(copy).waitFor();
+  await mermaid.locator(copy).waitFor();
+}
+
 export async function blockedThemeCookies(page, fixture) {
   await page.addInitScript(() => {
     window.themeCookieReads = 0;
