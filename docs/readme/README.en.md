@@ -119,7 +119,7 @@ function suggestJson({attrs, content}: JSONContent): boolean {
 
 Save and Save as are blocked while images are pending or failed. Retry or exclude failed files to continue. Each save request starts a new undo group. Changes made while the response is pending remain unsaved.
 
-With `documentToolbar` enabled, Ctrl/Cmd+S saves while the editor is focused. Adding Shift invokes Save as and takes precedence over strikethrough. Set `saveShortcut={false}` if your app handles shortcuts. With or without the toolbar, `onImageUploadStateChange` reports queued and in-flight uploads together as `pending`, plus `failed`. Apply the same guard to your own buttons and shortcuts.
+With `documentToolbar` enabled, Ctrl/Cmd+S saves while the editor is focused. Adding Shift invokes Save as and takes precedence over strikethrough. The built-in shortcuts ignore saves during IME composition. Commit the text first. Set `saveShortcut={false}` if your app handles shortcuts. With or without the toolbar, `onImageUploadStateChange` reports queued and in-flight uploads together as `pending`, plus `failed`. Apply the same guard to your own buttons and shortcuts.
 
 ```tsx
 const [uploads, setUploads] = useState({pending: 0, failed: 0});

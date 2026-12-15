@@ -119,7 +119,7 @@ function suggestJson({attrs, content}: JSONContent): boolean {
 
 진행 중이거나 실패한 이미지가 남으면 내장 저장과 다른 이름으로 저장이 차단됩니다. 실패 항목을 다시 시도하거나 제외하세요. 저장 요청은 그 시점의 문서로 실행 취소 이력을 나눕니다. 저장 응답을 기다리는 동안 추가로 입력한 내용은 미저장 상태로 남습니다.
 
-`documentToolbar`가 켜져 있으면 본문 안에서 Ctrl/Cmd+S로 저장하고 Shift를 함께 누르면 다른 이름으로 저장합니다. 이때 Ctrl/Cmd+Shift+S는 취소선보다 저장이 우선합니다. 앱이 단축키를 관리하면 `saveShortcut={false}`로 내장 단축키를 끄세요. 툴바가 꺼져 있을 때도 `onImageUploadStateChange`로 대기 및 전송 중인 수와 실패 수를 받아 앱의 저장 버튼과 단축키에 같은 조건을 적용할 수 있습니다.
+`documentToolbar`가 켜져 있으면 본문 안에서 Ctrl/Cmd+S로 저장하고 Shift를 함께 누르면 다른 이름으로 저장합니다. 이때 Ctrl/Cmd+Shift+S는 취소선보다 저장이 우선합니다. 한글 등 입력기에서 조합 중인 문자는 확정한 뒤 저장하세요. 조합 중에는 저장 단축키가 동작하지 않습니다. 앱이 단축키를 관리하면 `saveShortcut={false}`로 내장 단축키를 끄세요. 툴바가 꺼져 있을 때도 `onImageUploadStateChange`로 대기 및 전송 중인 수와 실패 수를 받아 앱의 저장 버튼과 단축키에 같은 조건을 적용할 수 있습니다.
 
 ```tsx
 const [uploads, setUploads] = useState({pending: 0, failed: 0});

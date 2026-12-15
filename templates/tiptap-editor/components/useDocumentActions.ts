@@ -210,7 +210,7 @@ export function useDocumentActions({editor, disabled, saveBlocked, isSaveBlocked
   }
 
   function requestSave(saveAs: boolean) {
-    if (!isEditable() || inFlight.current || isSaveBlocked() || opening || saveForm) return;
+    if (!isEditable() || editor.view.composing || inFlight.current || isSaveBlocked() || opening || saveForm) return;
     const handler = saveAs ? onSaveAs : onSave;
     if (handler || (!saveAs && location?.handle)) {
       save(saveAs, location ?? {fileName: makeDocumentFileName(name, format, untitled), format});

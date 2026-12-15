@@ -32,7 +32,7 @@ export function DocumentToolbar({portalContainer, children, hidden, showControls
       if (event.defaultPrevented || event.altKey || !(event.ctrlKey || event.metaKey) || event.key.toLowerCase() !== 's') return;
       event.preventDefault();
       event.stopPropagation();
-      if (!event.repeat) actions.requestSave(event.shiftKey);
+      if (!event.repeat && !event.isComposing) actions.requestSave(event.shiftKey);
     };
     // Resolve Save as before the editor's Mod-Shift-s mark shortcut.
     dom.addEventListener('keydown', handleSaveShortcut, true);

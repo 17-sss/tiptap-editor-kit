@@ -347,6 +347,27 @@ export async function saveHistory(page, fixture) {
   assert.equal(await editor.evaluate((el) => el.editor.can().undo()), false);
 }
 
+export async function saveDuringComposition(page, fixture) {
+  await page.goto(fixture + '?host=save');
+  const editor = page.locator('.ProseMirror');
+  const result = page.getByTestId('document-host-save');
+  const session = await page.context().newCDPSession(page);
+  await editor.locator('p').click();
+  await page.keyboard.press('End');
+  for (const [text, key] of [['ㅎ', 'Control+s'], ['하', 'Meta+Shift+s']]) {
+    await session.send('Input.imeSetComposition', {text, selectionStart: 1, selectionEnd: 1});
+    await page.keyboard.press(key);
+    assert.equal(await result.textContent(), '');
+    assert.equal(await editor.locator('s').count(), 0);
+  }
+  await session.send('Input.insertText', {text: '한'});
+  await session.detach();
+  await page.keyboard.press('Control+s');
+  const saved = JSON.parse(await result.textContent());
+  assert.equal(saved.action, 'save');
+  assert.equal(saved.data.markdown.trim(), 'Existing content한');
+}
+
 export async function savedContentEcho(page, fixture) {
   const editor = page.locator('.ProseMirror');
   for (const format of ['markdown', 'html', 'json']) {
