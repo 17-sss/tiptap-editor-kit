@@ -33,6 +33,7 @@
 }
 
 .tiptap-editor-toolbar-frame {
+  container: tiptap-toolbar / inline-size;
   position: sticky;
   top: 0;
   z-index: 4;
@@ -571,7 +572,6 @@
   border-top: 0;
 }
 
-.tiptap-editor-document-notice + .tiptap-editor-content-box,
 .tiptap-editor-upload-error + .tiptap-editor-content-box {
   border-top: 0;
 }
@@ -687,14 +687,37 @@
 }
 
 .tiptap-editor-document-notice {
-  padding: 6px 12px;
-  border-inline: 1px solid var(--tiptap-border, #404040);
-  background: var(--tiptap-toolbar-bg, #1a1a1a);
+  display: flex;
+  align-items: center;
+  gap: var(--tiptap-editor-control-gap);
+  align-self: center;
+  max-inline-size: 42%;
+  padding-inline: var(--tiptap-editor-control-gap);
+  overflow-wrap: anywhere;
   color: var(--tiptap-fg, #e0e0e0);
-  font-size: 0.875rem;
+  font-size: calc(0.8125rem * var(--tiptap-editor-component-scale));
+  line-height: 1.2;
 }
 
 .tiptap-editor-document-notice[role="alert"] { border-inline-start: 3px solid #c85146; }
+
+/* Keep the entire tool strip available on narrow screens. */
+@container tiptap-toolbar (max-width: 32rem) {
+  .tiptap-editor-document-notice {
+    position: absolute;
+    inset-block-start: 100%;
+    inset-inline-end: var(--tiptap-editor-control-gap);
+    max-inline-size: calc(100% - 2 * var(--tiptap-editor-control-gap));
+    padding-inline-start: 0.5rem;
+    border-radius: var(--tiptap-editor-control-radius);
+    background: var(--tiptap-panel-bg, #2a2a2a);
+    box-shadow: var(--tiptap-panel-shadow);
+  }
+
+  .tiptap-editor-document-notice .tiptap-editor-toolbar-button {
+    height: calc(1.5rem * var(--tiptap-editor-component-scale));
+  }
+}
 
 .tiptap-editor-document-form label {
   display: grid;

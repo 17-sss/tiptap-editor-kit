@@ -347,6 +347,47 @@ export async function saveHistory(page, fixture) {
   assert.equal(await editor.evaluate((el) => el.editor.can().undo()), false);
 }
 
+export async function saveViewport(page, fixture, artifactDir) {
+  for (const [bounded, host, width] of [[true, 'ok', 1280], [false, 'ok', 1280], [true, 'reject', 1280], [true, 'reject', 320]]) {
+    await page.setViewportSize({width, height: 800});
+    await page.goto(fixture + '?files&host=' + host);
+    const editor = page.locator('.ProseMirror');
+    await editor.evaluate((el, bounded) => {
+      if (bounded) el.closest('.tiptap-editor-root').style.height = '400px';
+      el.editor.commands.setContent(Array.from({length: 60}, (_, i) => '<p>초기 ' + i + ' 끝</p>').join(''));
+    }, bounded);
+    await editor.locator(':scope > p').nth(40).click();
+    await page.keyboard.press('Home');
+    await page.keyboard.press('Shift+ArrowRight');
+    await page.keyboard.press('Shift+ArrowRight');
+    await page.waitForFunction(() => {
+      const {selection, doc} = document.querySelector('.ProseMirror').editor.state;
+      return doc.textBetween(selection.from, selection.to) === '초기';
+    });
+    const position = () => editor.evaluate((el) => ({
+      selection: el.editor.state.selection.toJSON(),
+      text: getSelection().toString(),
+      y: getSelection().getRangeAt(0).getBoundingClientRect().top,
+      scroll: el.closest('.tiptap-editor-content-box').scrollTop,
+      page: window.scrollY,
+      focused: document.activeElement === el,
+    }));
+    const before = await position();
+    assert.ok(before.focused && before.text === '초기' && (bounded ? before.scroll : before.page) > 0);
+    await page.keyboard.press('Control+s');
+    await page.locator('.tiptap-editor-document-notice').waitFor();
+    assert.deepEqual(await position(), before);
+    if (artifactDir && bounded) await page.screenshot({path: `${artifactDir}/save-position-${host}-${width}.png`});
+    if (width === 320) {
+      assert.ok(await page.locator('.tiptap-editor-toolbar').evaluate((el) => el.clientWidth >= 100));
+      await page.getByRole('button', {name: 'Dismiss notification'}).click();
+      await page.locator('.tiptap-editor-document-notice').waitFor({state: 'hidden'});
+      assert.deepEqual(await position(), before);
+      await page.locator('.tiptap-editor-document-dirty').waitFor();
+    }
+  }
+}
+
 export async function invalidFileKeepsHistory(page, fixture) {
   await page.goto(fixture + '?files');
   const editor = page.locator('.ProseMirror');

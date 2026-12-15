@@ -2,6 +2,7 @@ import {useEffect, type ReactNode} from 'react';
 import type {Editor, JSONContent} from '@tiptap/core';
 
 import {getDocumentFileAccept, type TiptapDocumentFormat} from '../documentFiles';
+import {ClearIcon} from '../icons';
 import {DocumentOpenIcon, DocumentSaveAsIcon, DocumentSaveIcon} from '../icons/DocumentFileIcons';
 import {useTiptapTranslation} from '../labels';
 import type {TiptapEditorProps} from '../types';
@@ -19,7 +20,7 @@ interface DocumentToolbarProps extends Pick<TiptapEditorProps, 'documentKey' | '
   disabled: boolean;
   openContent: (content: JSONContent) => boolean;
   portalContainer: HTMLElement | null;
-  children: (controls?: ReactNode) => ReactNode;
+  children: (controls?: ReactNode, notice?: ReactNode) => ReactNode;
 }
 
 export function DocumentToolbar({portalContainer, children, hidden, showControls, ...options}: DocumentToolbarProps) {
@@ -77,10 +78,20 @@ export function DocumentToolbar({portalContainer, children, hidden, showControls
             {actions.dirty || options.saveBlocked ? <span className="tiptap-editor-document-dirty" role="img" aria-label={labels.unsaved} title={labels.unsaved} /> : null}
           </div>
         </div>,
+        actions.notice && (
+          <div className="tiptap-editor-document-notice" role={error ? 'alert' : 'status'}>
+            {t('document.' + actions.notice)}
+            <ToolbarButton
+              icon={<ClearIcon aria-hidden="true" />}
+              label={t('document.dismiss')}
+              onClick={(event) => {
+                if (event.currentTarget.matches(':focus')) options.editor.view.dom.focus({preventScroll: true});
+                actions.dismissNotice();
+              }}
+            />
+          </div>
+        ),
       )}
-      {actions.notice ? (
-        <div className="tiptap-editor-document-notice" role={error ? 'alert' : 'status'}>{t('document.' + actions.notice)}</div>
-      ) : null}
       <EditorDialog
         title={labels.discardTitle}
         description={labels.discardDescription}

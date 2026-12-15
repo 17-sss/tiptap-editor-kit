@@ -456,6 +456,9 @@ async function exerciseDownloads(page, fixture, artifactDir) {
   assert.equal(saved.name, 'notes.md');
   assert.match(saved.buffer.toString(), /# Local document/);
   await page.getByRole('status').getByText('Download started.').waitFor();
+  assert.ok(await ui.toolbar.locator('.tiptap-editor-toolbar').evaluate((el) => el.clientWidth >= 100));
+  await ui.toolbar.getByRole('button', {name: 'Dismiss notification'}).click();
+  await ui.toolbar.getByRole('status').waitFor({state: 'hidden'});
 
   const downloaded = [];
   for (const [format, extension] of [['json', '.json'], ['html', '.html'], ['markdown', '.md']]) {

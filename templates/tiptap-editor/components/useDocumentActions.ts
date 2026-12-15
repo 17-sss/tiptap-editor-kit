@@ -212,6 +212,7 @@ export function useDocumentActions({editor, disabled, saveBlocked, isSaveBlocked
 
   return {
     inputRef, name, dirty, busy, notice, opening, saveForm, canChooseLocation, open, openFile, requestSave,
+    dismissNotice: () => setNotice(undefined),
     confirmOpen: () => { if (opening) acceptOpen(opening); },
     cancelOpen: () => setOpening(undefined),
     setSaveForm,

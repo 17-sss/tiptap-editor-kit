@@ -485,7 +485,7 @@ export const TiptapEditor = forwardRef<HTMLDivElement, TiptapEditorProps>(functi
     />
   );
 
-  const renderToolbar = (documentControls?: ReactNode) => (
+  const renderToolbar = (documentControls?: ReactNode, documentNotice?: ReactNode) => (
     <div
       className="tiptap-editor-toolbar-frame"
       role="toolbar"
@@ -651,6 +651,7 @@ export const TiptapEditor = forwardRef<HTMLDivElement, TiptapEditorProps>(functi
         <ToolbarSeparator />
         {insertControls}
       </ScrollableToolbar>
+      {documentNotice}
       {themeToggle}
     </div>
   );

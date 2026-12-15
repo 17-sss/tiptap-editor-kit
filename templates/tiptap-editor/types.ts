@@ -155,6 +155,7 @@ export interface TiptapEditorLabels {
     oversized: string;
     openFailed: string;
     saveFailed: string;
+    dismiss?: string;
     dropFailed: string;
     dropChanged: string;
     markdownLoss: string;
