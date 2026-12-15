@@ -5,7 +5,7 @@ import {decodeHTMLStrict} from 'entities/decode';
 import '@tiptap/markdown';
 
 import {isSafeHref} from './functions';
-import {inlineHtmlRanges} from './markdownInline';
+import {inlineHtmlRanges, inlineHtmlSerializer} from './markdownInline';
 
 const markdownLink = /\[[^\]\r\n]+\][ \t]*(?:\(|\[)|^ {0,3}\[[^\]\r\n]+\]:|<(?:[a-z][a-z\d+.-]*:[^ <>]+|[^ <>@]+@[^ <>@]+)>/im;
 const blockTextMarker = /^( {0,3})(#{1,6}(?=[ \t]|$)|[-+](?=[ \t]|$)|-{2,}(?=[ \t]*$)|=+(?=[ \t]*$)|\d{1,9}[.)](?=[ \t]|$)|:::(?=[\w \t]|$))/gm;
@@ -70,9 +70,11 @@ export function serializeMarkdownDocument(editor: Editor) {
   };
   const literalCode = (node?: JSONContent) => node?.type === 'text' && node.marks?.some(({type}) => type === 'code');
   const inlineAtom = (node?: JSONContent) => node?.type === 'inlineImage' || node?.type === 'inlineMath';
+  let serializer: DOMSerializer | undefined;
   function inlineHtml(nodes: JSONContent[]): JSONContent {
     const element = document.createElement('samp');
-    DOMSerializer.fromSchema(editor.schema).serializeFragment(
+    serializer ??= inlineHtmlSerializer(editor.schema);
+    serializer.serializeFragment(
       Fragment.from(nodes.map((node) => editor.schema.nodeFromJSON(node))), {document}, element,
     );
     for (const math of element.querySelectorAll<HTMLElement>('[data-type="inline-math"]')) {

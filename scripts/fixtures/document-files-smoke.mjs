@@ -270,6 +270,23 @@ async function exerciseExtendedFormatting(page, fixture) {
     await open(saved.name, saved.buffer);
     assert.deepEqual(await snapshot(), styled, text);
   }
+
+  await open('colors.md', Buffer.from('앞 **색상** 뒤'));
+  const selectColor = () => ui.editor.evaluate(({editor}) => editor.commands.setTextSelection({from: 3, to: 5}));
+  await selectColor();
+  const picker = ui.toolbar.getByLabel('Text color', {exact: true});
+  await picker.evaluate((input) => {
+    input.value = '#1a2b3c';
+    input.dispatchEvent(new Event('input', {bubbles: true}));
+  });
+  const colored = await snapshot();
+  assert.equal(colored.content[0].content[1].marks.find((mark) => mark.type === 'textStyle').attrs.color, '#1a2b3c');
+  const saved = await saveAsFile(page, ui, 'colored', 'markdown');
+  await open(saved.name, saved.buffer);
+  await selectColor();
+  await ui.toolbar.getByRole('button', {name: 'Clear text color'}).waitFor();
+  assert.equal(await picker.inputValue(), '#1a2b3c');
+  assert.deepEqual(await snapshot(), colored);
 }
 
 async function exerciseMixedDocumentRoundTrip(page, fixture) {
