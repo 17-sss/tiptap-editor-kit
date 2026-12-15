@@ -228,6 +228,60 @@ export async function stickyToolbar(page, fixture) {
   }
 }
 
+export async function readOnlyTables(page, fixture, artifactDir) {
+  const content = '<p><a href="/before">Before table</a></p>' +
+    '<table><tr><th>A</th></tr><tr><td>1</td></tr></table>' +
+    '<table><tr><th colwidth="360">Left</th><th colwidth="400">Right</th></tr>' +
+    '<tr><td colwidth="360">A</td><td colwidth="400">B</td></tr></table><p>After</p>';
+  await page.setViewportSize({width: 340, height: 800});
+  await page.goto(fixture + '?files');
+  const editor = page.locator('.ProseMirror');
+  const wrappers = editor.locator('[data-node=table]');
+  const wide = wrappers.last();
+  const toggle = () => page.getByText('Toggle view only').click();
+  const snapshot = () => editor.evaluate(({editor}) => editor.getJSON());
+  await editor.evaluate(({editor}, html) => editor.commands.setContent(html), content);
+  const original = await snapshot();
+  assert.equal(await wrappers.count(), 2);
+  assert.equal(await wide.getAttribute('tabindex'), null);
+  await toggle();
+  const region = editor.getByRole('region', {name: 'Scrollable table'});
+  await region.waitFor();
+  assert.equal(await region.count(), 1);
+  assert.equal(await wrappers.first().getAttribute('tabindex'), null);
+  assert.ok(await region.evaluate((el) => el.scrollWidth >= 760 && el.clientWidth < 340));
+  await editor.getByRole('link', {name: 'Before table'}).focus();
+  await page.keyboard.press('Tab');
+  assert.ok(await region.evaluate((el) => el === document.activeElement && el.matches(':focus-visible')));
+  await page.waitForFunction(() =>
+    getComputedStyle(document.activeElement).outlineColor !== 'rgba(0, 0, 0, 0)');
+  for (let key = 0; key < 7; key++) await page.keyboard.press('ArrowRight');
+  await page.waitForFunction(() => document.querySelector('.ProseMirror [role=region]')?.scrollLeft > 210);
+  assert.ok(await editor.evaluate((el) => el.scrollLeft === 0 && el.scrollWidth <= el.clientWidth && !window.scrollX));
+  if (artifactDir) await page.screenshot({path: artifactDir + '/table-scroll-340.png'});
+  for (let key = 0; key < 7; key++) await page.keyboard.press('ArrowLeft');
+  await page.waitForFunction(() => document.querySelector('.ProseMirror [role=region]')?.scrollLeft === 0);
+  await page.setViewportSize({width: 1150, height: 800});
+  await region.waitFor({state: 'detached'});
+  assert.equal(await wide.getAttribute('tabindex'), null);
+  await page.setViewportSize({width: 340, height: 800});
+  await region.waitFor();
+  await toggle();
+  assert.equal(await wide.getAttribute('tabindex'), null);
+  assert.equal(await wide.getAttribute('role'), null);
+  assert.deepEqual(await snapshot(), original);
+
+  await page.goto(new URL('editor-lifecycle.html?uploads', fixture).href);
+  await page.getByText('Toggle lock').click();
+  await editor.evaluate(({editor}, html) => editor.commands.setContent(html), content);
+  await editor.getByRole('region', {name: '가로로 스크롤할 수 있는 표'}).waitFor();
+  await page.getByText('Toggle lock').click();
+  assert.equal(await wide.getAttribute('tabindex'), null);
+  await wide.locator('td').first().click();
+  await page.keyboard.press('Tab');
+  assert.ok(await wide.locator('td').last().evaluate((cell) => cell.contains(getSelection().anchorNode)));
+}
+
 export async function mathOverflow(page, fixture) {
   await page.setViewportSize({width: 320, height: 700});
   await page.goto(fixture);

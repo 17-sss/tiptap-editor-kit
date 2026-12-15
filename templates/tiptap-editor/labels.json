@@ -99,6 +99,7 @@
     },
     "table": {
       "label": "표",
+      "scrollable": "가로로 스크롤할 수 있는 표",
       "insert": "표 삽입",
       "insertTable": "표 삽입",
       "addColumnBefore": "왼쪽 열 추가",
@@ -309,6 +310,7 @@
     },
     "table": {
       "label": "Table",
+      "scrollable": "Scrollable table",
       "insert": "Insert table",
       "insertTable": "Insert table",
       "addColumnBefore": "Add column before",

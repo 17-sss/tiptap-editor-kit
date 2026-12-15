@@ -1746,6 +1746,15 @@
   transition: outline-color 120ms ease, box-shadow 120ms ease;
 }
 
+.tiptap-editor-content[data-tiptap-editable="false"] [data-node="table"][role="region"] {
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+}
+
+.tiptap-editor-content[data-tiptap-editable="false"] [data-node="table"]:focus-visible {
+  outline-color: var(--tiptap-selected-node-outline, #3b82f6);
+}
+
 .tiptap-editor-content [data-node="table"][data-tiptap-text-align="left"],
 .tiptap-editor-content table[data-tiptap-text-align="left"],
 .tiptap-editor-content table[style*="text-align: left"] {

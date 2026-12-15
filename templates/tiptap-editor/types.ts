@@ -225,7 +225,7 @@ export interface TiptapEditorLabels {
     right: string;
     justify: string;
   };
-  table: Record<Exclude<TiptapTableAction, 'insertTable'> | 'insertTable' | 'insert' | 'label', string>;
+  table: Record<TiptapTableAction | 'insert' | 'label', string> & {scrollable?: string};
   image: {label: string};
   dialog: {cancel: string; apply: string};
   math: {

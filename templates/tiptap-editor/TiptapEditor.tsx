@@ -21,6 +21,7 @@ export type {
 } from './types';
 
 import {EditorContent} from '@tiptap/react';
+import {useScrollableTables} from './components/useScrollableTables';
 import {useStickyCaret} from './components/useStickyCaret';
 import {
   LuAlignCenter as AlignCenterIcon,
@@ -190,6 +191,7 @@ export const TiptapEditor = forwardRef<HTMLDivElement, TiptapEditorProps>(functi
 
   const editorCanEdit = Boolean(editor && editorEditable);
   useStickyCaret(editor, editorCanEdit);
+  useScrollableTables(editor, editorCanEdit, t('table.scrollable'));
   const editorEditability = useMemo(() => ({
     editable: editorCanEdit,
     viewOnly,
