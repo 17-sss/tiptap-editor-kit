@@ -1,5 +1,5 @@
 import {useEffect, useLayoutEffect, useRef, useState} from 'react';
-import type {Editor, JSONContent} from '@tiptap/core';
+import type {Editor, EditorEvents, JSONContent} from '@tiptap/core';
 import {closeHistory} from '@tiptap/pm/history';
 
 import {DocumentReadError, getDocumentFileFormat, readDocumentFile, serializeDocumentFile, type TiptapDocumentFormat} from '../documentFiles';
@@ -12,6 +12,7 @@ import {
   writeDocumentFile,
   type DocumentSaveHandle,
 } from '../documentLocalFiles';
+import {hasContentChange} from '../extensions/EditorTrailingNode';
 import type {TiptapEditorProps} from '../types';
 
 type FileLocation = {fileName: string; format: TiptapDocumentFormat; handle?: DocumentSaveHandle};
@@ -75,7 +76,12 @@ export function useDocumentActions({editor, disabled, saveBlocked, isSaveBlocked
     setOpening(undefined);
     setSaveForm(undefined);
 
-    const trackDirty = () => {
+    const trackDirty = (event: EditorEvents['transaction']) => {
+      // Focusing a document first loaded in preview may add a typing paragraph.
+      if (!hasContentChange(event)) {
+        if (savedDoc.current === event.transaction.before) savedDoc.current = editor.state.doc;
+        return;
+      }
       const changed = !editor.state.doc.eq(savedDoc.current);
       setDirty(changed);
       if (changed) setNotice((current) => current === 'saved' || current === 'downloaded' ? undefined : current);

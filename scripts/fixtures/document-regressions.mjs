@@ -402,3 +402,59 @@ export async function firstLinePlaceholder(page, fixture, artifactDir) {
     assert.equal(await hint(), 'none', html);
   }
 }
+
+export async function readOnlyTail(page, fixture) {
+  const image = '![Preview](data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7)';
+  const table = '| A | B |\n| --- | --- |\n| 1 | 2 |';
+  for (const [last, markdown] of [['image', image], ['table', table]]) {
+    await page.goto(fixture + '?files');
+    const editor = page.locator('.ProseMirror');
+    const toggle = () => page.getByText('Toggle view only').click();
+    const hint = editor.locator(':scope > p:last-child');
+    const content = () => editor.evaluate((el) => el.editor.getJSON().content);
+    const load = async () => {
+      await page.getByLabel('Markdown source').fill('##### **View**\n\n' + markdown);
+      await page.getByText('Load Markdown string').click();
+      await editor.locator('h5 strong').waitFor();
+    };
+    const style = () => editor.locator('h5 strong').evaluate((el) => {
+      const {fontSize, fontWeight, lineHeight, color} = getComputedStyle(el);
+      return {fontSize, fontWeight, lineHeight, color};
+    });
+    await toggle();
+    await load();
+    const source = await content();
+    assert.deepEqual(source.map(({type}) => type), ['heading', last]);
+    assert.equal(await hint.count(), 0);
+    const viewerStyle = await style();
+    await toggle();
+    assert.deepEqual(await style(), viewerStyle);
+    await editor.locator('strong').click();
+    await hint.waitFor();
+    assert.equal(await page.locator('.tiptap-editor-document-dirty').count(), 0);
+    assert.equal(await editor.evaluate(({editor}) => editor.can().undo()), false);
+    assert.equal(await page.getByTestId('markdown-html').textContent(), '');
+    await toggle();
+    assert.equal(await hint.isVisible(), false);
+    assert.deepEqual((await content()).slice(0, 2), source);
+    await toggle();
+    await hint.click();
+    await page.keyboard.insertText('Caption');
+    await page.locator('.tiptap-editor-document-dirty').waitFor();
+    await page.keyboard.press('Enter');
+    const authored = await content();
+    await toggle();
+    assert.ok(await hint.isVisible());
+    assert.deepEqual(await content(), authored);
+
+    // A final empty paragraph in a supplied document belongs to its author.
+    const supplied = [...source, {type: 'paragraph'}];
+    await editor.evaluate(({editor}, content) => editor.commands.setContent({type: 'doc', content}), supplied);
+    const original = await content();
+    assert.ok(await hint.isVisible());
+    await toggle();
+    await toggle();
+    assert.ok(await hint.isVisible());
+    assert.deepEqual(await content(), original);
+  }
+}

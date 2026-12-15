@@ -927,6 +927,10 @@
   caret-color: transparent;
 }
 
+.tiptap-editor-content[data-tiptap-editable="false"] .ProseMirror > [data-tiptap-trailing]:last-child {
+  display: none;
+}
+
 .tiptap-editor-content .ProseMirror > :is(p, h1, h2, h3, h4, h5, h6):first-child::before {
   content: var(--tiptap-editor-placeholder, none);
   position: absolute;

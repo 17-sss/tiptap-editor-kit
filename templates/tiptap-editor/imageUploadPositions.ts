@@ -2,6 +2,8 @@ import type {Editor} from '@tiptap/core';
 import {closeHistory} from '@tiptap/pm/history';
 import {TextSelection, type Transaction} from '@tiptap/pm/state';
 
+import {typingParagraph} from './extensions/EditorTrailingNode';
+
 interface ImageInsertion {
   order: number;
   position: number;
@@ -45,7 +47,7 @@ export function insertUploadedImage(editor: Editor, order: number, position: num
     // Allow typing a caption without moving into an existing following paragraph.
     if (paragraph && (!next?.isTextblock || ($from.pos === $from.end() && next.content.size))
       && $after.parent.canReplaceWith($after.index(), $after.index(), paragraph)) {
-      tr.insert(after, paragraph.create());
+      tr.insert(after, typingParagraph(paragraph.create()));
     }
     if (tr.doc.resolve(after).nodeAfter?.isTextblock) {
       tr.setSelection(TextSelection.create(tr.doc, after + 1));

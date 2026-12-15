@@ -27,6 +27,7 @@ import {EditorLink} from './extensions/EditorLink';
 import {EditorMarkdown} from './extensions/EditorMarkdown';
 import {EditorBlockMath, EditorInlineMath} from './extensions/EditorMath';
 import {EditorStarterKit} from './extensions/EditorStarterKit';
+import {EditorTrailingNode, hasContentChange} from './extensions/EditorTrailingNode';
 import {PasteMarkdown} from './extensions/PasteMarkdown';
 import {
   canUseLinkHref,
@@ -165,8 +166,10 @@ const tiptapEditorExtensions = [
     codeBlock: false,
     horizontalRule: false,
     link: false,
+    trailingNode: false,
   }),
 
+  EditorTrailingNode,
   CodeBlockWithCopy.configure({
     lowlight: tiptapEditorLowlight,
     defaultLanguage: 'plaintext',
@@ -682,8 +685,8 @@ export function useTiptapEditor({
       const emitChange = () =>
         onChangeRef.current?.({editor, html: editor.getHTML(), json: editor.getJSON()});
 
-      const handleUpdate = ({transaction, appendedTransactions}: EditorEvents['update']) => {
-        if (!transaction.docChanged && !appendedTransactions.some((tr) => tr.docChanged)) return;
+      const handleUpdate = (event: EditorEvents['update']) => {
+        if (!hasContentChange(event)) return;
         if (composing || frame !== null) {
           pendingDoc = editor.state.doc;
           return;
