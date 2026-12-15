@@ -17,6 +17,7 @@ import {CellSelection} from '@tiptap/pm/tables';
 import {liftTarget} from '@tiptap/pm/transform';
 import {useEditor, useEditorState, type Editor} from '@tiptap/react';
 
+import {createChangePayload} from './changePayload';
 import {emptyTiptapEditorState} from './constants';
 import {ActiveTableDecoration} from './extensions/ActiveTableDecoration';
 import {AlignableImage, InlineImage} from './extensions/AlignableImage';
@@ -138,10 +139,6 @@ function liftActiveNode(editor: Editor, nodeName: string) {
 function getContentSyncKey(content: TiptapEditorProps['content'], contentType: TiptapEditorContentType = 'html') {
   const value = normalizeTiptapContent(content);
   return JSON.stringify([typeof value === 'string' ? contentType : 'json', value]);
-}
-
-function getEditorContentSyncKeys(editor: Editor) {
-  return new Set([getContentSyncKey(editor.getHTML()), getContentSyncKey(editor.getJSON())]);
 }
 
 // React uses the server snapshot for hydration, but skips it for client-only mounts.
@@ -682,8 +679,7 @@ export function useTiptapEditor({
       let frame: number | null = null;
       let pendingDoc: Editor['state']['doc'] | null = null;
 
-      const emitChange = () =>
-        onChangeRef.current?.({editor, html: editor.getHTML(), json: editor.getJSON()});
+      const emitChange = () => onChangeRef.current?.(createChangePayload(editor));
 
       const handleUpdate = (event: EditorEvents['update']) => {
         if (!hasContentChange(event)) return;
@@ -773,7 +769,10 @@ export function useTiptapEditor({
         }
       }
       setMarkdownContentError(false);
-      if (!documentChanged && getEditorContentSyncKeys(internalEditor).has(getContentSyncKey(nextContent))) return;
+      if (!documentChanged) {
+        const current = typeof nextContent === 'string' ? internalEditor.getHTML() : internalEditor.getJSON();
+        if (getContentSyncKey(current) === getContentSyncKey(nextContent)) return;
+      }
 
       replaceDocumentContent(internalEditor, nextContent, false);
     },

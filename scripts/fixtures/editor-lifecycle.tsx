@@ -1,6 +1,7 @@
 import {useRef, useState} from 'react';
 import {createRoot} from 'react-dom/client';
 import {useEditor} from '@tiptap/react';
+import {DOMSerializer} from '@tiptap/pm/model';
 import StarterKit from '@tiptap/starter-kit';
 import {
   TiptapEditor,
@@ -127,7 +128,21 @@ function EditorChangeFixture() {
   );
 }
 
+const snapshots: TiptapEditorChangePayload[] = [];
+if (query.has('snapshots')) Object.assign(window, {snapshots, DOMSerializer});
+
+function SnapshotFixture() {
+  const record = (payload: TiptapEditorChangePayload) => snapshots.push(payload);
+  return (
+    <>
+      <TiptapEditor content="<p>첫째</p>" onChange={record} />
+      <TiptapEditor content="<p>둘째</p>" onChange={record} />
+    </>
+  );
+}
+
 createRoot(document.getElementById('root')!).render(
   query.has('mermaid') ? <TiptapEditor content={mermaidContent} theme="dark" /> :
+    query.has('snapshots') ? <SnapshotFixture /> :
     query.has('uploads') ? <ReadOnlyUploadFixture /> : <EditorChangeFixture />,
 );
