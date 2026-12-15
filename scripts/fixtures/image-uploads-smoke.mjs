@@ -4,6 +4,11 @@ const image = (name) => ({name, mimeType: 'image/png', buffer: Buffer.from('imag
 const blocks = (editor) => editor.evaluate((el) =>
   el.editor.getJSON().content.map((node) => node.type === 'image' ? node.attrs.alt : node.content?.[0]?.text ?? ''));
 
+async function openPanel(page) {
+  const trigger = page.locator('.tiptap-editor-upload-trigger');
+  if (await trigger.getAttribute('aria-expanded') === 'false') await trigger.click();
+}
+
 export async function smokeImageUploads(browser, url) {
   const page = await browser.newPage({viewport: {width: 1050, height: 710}});
   const editor = page.locator('.ProseMirror');
@@ -55,9 +60,11 @@ export async function smokeImageUploads(browser, url) {
   await reset('&limit=5');
   await choose('one.png', 'retry.png', 'three.png', 'four.png', 'permanent.png');
   await inserted('four.png');
+  await openPanel(page);
   assert.equal(await page.getByRole('button', {name: /다시 시도/}).count(), 1);
   await editor.locator('p').first().click({position: {x: 1, y: 8}});
   await page.keyboard.type('!');
+  await openPanel(page);
   await button('다시 시도 retry.png').click();
   await inserted('retry.png');
   assert.deepEqual(await blocks(editor), ['!여기', 'one.png', 'retry.png', 'three.png', 'four.png', '', '나중 선택']);
@@ -73,6 +80,7 @@ export async function smokeImageUploads(browser, url) {
   ]);
   await inserted('last.png');
   assert.deepEqual(await events(), ['start:ok.png', 'start:also.png', 'start:last.png']);
+  await openPanel(page);
   assert.equal(await page.locator('[data-status="error"]').count(), 3);
   assert.equal(await page.getByRole('button', {name: /다시 시도/}).count(), 0);
 
@@ -92,7 +100,7 @@ export async function smokeImageUploads(browser, url) {
     await reset();
     await choose('retry.png', 'late.png', 'queued.png');
     await button(action).click();
-    await page.locator('[data-status]').first().waitFor({state: 'detached'});
+    await page.locator('.tiptap-editor-upload-trigger').waitFor({state: 'detached'});
     if (action !== 'Unmount') {
       await choose('new-document.png');
       await inserted('new-document.png');
@@ -107,6 +115,7 @@ export async function smokeImageUploads(browser, url) {
 
   await reset();
   await choose('late.png', 'queued.png');
+  await openPanel(page);
   await button('업로드 취소 late.png').click();
   await inserted('queued.png');
   await finish();
@@ -118,6 +127,7 @@ export async function smokeImageUploads(browser, url) {
   await editor.evaluate((el) => el.editor.commands.deleteRange({from: 0, to: el.editor.state.doc.firstChild.nodeSize}));
   await finish();
   assert.deepEqual(await blocks(editor), ['나중 선택']);
+  await openPanel(page);
   assert.equal(await page.getByText(/삽입할 위치가 사라졌습니다/).count(), 3);
   assert.deepEqual(await events(), ['start:retry.png', 'start:late.png', 'abort:late.png', 'finish:late.png']);
 
@@ -180,11 +190,13 @@ export async function smokeUploadSaves(browser, url) {
   assert.ok(await button('저장').isDisabled());
   assert.ok(await button('다른 이름으로 저장').isDisabled());
   await page.locator('.tiptap-editor-document-dirty').waitFor();
+  await openPanel(page);
   await button('다시 시도 retry.png').click();
   await editor.locator('img[alt="retry.png"]').waitFor();
   await button('저장').click();
   assert.equal(await saves(), '["save"]');
   await page.locator('.tiptap-editor-file-input').setInputFiles(image('permanent.png'));
+  await openPanel(page);
   await button('제외 permanent.png').waitFor();
   assert.equal(await page.getByText('저장됨', {exact: true}).count(), 0);
   await button('제외 permanent.png').click();
@@ -208,4 +220,131 @@ export async function smokeUploadSaves(browser, url) {
     }
   }
   await page.close();
+}
+
+export async function smokeUploadPanel(browser, url, artifactDir) {
+  const page = await browser.newPage({viewport: {width: 1060, height: 780}});
+  const editor = page.locator('.ProseMirror');
+  const content = page.locator('.tiptap-editor-content-box');
+  const trigger = page.locator('.tiptap-editor-upload-trigger');
+  const region = page.getByRole('region', {name: '이미지 업로드 상태'});
+  const choose = (...files) => page.locator('.tiptap-editor-file-input').setInputFiles(files.map(image));
+  try {
+    await page.goto(new URL('editor-lifecycle.html?uploads&limit=12', url).href);
+    await editor.locator('p').first().click();
+    const initial = await content.boundingBox();
+    await choose('late.png', 'other.png', 'permanent.png');
+    assert.equal(await region.count(), 0);
+    assert.deepEqual(await content.boundingBox(), initial);
+    await trigger.click();
+    await region.waitFor();
+    assert.deepEqual(await content.boundingBox(), initial);
+    assert.deepEqual(await region.locator('.tiptap-editor-upload-status-text').allTextContents(), ['업로드 중', '대기 중', '대기 중']);
+    assert.equal(await region.getByRole('progressbar').getAttribute('aria-valuenow'), null);
+    assert.ok(await editor.evaluate((el) => el === document.activeElement));
+    const bottom = await trigger.boundingBox();
+    assert.ok(bottom.y > initial.y + initial.height - 70 && bottom.x > initial.width / 2);
+    await page.keyboard.press('Escape');
+    await region.waitFor({state: 'hidden'});
+    assert.ok(await editor.evaluate((el) => el === document.activeElement));
+
+    await trigger.focus();
+    await page.keyboard.press('Enter');
+    await page.keyboard.press('Tab');
+    const focus = () => page.evaluate(() => document.activeElement.getAttribute('aria-label'));
+    assert.equal(await focus(), '업로드 취소 late.png');
+    await page.keyboard.press('Tab');
+    assert.equal(await focus(), '업로드 취소 other.png');
+    await page.keyboard.press('Space');
+    assert.equal(await region.locator('[data-status]').count(), 2);
+    assert.ok(await trigger.evaluate((el) => el === document.activeElement));
+    await page.keyboard.press('Tab');
+    await page.keyboard.press('Escape');
+    assert.ok(await trigger.evaluate((el) => el === document.activeElement));
+    await trigger.click();
+    await editor.locator('p').last().click();
+    await region.waitFor({state: 'hidden'});
+
+    const finish = () => page.getByTestId('finish').click();
+    await finish();
+    assert.match(await trigger.innerText(), /업로드 실패 1/);
+    await choose('retry.png', 'transfer.png', 'waiting.png');
+    await openPanel(page);
+    assert.equal(await region.getByRole('progressbar').getAttribute('aria-valuenow'), '37');
+    assert.match(await region.innerText(), /업로드 중 37%/);
+    assert.deepEqual(await content.boundingBox(), initial);
+
+    const theme = page.locator('.tiptap-editor-root');
+    for (const mode of ['dark', 'light']) {
+      if (await theme.getAttribute('data-theme') !== mode) {
+        await page.getByTitle((mode === 'dark' ? '다크' : '라이트') + ' 테마로 전환').click();
+        await openPanel(page);
+      }
+      await page.locator('.tiptap-editor-root[data-theme="' + mode + '"]').waitFor();
+      const contrast = await region.evaluate((list) => {
+        const luminance = (color) => color.match(/[\d.]+/g).slice(0, 3)
+          .map((n) => Number(n) / 255).map((n) => n <= 0.04045 ? n / 12.92 : ((n + 0.055) / 1.055) ** 2.4)
+          .reduce((sum, n, i) => sum + n * [0.2126, 0.7152, 0.0722][i], 0);
+        const bg = luminance(getComputedStyle(list).backgroundColor);
+        return [...list.querySelectorAll('.tiptap-editor-upload-status-text, button')].map((el) => {
+          const fg = luminance(getComputedStyle(el).color);
+          return (Math.max(bg, fg) + 0.05) / (Math.min(bg, fg) + 0.05);
+        });
+      });
+      assert.ok(contrast.every((n) => n >= 4.5), JSON.stringify({mode, contrast}));
+      if (artifactDir) await theme.screenshot({path: artifactDir + '/uploads-' + mode + '.png'});
+    }
+
+    await region.getByRole('button', {name: '다시 시도 retry.png'}).focus();
+    await page.keyboard.press('Enter');
+    assert.ok(await trigger.evaluate((el) => el === document.activeElement));
+    await finish();
+    await editor.locator('img[alt="retry.png"]').waitFor();
+    await choose('processing.png', ...Array.from({length: 10}, (_, i) => 'wide-'.repeat(18) + i + '.png'));
+    await openPanel(page);
+    assert.match(await region.innerText(), /서버 처리 중/);
+    assert.doesNotMatch(await region.innerText(), /100%/);
+    await page.setViewportSize({width: 340, height: 720});
+    assert.ok(await region.evaluate((el) => el.scrollHeight > el.clientHeight && el.scrollWidth <= el.clientWidth));
+    if (artifactDir) await theme.screenshot({path: artifactDir + '/uploads-narrow.png'});
+    await finish();
+    await openPanel(page);
+    await region.locator('[data-status="success"]').first().waitFor();
+    await region.locator('[data-status="success"]').first().waitFor({state: 'detached'});
+    assert.equal(await region.locator('[data-status]').count(), 1);
+    await editor.focus();
+    await trigger.focus();
+    await page.keyboard.press('Enter');
+    await page.keyboard.press('Tab');
+    assert.equal(await focus(), '제외 permanent.png');
+    await page.keyboard.press('Enter');
+    await trigger.waitFor({state: 'detached'});
+    assert.ok(await editor.evaluate((el) => el === document.activeElement));
+
+    await choose('last.png');
+    await trigger.focus();
+    await page.keyboard.press('Enter');
+    await page.keyboard.press('Tab');
+    assert.equal(await focus(), '알림 닫기 last.png');
+    await trigger.waitFor({state: 'detached'});
+    assert.ok(await editor.evaluate((el) => el === document.activeElement));
+
+    // With automatic height the page scrolls while the status stays in reach.
+    await theme.evaluate((root) => root.style.height = 'auto');
+    await editor.evaluate(({editor}) => editor.commands.setContent('<p>Example</p>'.repeat(60)));
+    const tall = await content.boundingBox();
+    await choose('late.png', 'retry-again.png');
+    assert.deepEqual(await content.boundingBox(), tall);
+    for (const y of [0, 500]) {
+      await page.evaluate((y) => window.scrollTo(0, y), y);
+      const box = await trigger.boundingBox();
+      assert.ok(box.y > 600 && box.y + box.height <= 720, JSON.stringify(box));
+    }
+    await openPanel(page);
+    await region.getByRole('button', {name: '업로드 취소 late.png'}).click();
+    await region.getByRole('button', {name: '제외 retry-again.png'}).click();
+    await trigger.waitFor({state: 'detached'});
+  } finally {
+    await page.close();
+  }
 }

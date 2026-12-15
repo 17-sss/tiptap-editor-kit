@@ -210,6 +210,7 @@
 .tiptap-editor-callout-toolbar-button:focus-visible,
 .tiptap-editor-callout-unset-button:focus-visible,
 .tiptap-editor-link-action-button:focus-visible,
+.tiptap-editor-upload-trigger:focus-visible,
 .tiptap-editor-upload-status-action:focus-visible,
 .tiptap-editor-link-input:focus-visible,
 .tiptap-editor-callout-border-width-select:focus-visible {
@@ -559,7 +560,6 @@
   border-top: 0;
 }
 
-.tiptap-editor-upload-status-list + .tiptap-editor-content-box,
 .tiptap-editor-document-notice + .tiptap-editor-content-box,
 .tiptap-editor-upload-error + .tiptap-editor-content-box {
   border-top: 0;
@@ -936,12 +936,86 @@
   user-select: none;
 }
 
+/* A zero-height sticky footer works in both fixed-height and page-scrolling editors. */
+.tiptap-editor-upload-overlay {
+  position: sticky;
+  bottom: 0;
+  z-index: 3;
+  flex: none;
+  height: 0;
+  pointer-events: none;
+}
+
+.tiptap-editor-upload-controls {
+  position: absolute;
+  inset-inline-end: 0.75rem;
+  bottom: 0.75rem;
+  display: flex;
+  flex-direction: column-reverse;
+  align-items: flex-end;
+  gap: 0.5rem;
+  width: min(21rem, 100% - 1.5rem);
+  font-size: calc(0.8125rem * var(--tiptap-editor-font-scale));
+  font-variant-numeric: tabular-nums;
+  line-height: 1.4;
+}
+
+.tiptap-editor-upload-controls > * {
+  pointer-events: auto;
+  color: var(--tiptap-fg, #e0e0e0);
+  background: var(--tiptap-panel-bg, #2a2a2a);
+  border: 1px solid var(--tiptap-border, #404040);
+  box-shadow: var(--tiptap-panel-shadow);
+}
+
+.tiptap-editor-upload-trigger {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  max-width: 100%;
+  padding: 0.5rem 0.75rem;
+  border-radius: 2rem;
+  cursor: pointer;
+}
+
+.tiptap-editor-upload-trigger:is(:hover, [aria-expanded="true"]) {
+  border-color: var(--tiptap-upload-progress);
+}
+
+.tiptap-editor-upload-trigger svg {
+  flex: none;
+  width: 1rem;
+  height: 1rem;
+}
+
+.tiptap-editor-upload-trigger[aria-expanded="false"] svg:last-child {
+  transform: rotate(180deg);
+}
+
+.tiptap-editor-upload-failed {
+  display: inline-block;
+  color: var(--tiptap-upload-error, #f87171);
+  font-weight: 600;
+}
+
+.tiptap-editor-upload-trigger span + .tiptap-editor-upload-failed {
+  margin-inline-start: 0.5rem;
+}
+
 .tiptap-editor-upload-status-list {
-  display: grid;
-  border-right: calc(1px * var(--tiptap-editor-component-scale)) solid var(--tiptap-border, #404040);
-  border-bottom: calc(1px * var(--tiptap-editor-component-scale)) solid var(--tiptap-border, #404040);
-  border-left: calc(1px * var(--tiptap-editor-component-scale)) solid var(--tiptap-border, #404040);
-  background: var(--tiptap-toolbar-bg, #1a1a1a);
+  width: 100%;
+  max-height: min(20rem, 45vh);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  border-radius: var(--tiptap-editor-panel-radius);
+  scrollbar-width: thin;
+}
+
+.tiptap-editor-upload-heading {
+  display: flex;
+  justify-content: space-between;
+  padding: 0.625rem 0.75rem;
+  border-bottom: 1px solid var(--tiptap-border);
 }
 
 .tiptap-editor-upload-status-item {
@@ -964,17 +1038,7 @@
 .tiptap-editor-upload-status-body {
   display: grid;
   min-width: 0;
-  gap: calc(0.375rem * var(--tiptap-editor-spacing-scale));
-}
-
-.tiptap-editor-upload-status-meta {
-  display: flex;
-  min-width: 0;
-  align-items: baseline;
-  justify-content: space-between;
-  gap: calc(0.75rem * var(--tiptap-editor-spacing-scale));
-  font-size: calc(0.8125rem * var(--tiptap-editor-font-scale));
-  line-height: 1.35;
+  gap: 0.125rem;
 }
 
 .tiptap-editor-upload-status-file-name {
@@ -987,9 +1051,11 @@
 }
 
 .tiptap-editor-upload-status-text {
-  flex: 0 0 auto;
-  color: var(--tiptap-muted-fg, #b0b0b0);
-  white-space: nowrap;
+  overflow-wrap: anywhere;
+}
+
+.tiptap-editor-upload-status-item[data-status="uploading"] .tiptap-editor-upload-status-text {
+  color: var(--tiptap-upload-progress);
 }
 
 .tiptap-editor-upload-status-item[data-status="success"] .tiptap-editor-upload-status-text {
@@ -1017,14 +1083,6 @@
   transition: width 160ms ease;
 }
 
-.tiptap-editor-upload-status-item[data-status="success"] .tiptap-editor-upload-progress-value {
-  background: var(--tiptap-upload-success, #86efac);
-}
-
-.tiptap-editor-upload-status-item[data-status="error"] .tiptap-editor-upload-progress-value {
-  background: var(--tiptap-upload-error, #f87171);
-}
-
 .tiptap-editor-upload-status-action {
   display: inline-flex;
   width: calc(1.75rem * var(--tiptap-editor-component-scale));
@@ -1035,14 +1093,18 @@
   border: 0;
   border-radius: var(--tiptap-editor-control-radius);
   background: transparent;
-  color: var(--tiptap-muted-fg, #b0b0b0);
+  color: inherit;
   cursor: pointer;
 }
 
-.tiptap-editor-upload-status-action.tiptap-editor-upload-retry {
+.tiptap-editor-upload-status-item[data-status="error"] .tiptap-editor-upload-status-action {
   width: auto;
   padding-inline: 0.375rem;
-  color: var(--tiptap-fg, #e0e0e0);
+  white-space: nowrap;
+}
+
+.tiptap-editor-upload-status-action.tiptap-editor-upload-retry {
+  color: var(--tiptap-upload-progress);
 }
 
 .tiptap-editor-upload-status-action svg {
@@ -1934,16 +1996,6 @@
 }
 
 @media (max-width: 768px) {
-  .tiptap-editor-upload-status-meta {
-    align-items: flex-start;
-    flex-direction: column;
-    gap: calc(0.125rem * var(--tiptap-editor-spacing-scale));
-  }
-
-  .tiptap-editor-upload-status-text {
-    white-space: normal;
-  }
-
   .tiptap-editor-content h1 {
     font-size: calc(1.75rem * var(--tiptap-editor-font-scale));
   }

@@ -153,6 +153,8 @@ By default the editor grows with its content and the toolbar sticks to the top w
 
 Each selection accepts up to three images by default. For example, `<TiptapEditor imageUploadLimit={10} onImageUpload={upload} />` allows ten. The editor checks the image type and 5 MiB limit per file, processes valid files in selection order, and reports rejected or excess files individually.
 
+Open the status button at the bottom right to see progress and errors for each file. Tab moves through the actions and Escape closes the list. Percentages appear only when the uploader reports transfer progress. After it reports 100%, the editor shows **Processing** until the upload resolves.
+
 Images follow their original insertion points through edits. Switching to `viewOnly` in the same document lets queued uploads finish. Deleting an insertion point cancels its request with an explanation. In edit mode, retry a failed upload in place or exclude the file. Signal a permanent failure with `throw Object.assign(new Error('Unsupported format'), {retryable: false})`. Pass the third argument, an `AbortSignal`, to your transport.
 
 The Mermaid `viewOnlyMode` option was removed. Omit it for the old `interactive` behavior, or replace `preview-with-copy` with `{ preview: true }`. For the old `preview-only` behavior, hide copy only in the viewer with `{ preview: true, showCopyButton: !viewOnly }`.

@@ -93,7 +93,7 @@ function getFreePort() {
 function smokeWithPlaywright(url) {
   const script = `
     import { chromium } from 'playwright';
-    import { smokeImageUploads, smokeUploadSaves } from ${JSON.stringify(pathToFileURL(path.join(repoRoot, 'scripts', 'fixtures', 'image-uploads-smoke.mjs')).href)};
+    import { smokeImageUploads, smokeUploadSaves, smokeUploadPanel } from ${JSON.stringify(pathToFileURL(path.join(repoRoot, 'scripts', 'fixtures', 'image-uploads-smoke.mjs')).href)};
     import { smokeMarkdown } from ${JSON.stringify(pathToFileURL(path.join(repoRoot, 'scripts', 'fixtures', 'markdown-smoke.mjs')).href)};
     import { smokeDocumentFiles } from ${JSON.stringify(pathToFileURL(path.join(repoRoot, 'scripts', 'fixtures', 'document-files-smoke.mjs')).href)};
     import { smokeMobileToolbar } from ${JSON.stringify(pathToFileURL(path.join(repoRoot, 'scripts', 'fixtures', 'mobile-toolbar-smoke.mjs')).href)};
@@ -684,6 +684,11 @@ function smokeWithPlaywright(url) {
       {name: 'cancel-first.png', mimeType: 'image/png', buffer: Buffer.from([137, 80, 78, 71])},
       {name: 'second.png', mimeType: 'image/png', buffer: Buffer.from([137, 80, 78, 71])},
     ]);
+    const openUploadPanel = async () => {
+      const trigger = page.locator('.tiptap-editor-upload-trigger');
+      if (await trigger.getAttribute('aria-expanded') === 'false') await trigger.click();
+    };
+    await openUploadPanel();
     const queuedUploadItems = page.locator('.tiptap-editor-upload-status-item');
     await queuedUploadItems.nth(1).waitFor({ timeout: 5000 });
     if (
@@ -711,6 +716,7 @@ function smokeWithPlaywright(url) {
       mimeType: 'image/png',
       buffer: Buffer.from([137, 80, 78, 71]),
     });
+    await openUploadPanel();
     const cancelledUploadItem = page.locator('.tiptap-editor-upload-status-item', { hasText: 'cancel-active.png' });
     await cancelledUploadItem.waitFor({ timeout: 5000 });
     await cancelledUploadItem.getByTitle('업로드 취소').click();
@@ -724,6 +730,7 @@ function smokeWithPlaywright(url) {
       mimeType: 'image/png',
       buffer: Buffer.from([137, 80, 78, 71]),
     });
+    await openUploadPanel();
     const failedUploadItem = page.locator('.tiptap-editor-upload-status-item', { hasText: 'fail.png' });
     await failedUploadItem.waitFor({ timeout: 5000 });
     await page.waitForFunction(() =>
@@ -802,6 +809,7 @@ function smokeWithPlaywright(url) {
         mimeType: 'image/png',
         buffer: Buffer.from([137, 80, 78, 71]),
       });
+      await openUploadPanel();
       visualUploadItem = page.locator('.tiptap-editor-upload-status-item', { hasText: 'visual-upload.png' });
       await visualUploadItem.waitFor({ timeout: 5000 });
       await page.waitForFunction(() => {
@@ -834,6 +842,7 @@ function smokeWithPlaywright(url) {
     }
     await page.keyboard.press('Escape');
     if (visualUploadItem) {
+      await openUploadPanel();
       await visualUploadItem.getByTitle('업로드 취소').click();
       await visualUploadItem.waitFor({ state: 'detached', timeout: 5000 });
     }
@@ -942,6 +951,7 @@ function smokeWithPlaywright(url) {
 
     await smokeImageUploads(browser, ${JSON.stringify(url)});
     await smokeUploadSaves(browser, ${JSON.stringify(url)});
+    await smokeUploadPanel(browser, ${JSON.stringify(url)}, artifactDir);
 
     await page.goto(editorLifecycleUrl + '?mermaid');
     const diagrams = changeEditor.locator('.tiptap-mermaid-preview > svg');

@@ -153,6 +153,8 @@ KaTeX가 표준 모드에서 렌더링되도록 호스트 페이지에 `<!doctyp
 
 한 번에 이미지 3장까지 처리합니다. 예를 들어 `<TiptapEditor imageUploadLimit={10} onImageUpload={upload} />`로 10장까지 허용할 수 있습니다. 파일마다 이미지 타입과 5 MiB 제한을 검사하고, 유효한 파일부터 선택 순서대로 처리합니다. 한도 초과나 검증 실패는 파일별로 표시됩니다.
 
+에디터 우측 하단의 상태 버튼을 누르면 파일별 진행 상태와 오류가 보입니다. Tab으로 동작을 선택하고 Escape로 목록을 닫을 수 있습니다. 전송률을 보고한 파일만 백분율로 표시합니다. 100%를 보고한 뒤 업로더가 응답할 때까지는 **서버 처리 중**으로 표시합니다.
+
 업로드를 시작할 때의 위치를 추적하므로 다른 곳에서 편집해도 이미지가 그 선택을 덮어쓰지 않습니다. 같은 문서의 `viewOnly`에서는 이미 시작한 작업이 계속됩니다. 삽입 위치가 지워지면 해당 요청을 취소하고 이유를 표시합니다. 실패한 요청은 편집 모드에서 해당 파일만 다시 시도하거나 제외할 수 있습니다. 영구 오류는 `throw Object.assign(new Error('지원하지 않는 형식'), {retryable: false})`처럼 표시하세요. 업로더는 세 번째 인자로 전달된 `AbortSignal`을 전송에 연결하세요.
 
 기존 Mermaid `viewOnlyMode`는 제거되었습니다. `interactive`는 설정을 생략하고, `preview-with-copy`는 `{ preview: true }`로 바꾸세요. `preview-only`처럼 뷰어에서만 복사를 숨기려면 `{ preview: true, showCopyButton: !viewOnly }`를 사용하세요.

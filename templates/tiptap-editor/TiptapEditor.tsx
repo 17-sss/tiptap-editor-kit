@@ -219,6 +219,7 @@ export const TiptapEditor = forwardRef<HTMLDivElement, TiptapEditorProps>(functi
     label: t('imageUpload.label'),
     pending: t('imageUpload.pending'),
     uploading: t('imageUpload.uploading'),
+    processing: t('imageUpload.processing'),
     complete: t('imageUpload.complete'),
     failed: t('imageUpload.failed'),
     cancel: t('imageUpload.cancel'),
@@ -679,13 +680,6 @@ export const TiptapEditor = forwardRef<HTMLDivElement, TiptapEditorProps>(functi
         </DocumentToolbar>
       ) : !viewOnly && renderToolbar()}
 
-      <ImageUploadStatusList
-        items={imageUploads}
-        labels={imageUploadLabels}
-        onCancel={commands.cancelImageUpload}
-        onRetry={editorCanEdit ? commands.retryImageUpload : undefined}
-        onDismiss={commands.dismissImageUpload}
-      />
       {markdownContentError || documentDrop.error ? (
         <p className={uploadErrorCn} role="alert">
           {t(documentDrop.error ? 'document.' + documentDrop.error : 'markdown.invalidContent')}
@@ -720,6 +714,15 @@ export const TiptapEditor = forwardRef<HTMLDivElement, TiptapEditorProps>(functi
         ) : null}
       </div>
 
+      {imageUploads.length > 0 && (
+        <ImageUploadStatusList
+          items={imageUploads}
+          labels={imageUploadLabels}
+          onCancel={commands.cancelImageUpload}
+          onRetry={editorCanEdit ? commands.retryImageUpload : undefined}
+          onDismiss={commands.dismissImageUpload}
+        />
+      )}
       <input
         ref={fileInputRef}
         className={fileInputCn}

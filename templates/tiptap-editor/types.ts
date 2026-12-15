@@ -248,12 +248,13 @@ export interface TiptapEditorLabels {
     label: string;
     pending: string;
     uploading: string;
+    processing?: string;
     complete: string;
     failed: string;
     cancel: string;
     dismiss: string;
-    retry: string;
-    exclude: string;
+    retry?: string;
+    exclude?: string;
     progress: string;
   };
   customBlocks: {
@@ -293,7 +294,7 @@ export interface TiptapEditorLabels {
     imageMaxFileSize: string;
     imageReadFailed: string;
     imageUploadFailed: string;
-    imagePositionLost: string;
+    imagePositionLost?: string;
   };
 }
 
