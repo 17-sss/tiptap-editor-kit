@@ -282,6 +282,78 @@ export async function readOnlyTables(page, fixture, artifactDir) {
   assert.ok(await wide.locator('td').last().evaluate((cell) => cell.contains(getSelection().anchorNode)));
 }
 
+export async function resizeAfterPreview(page, fixture) {
+  const errors = [];
+  page.on('pageerror', (error) => errors.push(error.message));
+  await page.goto(fixture + '?files&viewer');
+  const editor = page.locator('.ProseMirror');
+  const toggle = page.getByText('Toggle view only');
+  const handles = editor.locator('.column-resize-handle');
+  const firstCell = editor.locator('td').first();
+  const widths = () => editor.evaluate(({editor}) =>
+    editor.getJSON().content[0].content.map((row) => row.content.map((cell) => cell.attrs.colwidth[0])));
+  const edge = async () => {
+    const {x, y, width} = await firstCell.boundingBox();
+    await page.mouse.move(x + width - 2, y + 12);
+    return {x: x + width - 2, y: y + 12};
+  };
+  const startDrag = async () => {
+    const {x, y} = await edge();
+    assert.equal(await handles.count(), 2);
+    await page.mouse.down();
+    await page.mouse.move(x + 36, y, {steps: 8});
+    return {x, y};
+  };
+  const loadTable = () => editor.evaluate(({editor}) => {
+    editor.commands.setContent('<table><tr><th colwidth="180">A</th><th colwidth="260">B</th></tr>' +
+      '<tr><td colwidth="180">1</td><td colwidth="260">2</td></tr></table><p>End</p>', {emitUpdate: false});
+    editor.commands.closeHistoryGroup();
+  });
+  await loadTable();
+  assert.equal(await editor.getAttribute('contenteditable'), 'false');
+  const original = await widths();
+  await edge();
+  assert.equal(await handles.count(), 0);
+  await toggle.click();
+  await startDrag();
+  await page.mouse.up();
+  const resized = [[216, 260], [216, 260]];
+  assert.deepEqual(await widths(), resized);
+
+  // The host can switch to preview before the pointer is released.
+  const next = await startDrag();
+  assert.equal(await firstCell.evaluate((cell) => cell.offsetWidth), 252);
+  await toggle.evaluate((el) => el.click());
+  await page.locator('.ProseMirror[contenteditable="false"]').waitFor();
+  await page.mouse.move(next.x + 50, next.y);
+  await page.mouse.up();
+  assert.equal(await handles.count(), 0);
+  assert.deepEqual(await widths(), resized);
+  assert.equal(await firstCell.evaluate((cell) => cell.offsetWidth), 216);
+  await toggle.click();
+  await editor.press('Control+z');
+  assert.deepEqual(await widths(), original);
+  await editor.press('Control+Shift+z');
+  assert.deepEqual(await widths(), resized);
+
+  const last = await startDrag();
+  await page.getByText('New blank document').evaluate((el) => el.click());
+  await editor.locator('table').waitFor({state: 'detached'});
+  await page.mouse.move(last.x + 40, last.y);
+  await page.mouse.up();
+  assert.equal(await editor.evaluate(({editor}) => editor.isEmpty && !editor.can().undo()), true);
+
+  await page.goto(new URL('editor-lifecycle.html?uploads', fixture).href);
+  await loadTable();
+  const instance = await editor.evaluateHandle(({editor}) => editor);
+  const unmounted = await startDrag();
+  await page.getByText('Unmount').evaluate((el) => el.click());
+  await page.waitForFunction((editor) => editor.isDestroyed, instance);
+  await page.mouse.move(unmounted.x + 50, unmounted.y);
+  await page.mouse.up();
+  assert.deepEqual(errors, []);
+}
+
 export async function mathOverflow(page, fixture) {
   await page.setViewportSize({width: 320, height: 700});
   await page.goto(fixture);

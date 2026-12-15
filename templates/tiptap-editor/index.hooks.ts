@@ -13,7 +13,7 @@ import {Typography} from '@tiptap/extension-typography';
 import {Selection} from '@tiptap/extensions';
 import {history} from '@tiptap/pm/history';
 import {NodeSelection} from '@tiptap/pm/state';
-import {CellSelection} from '@tiptap/pm/tables';
+import {CellSelection, columnResizing, columnResizingPluginKey} from '@tiptap/pm/tables';
 import {liftTarget} from '@tiptap/pm/transform';
 import {useEditor, useEditorState, type Editor} from '@tiptap/react';
 
@@ -212,6 +212,17 @@ const tiptapEditorExtensions = [
 
   TableKit.configure({table: false}),
   Table.extend({
+    addProseMirrorPlugins() {
+      const plugins = this.parent?.() ?? [];
+      // Tiptap skips this plugin when the editor starts in preview. The plugin
+      // itself checks view.editable on each interaction, including after unlock.
+      if (!this.options.resizable || plugins.some((plugin) => plugin.spec.key === columnResizingPluginKey)) return plugins;
+      const {handleWidth, cellMinWidth, lastColumnResizable} = this.options;
+      return [
+        columnResizing({handleWidth, cellMinWidth, defaultCellMinWidth: cellMinWidth, lastColumnResizable, View: null}),
+        ...plugins,
+      ];
+    },
     markdownTokenizer: {
       ...Table.config.markdownTokenizer!,
       // Probing a paragraph without its first character can manufacture a table mid-line.
@@ -730,7 +741,11 @@ export function useTiptapEditor({
     setLinkSelection(null);
     setLinkInputValue('');
     resetEditorHistory(target);
-    return target.chain().setMeta('addToHistory', false).setContent(nextContent, {emitUpdate}).run();
+    return target.chain()
+      .setMeta('addToHistory', false)
+      .setMeta(columnResizingPluginKey, {setHandle: -1})
+      .setContent(nextContent, {emitUpdate})
+      .run();
   }, [resetImageUploads]);
 
   const openDocumentContent = useCallback((nextContent: JSONContent) => {
@@ -740,7 +755,18 @@ export function useTiptapEditor({
   }, [editor, replaceDocumentContent]);
 
   useLayoutEffect(() => {
-    editor?.setEditable(editable);
+    if (!editor || editor.isDestroyed) return;
+    editor.setEditable(editable);
+    if (!editable) return;
+    // The plugin listens on window until mouseup. End any drag before the
+    // editor becomes read-only, is replaced, or loses its DOM on unmount.
+    return () => {
+      if (editor.isDestroyed) return;
+      const resize = columnResizingPluginKey.getState(editor.state);
+      if (resize && (resize.activeHandle >= 0 || resize.dragging)) {
+        editor.commands.setMeta(columnResizingPluginKey, {setHandle: -1});
+      }
+    };
   }, [editable, editor]);
 
   useEffect(

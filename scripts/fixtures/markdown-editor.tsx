@@ -18,7 +18,7 @@ function MarkdownFixture() {
     initialMarkdown ? '# Initial Markdown' : '<p>Existing content</p>',
   );
   const [documentKey, setDocumentKey] = useState(0);
-  const [viewOnly, setViewOnly] = useState(false);
+  const [viewOnly, setViewOnly] = useState(params.has('viewer'));
   const [change, setChange] = useState<TiptapEditorChangePayload>();
   const [hostResult, setHostResult] = useState<{action: 'save' | 'saveAs'; data: TiptapDocumentSaveData}>();
 
