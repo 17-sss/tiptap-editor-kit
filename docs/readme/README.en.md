@@ -165,7 +165,7 @@ Code blocks preserve text and line breaks. Conversion skips ranges that contain 
 
 Each selection accepts up to three images by default. For example, `<TiptapEditor imageUploadLimit={10} onImageUpload={upload} />` allows ten. The editor checks the image type and 5 MiB limit per file, processes valid files in selection order, and reports rejected or excess files individually.
 
-Open the status button at the bottom right to see progress and errors for each file. Tab moves through the actions and Escape closes the list. Percentages appear only when the uploader reports transfer progress. After it reports 100%, the editor shows **Processing** until the upload resolves.
+Open the status button at the bottom right to see progress and errors for each file. Tab moves through the actions and Escape closes the list. Canceling or excluding a file with the keyboard moves focus to the next file or, at the end of the list, to the previous file. Percentages appear only when the uploader reports transfer progress. After it reports 100%, the editor shows **Processing** until the upload resolves.
 
 While uploads are pending or failed, the list shows only those files. The status button keeps completed files in the count. Canceling or excluding a file reduces the total. Once all remaining files succeed, a completion notice appears briefly.
 

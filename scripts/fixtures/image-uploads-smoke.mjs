@@ -313,6 +313,7 @@ export async function smokeUploadPanel(browser, url, artifactDir) {
   const trigger = page.locator('.tiptap-editor-upload-trigger');
   const region = page.getByRole('region', {name: '이미지 업로드 상태'});
   const choose = (...files) => page.locator('.tiptap-editor-file-input').setInputFiles(files.map(image));
+  const focus = () => page.evaluate(() => document.activeElement.getAttribute('aria-label'));
   try {
     await page.goto(new URL('editor-lifecycle.html?uploads', url).href);
     await editor.locator('p').first().click();
@@ -339,6 +340,34 @@ export async function smokeUploadPanel(browser, url, artifactDir) {
     await page.getByTestId('finish').click();
     await trigger.waitFor({state: 'detached'});
 
+    await editor.focus();
+    await page.locator('.tiptap-editor-file-input').setInputFiles(['first.txt', 'second.txt', 'third.txt'].map((name) =>
+      ({...image(name), mimeType: 'text/plain'})));
+    await trigger.focus();
+    await page.keyboard.press('Enter');
+    await page.keyboard.press('Tab');
+    assert.equal(await focus(), '제외 first.txt');
+    await page.keyboard.press('Enter');
+    assert.equal(await focus(), '제외 second.txt');
+    await page.keyboard.press('Tab');
+    assert.equal(await focus(), '제외 third.txt');
+    await page.keyboard.press('Enter');
+    assert.equal(await focus(), '제외 second.txt');
+    await page.keyboard.press('Enter');
+    await trigger.waitFor({state: 'detached'});
+    assert.ok(await editor.evaluate((el) => el === document.activeElement));
+
+    await choose('late.png', 'processing.png');
+    await trigger.focus();
+    await page.keyboard.press('Enter');
+    await page.keyboard.press('Tab');
+    assert.equal(await focus(), '업로드 취소 late.png');
+    await page.getByTestId('finish').evaluate((button) => button.click());
+    await region.locator('[data-status="uploading"]').filter({hasText: 'processing.png'}).waitFor();
+    assert.equal(await focus(), '업로드 취소 processing.png');
+    await page.keyboard.press('Escape');
+    assert.ok(await trigger.evaluate((el) => el === document.activeElement));
+
     await page.goto(new URL('editor-lifecycle.html?uploads&limit=12', url).href);
     await editor.locator('p').first().click();
     const initial = await content.boundingBox();
@@ -360,14 +389,12 @@ export async function smokeUploadPanel(browser, url, artifactDir) {
     await trigger.focus();
     await page.keyboard.press('Enter');
     await page.keyboard.press('Tab');
-    const focus = () => page.evaluate(() => document.activeElement.getAttribute('aria-label'));
     assert.equal(await focus(), '업로드 취소 late.png');
     await page.keyboard.press('Tab');
     assert.equal(await focus(), '업로드 취소 other.png');
     await page.keyboard.press('Space');
     assert.equal(await region.locator('[data-status]').count(), 2);
-    assert.ok(await trigger.evaluate((el) => el === document.activeElement));
-    await page.keyboard.press('Tab');
+    assert.equal(await focus(), '업로드 취소 permanent.png');
     await page.keyboard.press('Escape');
     assert.ok(await trigger.evaluate((el) => el === document.activeElement));
     await trigger.click();
@@ -406,7 +433,7 @@ export async function smokeUploadPanel(browser, url, artifactDir) {
 
     await region.getByRole('button', {name: '다시 시도 retry.png'}).focus();
     await page.keyboard.press('Enter');
-    assert.ok(await trigger.evaluate((el) => el === document.activeElement));
+    assert.equal(await focus(), '업로드 취소 transfer.png');
     await finish();
     await editor.locator('img[alt="retry.png"]').waitFor();
     await choose('processing.png', ...Array.from({length: 10}, (_, i) => 'wide-'.repeat(18) + i + '.png'));

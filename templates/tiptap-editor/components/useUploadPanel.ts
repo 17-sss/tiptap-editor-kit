@@ -1,11 +1,15 @@
 import {useCallback, useEffect, useLayoutEffect, useRef, useState, type FocusEvent} from 'react';
 
+function rowIndex(panel: HTMLElement, row: Element) {
+  return Array.from(panel.querySelectorAll('[data-status]')).indexOf(row);
+}
+
 export function useUploadPanel() {
   const [open, setOpen] = useState(false);
   const root = useRef<HTMLDivElement>(null);
   const trigger = useRef<HTMLButtonElement>(null);
   const previous = useRef<HTMLElement | null>(null);
-  const action = useRef<HTMLElement | null>(null);
+  const action = useRef<{button: HTMLElement; row: Element; index: number} | null>(null);
 
   const close = useCallback(() => {
     const panel = root.current;
@@ -14,19 +18,32 @@ export function useUploadPanel() {
   }, []);
 
   function onFocus(event: FocusEvent<HTMLDivElement>) {
-    const from = event.relatedTarget;
-    if (from instanceof HTMLElement && !event.currentTarget.contains(from)) previous.current = from;
-    action.current = event.target;
+    const {currentTarget: panel, relatedTarget: from, target} = event;
+    if (from instanceof HTMLElement && from !== panel.ownerDocument.body && !panel.contains(from)) previous.current = from;
+    const row = target.closest('[data-status]');
+    action.current = row ? {button: target, row, index: rowIndex(panel, row)} : null;
   }
 
   // Retrying, excluding or automatically removing a row can remove the focused button.
   useLayoutEffect(() => {
     const panel = root.current;
-    if (!panel || !action.current || action.current.isConnected) return;
-    action.current = null;
-    if (panel.ownerDocument.activeElement === panel.ownerDocument.body) {
-      trigger.current?.focus({preventScroll: true});
+    const focused = action.current;
+    if (!panel || !focused) return;
+    if (focused.button.isConnected) {
+      // Other uploads can finish while the user stays on this row.
+      focused.index = rowIndex(panel, focused.row);
+      return;
     }
+    action.current = null;
+    if (!open || panel.ownerDocument.activeElement !== panel.ownerDocument.body) return;
+    const rows = panel.querySelectorAll('[data-status]');
+    // Retry can leave the same file in the queue. Avoid focusing its Cancel action.
+    const sibling = focused.row.isConnected
+      ? focused.row.nextElementSibling ?? focused.row.previousElementSibling
+      : rows[focused.index] ?? rows[rows.length - 1];
+    const button = sibling?.querySelector('button:enabled');
+    if (button instanceof HTMLButtonElement) button.focus();
+    else trigger.current?.focus({preventScroll: true});
   });
 
   useLayoutEffect(() => {
