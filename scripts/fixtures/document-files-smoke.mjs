@@ -529,6 +529,39 @@ async function exerciseOverlappingLinks(page, fixture) {
   }
 }
 
+async function exerciseOfflineFiles(page, fixture) {
+  await page.goto(fixture + '?files');
+  const ui = documentUI(page);
+  await ui.editor.getByText('Existing content').waitFor();
+  const requests = [];
+  page.on('request', (request) => {
+    if (/^https?:/.test(request.url())) requests.push(request.resourceType());
+  });
+  page.on('websocket', () => requests.push('websocket'));
+  await page.context().setOffline(true);
+
+  const pixel = 'R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7';
+  const image = ui.editor.locator('img[alt="local.gif"]');
+  await ui.editor.press('End');
+  await page.locator('.tiptap-editor-file-input').setInputFiles({
+    name: 'local.gif', mimeType: 'image/gif', buffer: Buffer.from(pixel, 'base64'),
+  });
+  await ui.dirty.waitFor();
+  assert.equal(await image.getAttribute('src'), 'data:image/gif;base64,' + pixel);
+  for (const format of ['markdown', 'json', 'html']) {
+    const saved = await saveAsFile(page, ui, 'local', format);
+    assert.ok(saved.buffer.includes(pixel), format);
+    await page.getByText('New blank document').click();
+    await image.waitFor({state: 'detached'});
+    await loadFile(page, ui, {...saved, mimeType: 'application/octet-stream'});
+    await ui.editor.getByText('Existing content').waitFor();
+    assert.equal(await image.getAttribute('src'), 'data:image/gif;base64,' + pixel);
+    await image.evaluate((el) => el.decode());
+    await ui.dirty.waitFor({state: 'hidden'});
+  }
+  assert.deepEqual(requests, []);
+}
+
 async function exerciseDownloads(page, fixture, artifactDir) {
   await page.setViewportSize({width: 320, height: 800});
   await page.goto(fixture + '?files');
@@ -772,7 +805,7 @@ async function exerciseExternalDocumentSaves(page, fixture) {
 
 export async function smokeDocumentFiles(browser, url, artifactDir) {
   const fixture = new URL('markdown-editor.html', url).href;
-  for (const test of [...Object.values(regressions), exerciseDownloads, exerciseExtendedFormatting, exerciseMarkdownRoundTrip, exerciseMixedDocumentRoundTrip, exerciseStructuredTables, exerciseHeadingLinks, exerciseOverlappingLinks, exerciseDesktopSave, exerciseSaveDestination, exerciseHostSaves, exerciseExternalDocumentSaves]) {
+  for (const test of [...Object.values(regressions), exerciseOfflineFiles, exerciseDownloads, exerciseExtendedFormatting, exerciseMarkdownRoundTrip, exerciseMixedDocumentRoundTrip, exerciseStructuredTables, exerciseHeadingLinks, exerciseOverlappingLinks, exerciseDesktopSave, exerciseSaveDestination, exerciseHostSaves, exerciseExternalDocumentSaves]) {
     const page = await browser.newPage({acceptDownloads: true});
     page.setDefaultTimeout(10000);
     try {

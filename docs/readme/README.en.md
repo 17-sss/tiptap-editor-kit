@@ -90,6 +90,8 @@ When the same internal editor is reused for different records, pass a stable `do
 
 Enable `documentToolbar` to show **Open**, **Save**, and **Save as** after undo and redo.
 
+By default, the editor embeds selected images as data URLs and saves files on the device. To use a server, handle authentication and requests in your app and pass the callbacks you need via `onImageUpload`, `onSave` or `onSaveAs`. The browser still loads remote images referenced by URL in the document.
+
 ```tsx
 <TiptapEditor
   documentToolbar

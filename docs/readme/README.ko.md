@@ -90,6 +90,8 @@ Markdown은 일반적인 CommonMark 문법과 표, 할 일 목록, URL 자동 �
 
 `documentToolbar`를 켜면 실행 취소와 다시 실행 오른쪽에 **열기**, **저장**, **다른 이름으로 저장**이 표시됩니다.
 
+기본 설정에서는 선택한 이미지를 문서에 data URL로 넣고 파일을 기기에 저장합니다. 서버에 연결하려면 앱에서 인증과 통신을 처리하고 `onImageUpload`, `onSave`, `onSaveAs` 중 필요한 콜백을 전달하세요. 문서에 외부 이미지 주소가 있으면 브라우저가 해당 주소에서 이미지를 불러옵니다.
+
 ```tsx
 <TiptapEditor
   documentToolbar
