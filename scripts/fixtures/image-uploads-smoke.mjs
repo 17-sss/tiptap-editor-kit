@@ -71,6 +71,28 @@ export async function smokeImageUploads(browser, url) {
   assert.deepEqual(await events(), ['start:one.png', 'start:retry.png', 'start:three.png', 'start:four.png', 'start:permanent.png', 'start:retry.png']);
   await button('제외 permanent.png').click();
 
+  // The native chooser may finish after both the document and selection moved.
+  await reset('&limit=6');
+  await editor.evaluate(({editor}) => editor.commands.setTextSelection(2));
+  const waiting = page.waitForEvent('filechooser');
+  await button('이미지 추가').click();
+  const pendingPicker = await waiting;
+  await editor.evaluate(({editor}) => {
+    editor.commands.insertContentAt(1, '먼저');
+    editor.commands.setTextSelection(editor.state.doc.content.size - 1);
+  });
+  const batch = ['retry-a.png', 'retry-b.png', 'C.png', 'retry-d.png', 'E.png', 'retry-f.png'];
+  await pendingPicker.setFiles(batch.map(image));
+  await inserted('E.png');
+  await openPanel(page);
+  const retries = [batch[5], batch[1], batch[0], batch[3]];
+  for (const name of retries) {
+    await button('다시 시도 ' + name).click();
+    await inserted(name);
+  }
+  assert.deepEqual(await blocks(editor), ['먼저여', ...batch, '기', '나중 선택']);
+  assert.deepEqual(await events(), [...batch, ...retries].map((name) => 'start:' + name));
+
   await reset();
   await input.setInputFiles([
     {...image('bad.txt'), mimeType: 'text/plain'},
