@@ -326,6 +326,23 @@ export async function smokeUploadPanel(browser, url, artifactDir) {
     await openPanel(page);
     assert.match(await region.innerText(), /서버 처리 중/);
     assert.doesNotMatch(await region.innerText(), /100%/);
+    // A host may clip its editor. Keep the first failed file reachable above a long queue.
+    await theme.evaluate((root) => {
+      root.style.height = '240px';
+      root.style.overflow = 'clip';
+    });
+    const firstError = region.getByRole('button', {name: '제외 permanent.png'});
+    await page.evaluate(() => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve))));
+    assert.ok((await region.boundingBox()).y >= (await content.boundingBox()).y);
+    const queued = region.getByRole('button', {name: /^업로드 취소 wide-/});
+    await queued.last().click();
+    assert.equal(await queued.count(), 9);
+    await firstError.click({trial: true});
+    if (artifactDir) await theme.screenshot({path: artifactDir + '/uploads-short.png'});
+    await theme.evaluate((root) => {
+      root.style.height = '530px';
+      root.style.overflow = '';
+    });
     await page.setViewportSize({width: 340, height: 720});
     assert.ok(await region.evaluate((el) => el.scrollHeight > el.clientHeight && el.scrollWidth <= el.clientWidth));
     if (artifactDir) await theme.screenshot({path: artifactDir + '/uploads-narrow.png'});

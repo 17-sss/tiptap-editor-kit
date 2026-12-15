@@ -996,6 +996,7 @@
   align-items: flex-end;
   gap: 0.5rem;
   width: min(21rem, 100% - 1.5rem);
+  max-height: max(6rem, var(--tiptap-upload-space, 100vh) - 0.5rem);
   font-size: calc(0.8125rem * var(--tiptap-editor-font-scale));
   font-variant-numeric: tabular-nums;
   line-height: 1.4;
@@ -1011,6 +1012,7 @@
 
 .tiptap-editor-upload-trigger {
   display: flex;
+  flex: none;
   align-items: center;
   gap: 0.5rem;
   max-width: 100%;

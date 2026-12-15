@@ -36,6 +36,33 @@ export function useUploadPanel() {
     };
   }, []);
 
+  useLayoutEffect(() => {
+    const panel = root.current;
+    const editor = panel?.closest('.tiptap-editor-root');
+    const body = editor?.querySelector(':scope > .tiptap-editor-content-box');
+    if (!open || !panel || !body) return;
+    // The sticky footer can also move when an auto-height editor scrolls into view.
+    const measure = () => {
+      const toolbar = editor?.querySelector(':scope > .tiptap-editor-toolbar-frame');
+      const top = Math.max(0, body.getBoundingClientRect().top, toolbar?.getBoundingClientRect().bottom ?? 0);
+      panel.style.setProperty('--tiptap-upload-space', panel.getBoundingClientRect().bottom - top + 'px');
+    };
+    measure();
+    const observer = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(measure);
+    observer?.observe(body);
+    const win = panel.ownerDocument.defaultView;
+    const onScroll = (event: Event) => {
+      if (event.target instanceof Node && event.target.contains(panel)) measure();
+    };
+    win?.addEventListener('resize', measure);
+    win?.addEventListener('scroll', onScroll, true);
+    return () => {
+      observer?.disconnect();
+      win?.removeEventListener('resize', measure);
+      win?.removeEventListener('scroll', onScroll, true);
+    };
+  }, [open]);
+
   useEffect(() => {
     const panel = root.current;
     if (!open || !panel) return;
