@@ -347,6 +347,30 @@ export async function saveHistory(page, fixture) {
   assert.equal(await editor.evaluate((el) => el.editor.can().undo()), false);
 }
 
+export async function customSaveHistory(page, fixture) {
+  await page.goto(fixture);
+  const editor = page.locator('.ProseMirror');
+  assert.equal(await page.locator('.tiptap-editor-document-controls').count(), 0);
+  await editor.locator('p').click();
+  await page.keyboard.press('End');
+  await page.keyboard.type('A');
+  const save = page.getByRole('button', {name: 'Save HTML and JSON'});
+  const snapshot = await save.evaluate((button) => {
+    const e = document.querySelector('.ProseMirror').editor;
+    const position = e.state.selection.toJSON();
+    button.click();
+    const afterSave = e.state.selection.toJSON();
+    e.commands.insertContent('B');
+    return {position, afterSave, saved: JSON.parse(localStorage.getItem('markdown-smoke-document')).html};
+  });
+  assert.deepEqual(snapshot.afterSave, snapshot.position);
+  assert.equal(snapshot.saved, '<p>Existing contentA</p>');
+  for (const [key, suffix] of [['Control+z', 'A'], ['Control+z', ''], ['Control+Shift+z', 'A'], ['Control+Shift+z', 'AB']]) {
+    await editor.press(key);
+    assert.equal(await editor.innerText(), 'Existing content' + suffix);
+  }
+}
+
 export async function saveDuringComposition(page, fixture) {
   await page.goto(fixture + '?host=save');
   const editor = page.locator('.ProseMirror');

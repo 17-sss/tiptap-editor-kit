@@ -133,6 +133,8 @@ return (
 );
 ```
 
+For an app-managed save, use the internal `editor` from `onChange`. Check `editor.view.composing` and `saveBlocked` first. Call `editor.commands.closeHistoryGroup()` once when taking the snapshot, before awaiting the response. Undo can then return to the saved version even if typing resumes immediately. External editor instances may have different commands depending on their extensions.
+
 ### Formulas and diagrams
 
 Markdown import supports inline math (`$...$` and `\(...\)`) and standalone blocks (`$$...$$` and `\[...\]`). Inline code and fenced code remain literal. Select **Insert formula** in the toolbar to add a formula. Click an existing formula, or select it and press `Enter`, to edit it with a KaTeX preview.

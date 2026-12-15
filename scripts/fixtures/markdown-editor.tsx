@@ -29,7 +29,9 @@ function MarkdownFixture() {
   }
 
   function save() {
-    if (change) localStorage.setItem('markdown-smoke-document', JSON.stringify({html: change.html, json: change.json}));
+    if (!change || change.editor.view.composing) return;
+    change.editor.commands.closeHistoryGroup?.();
+    localStorage.setItem('markdown-smoke-document', JSON.stringify({html: change.html, json: change.json}));
   }
 
   function reopen(format: 'html' | 'json') {

@@ -1,8 +1,18 @@
 import {encodeHtmlEntities, type JSONContent, type MarkdownRendererHelpers, type RenderContext} from '@tiptap/core';
+import {closeHistory} from '@tiptap/pm/history';
 import {StarterKit} from '@tiptap/starter-kit';
 
 import {applySelectedBlock} from '../selectedBlock';
 import {parseListItem, parseOrderedList, renderList} from './MarkdownLists';
+
+declare module '@tiptap/core' {
+  interface Commands<ReturnType> {
+    editorHistory: {
+      /** Start a new undo group when a host takes a save snapshot. */
+      closeHistoryGroup: () => ReturnType;
+    };
+  }
+}
 
 function renderStandaloneInlineImage(node: JSONContent) {
   const [image, next] = node.content ?? [];
@@ -18,6 +28,16 @@ function renderStandaloneInlineImage(node: JSONContent) {
 }
 
 export const EditorStarterKit = StarterKit.extend({
+  addCommands() {
+    return {
+      ...this.parent?.(),
+      closeHistoryGroup: () => ({tr, dispatch}) => {
+        if (dispatch) closeHistory(tr);
+        return true;
+      },
+    };
+  },
+
   addExtensions() {
     return (this.parent?.() ?? []).map((extension) => {
       // Markdown allows a code span inside a link or another inline mark.
