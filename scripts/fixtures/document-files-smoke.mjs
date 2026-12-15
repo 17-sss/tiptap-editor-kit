@@ -287,6 +287,32 @@ async function exerciseExtendedFormatting(page, fixture) {
   await ui.toolbar.getByRole('button', {name: 'Clear text color'}).waitFor();
   assert.equal(await picker.inputValue(), '#1a2b3c');
   assert.deepEqual(await snapshot(), colored);
+
+  // Empty paragraphs made with Enter are distinct from a typed non-breaking space.
+  await open('spaces.html', Buffer.from(
+    '<p></p><p></p><p>Before</p><p>&nbsp;</p><p></p><p></p>' +
+    '<ul><li><p>Item</p><p></p><p>Next</p></li></ul>' +
+    '<callout><p>One</p><p></p><p>Two</p></callout><p>After</p>',
+  ));
+  await ui.editor.getByText('After', {exact: true}).click();
+  await page.keyboard.press('End');
+  await page.keyboard.press('Enter');
+  await page.keyboard.press('Enter');
+  const spaced = await snapshot();
+  assert.equal(spaced.content[3].content[0].text, '\u00a0');
+  assert.equal(spaced.content[6].content[0].content.length, 3);
+  assert.equal(spaced.content[7].content.length, 3);
+  assert.equal(spaced.content.length, 11);
+  assert.ok(spaced.content.slice(-2).every((node) => node.type === 'paragraph' && !node.content));
+  const spaces = await saveAsFile(page, ui, 'spaces', 'markdown');
+  await open(spaces.name, spaces.buffer);
+  assert.deepEqual(await snapshot(), spaced);
+  await open('blank.html', Buffer.from('<p></p><p></p><p></p>'));
+  const empty = await snapshot();
+  assert.equal(empty.content.length, 3);
+  const blank = await saveAsFile(page, ui, 'blank', 'markdown');
+  await open(blank.name, blank.buffer);
+  assert.deepEqual(await snapshot(), empty);
 }
 
 async function exerciseMixedDocumentRoundTrip(page, fixture) {

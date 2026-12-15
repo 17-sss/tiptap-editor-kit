@@ -52,9 +52,15 @@ function renderCodeSpan(text: string) {
   return `${fence}${pad}${text}${pad}${fence}`;
 }
 
-function needsHtmlBlock(node: JSONContent) {
+function needsHtmlBlock(node: JSONContent, parentType?: string, previous?: JSONContent, next?: JSONContent) {
   if (node.type === 'heading' && node.attrs?.id) return true;
   if (node.attrs?.textAlign) return true;
+  // A run of blank paragraphs otherwise becomes literal NBSP text. Lists and
+  // callouts can also discard a single blank paragraph between other blocks.
+  if (node.type === 'paragraph' && !node.content?.length) {
+    if (parentType === 'listItem' || parentType === 'taskItem' || parentType === 'callout') return Boolean(previous || next);
+    return previous?.type === 'paragraph' && !previous.content?.length;
+  }
   if (node.type === 'image') return node.attrs?.width != null || node.attrs?.height != null;
   // A pipe table always has one header row and one plain paragraph per cell.
   return node.type === 'table' && node.content?.some((row, index) =>
@@ -107,7 +113,7 @@ export function serializeMarkdownDocument(editor: Editor) {
   }
 
   function escapeText(node: JSONContent, parentType?: string, previous?: JSONContent, next?: JSONContent, inTable = false): JSONContent {
-    if (needsHtmlBlock(node)) {
+    if (needsHtmlBlock(node, parentType, previous, next)) {
       serializer ??= inlineHtmlSerializer(editor.schema);
       const block = serializer.serializeNode(editor.schema.nodeFromJSON(node));
       if (block instanceof HTMLElement) {
@@ -120,7 +126,7 @@ export function serializeMarkdownDocument(editor: Editor) {
     if (node.type === 'codeBlock' || node.marks?.some(({type}) => type === 'code')) return node;
     if (node.type === 'text' && node.text) {
       let text = node.text
-        .replace(/[$[|]/g, protect)
+        .replace(/[$[|\u00a0]/g, protect)
         .replace(/\r|\n[ \t]*\n(?:[ \t]*\n)*|^\n+|\n+$/g, (spaces) => spaces.replace(/./gs, protect))
         .replace(/^[ \t]+/gm, (spaces, offset: number) =>
           offset > 0 || !previous || previous.type === 'hardBreak' ? spaces.replace(/./g, protect) : spaces)
