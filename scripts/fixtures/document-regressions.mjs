@@ -295,3 +295,54 @@ export async function documentBaseline(page, fixture) {
   await page.getByRole('dialog').getByText('Cancel').click();
   assert.equal(await editor.innerText(), 'Existing content');
 }
+
+export async function saveHistory(page, fixture) {
+  await page.goto(fixture + '?files&host=defer');
+  const editor = page.locator('.ProseMirror');
+  const dirty = page.locator('.tiptap-editor-document-dirty');
+  await fileInput(page).setInputFiles({...file, buffer: Buffer.from('초기')});
+  await editor.getByText('초기').waitFor();
+  await editor.press('End');
+  // A single turn keeps both edits well inside the default history grouping window.
+  const result = await editor.evaluate((el) => {
+    const e = el.editor;
+    e.commands.setTextSelection(3);
+    e.commands.insertContent('A');
+    const before = [e.state.selection.toJSON(), el.parentElement.parentElement.scrollTop];
+    el.dispatchEvent(new KeyboardEvent('keydown', {key: 's', ctrlKey: true, bubbles: true, cancelable: true}));
+    const after = [e.state.selection.toJSON(), el.parentElement.parentElement.scrollTop];
+    e.commands.insertContent('B');
+    return {before, after};
+  });
+  assert.deepEqual(result.before, result.after);
+  assert.equal(await editor.innerText(), '초기AB');
+  const data = JSON.parse(await page.getByTestId('document-host-save').textContent()).data;
+  assert.equal(data.markdown.trim(), '초기A');
+  assert.equal(data.json.content[0].content[0].text, '초기A');
+  assert.match(data.html, /초기A<\/p>/);
+  await page.evaluate(() => window.dispatchEvent(new Event('test-finish-save')));
+  await dirty.waitFor();
+  for (const [key, text] of [['Control+z', '초기A'], ['Control+z', '초기'], ['Control+Shift+z', '초기A'], ['Control+Shift+z', '초기AB']]) {
+    await editor.press(key);
+    assert.equal(await editor.innerText(), text);
+    assert.equal(await dirty.count(), Number(text !== '초기A'));
+  }
+
+  const selection = await editor.evaluate((el) => {
+    const e = el.editor;
+    e.commands.setTextSelection({from: 1, to: 3});
+    return e.state.selection.toJSON();
+  });
+  await editor.press('Control+Shift+s');
+  assert.deepEqual(await editor.evaluate((el) => el.editor.state.selection.toJSON()), selection);
+  assert.equal(await editor.locator('s').count(), 0);
+  await page.locator('.tiptap-editor-document-controls[aria-busy=true]').waitFor();
+  await page.getByText('New blank document').click();
+  await editor.fill('New document');
+  await page.evaluate(() => window.dispatchEvent(new Event('test-finish-save')));
+  await dirty.waitFor();
+  assert.equal(await page.locator('.tiptap-editor-document-notice').count(), 0);
+  await editor.press('Control+z');
+  assert.equal((await editor.innerText()).trim(), '');
+  assert.equal(await editor.evaluate((el) => el.editor.can().undo()), false);
+}

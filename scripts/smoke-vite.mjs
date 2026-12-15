@@ -93,7 +93,7 @@ function getFreePort() {
 function smokeWithPlaywright(url) {
   const script = `
     import { chromium } from 'playwright';
-    import { smokeImageUploads } from ${JSON.stringify(pathToFileURL(path.join(repoRoot, 'scripts', 'fixtures', 'image-uploads-smoke.mjs')).href)};
+    import { smokeImageUploads, smokeUploadSaves } from ${JSON.stringify(pathToFileURL(path.join(repoRoot, 'scripts', 'fixtures', 'image-uploads-smoke.mjs')).href)};
     import { smokeMarkdown } from ${JSON.stringify(pathToFileURL(path.join(repoRoot, 'scripts', 'fixtures', 'markdown-smoke.mjs')).href)};
     import { smokeDocumentFiles } from ${JSON.stringify(pathToFileURL(path.join(repoRoot, 'scripts', 'fixtures', 'document-files-smoke.mjs')).href)};
     import { smokeMobileToolbar } from ${JSON.stringify(pathToFileURL(path.join(repoRoot, 'scripts', 'fixtures', 'mobile-toolbar-smoke.mjs')).href)};
@@ -940,6 +940,7 @@ function smokeWithPlaywright(url) {
     }
 
     await smokeImageUploads(browser, ${JSON.stringify(url)});
+    await smokeUploadSaves(browser, ${JSON.stringify(url)});
 
     await page.goto(editorLifecycleUrl + '?mermaid');
     const diagrams = changeEditor.locator('.tiptap-mermaid-preview > svg');

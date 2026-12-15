@@ -99,6 +99,11 @@ export type TiptapMarkType =
   | 'superscript'
   | 'subscript';
 
+export interface TiptapImageUploadState {
+  pending: number;
+  failed: number;
+}
+
 export interface TiptapImageUploadProgressEvent {
   progress: number;
 }
@@ -312,6 +317,7 @@ export interface TiptapEditorProps extends Omit<
   contentType?: TiptapEditorContentType;
   documentKey?: string | number;
   documentToolbar?: boolean;
+  saveShortcut?: boolean;
   documentName?: string;
   onSave?: TiptapDocumentSaveHandler;
   onSaveAs?: TiptapDocumentSaveHandler;
@@ -330,6 +336,7 @@ export interface TiptapEditorProps extends Omit<
   onChange?: (payload: TiptapEditorChangePayload) => void;
   onImageUpload?: TiptapImageUploadHandler;
   imageUploadLimit?: number;
+  onImageUploadStateChange?: (state: TiptapImageUploadState) => void;
   editorContentProps?: Omit<EditorContentProps, 'editor'>;
   contentClassName?: string;
   contentStyle?: CSSProperties;

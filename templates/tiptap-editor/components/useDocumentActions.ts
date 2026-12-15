@@ -1,5 +1,6 @@
 import {useEffect, useLayoutEffect, useRef, useState} from 'react';
 import type {Editor, JSONContent} from '@tiptap/core';
+import {closeHistory} from '@tiptap/pm/history';
 
 import {DocumentReadError, getDocumentFileFormat, readDocumentFile, serializeDocumentFile, type TiptapDocumentFormat} from '../documentFiles';
 import {
@@ -21,11 +22,13 @@ type DocumentNotice = 'unsupported' | 'oversized' | 'openFailed' | 'saveFailed' 
 interface DocumentActionsOptions extends Pick<TiptapEditorProps, 'documentKey' | 'documentName' | 'onSave' | 'onSaveAs'> {
   editor: Editor;
   disabled: boolean;
+  saveBlocked: boolean;
+  isSaveBlocked: () => boolean;
   untitled: string;
   openContent: (content: JSONContent) => boolean;
 }
 
-export function useDocumentActions({editor, disabled, documentKey, documentName, onSave, onSaveAs, untitled, openContent}: DocumentActionsOptions) {
+export function useDocumentActions({editor, disabled, saveBlocked, isSaveBlocked, documentKey, documentName, onSave, onSaveAs, untitled, openContent}: DocumentActionsOptions) {
   const inputRef = useRef<HTMLInputElement>(null);
   const savedDoc = useRef(editor.state.doc);
   const session = useRef(0);
@@ -55,6 +58,12 @@ export function useDocumentActions({editor, disabled, documentKey, documentName,
       setSaveForm(undefined);
     }
   }, [disabled]);
+
+  useLayoutEffect(() => {
+    if (!saveBlocked) return;
+    setSaveForm(undefined);
+    setNotice((current) => current === 'saved' || current === 'downloaded' ? undefined : current);
+  }, [saveBlocked]);
 
   useEffect(() => {
     savedDoc.current = editor.state.doc;
@@ -122,7 +131,7 @@ export function useDocumentActions({editor, disabled, documentKey, documentName,
     const next = await readDocumentFile(editor, file);
     if (!isCurrent() || !isEditable()) return;
     const candidate = {location: {fileName: file.name, format: next.format}, content: next.content};
-    if (!editor.state.doc.eq(savedDoc.current)) setOpening(candidate);
+    if (isSaveBlocked() || !editor.state.doc.eq(savedDoc.current)) setOpening(candidate);
     else acceptOpen(candidate);
   }
 
@@ -135,8 +144,11 @@ export function useDocumentActions({editor, disabled, documentKey, documentName,
   }
 
   function save(saveAs: boolean, target: FileLocation, form?: SaveForm) {
+    if (isSaveBlocked()) return;
     setSaveForm(undefined);
     void run(async (isCurrent) => {
+      // Split the undo group at the snapshot, never at asynchronous completion.
+      editor.view.dispatch(closeHistory(editor.state.tr));
       const revision = editor.state.doc;
       const handler = saveAs ? onSaveAs : onSave;
       let next = target;
@@ -178,12 +190,12 @@ export function useDocumentActions({editor, disabled, documentKey, documentName,
       const stillChanged = !editor.state.doc.eq(revision);
       setDirty(stillChanged);
       if (!handler) setLocation(next);
-      setNotice(downloaded ? 'downloaded' : stillChanged ? undefined : 'saved');
+      setNotice(stillChanged || isSaveBlocked() ? undefined : downloaded ? 'downloaded' : 'saved');
     }, 'saveFailed');
   }
 
   function requestSave(saveAs: boolean) {
-    if (!isEditable() || inFlight.current || opening || saveForm) return;
+    if (!isEditable() || inFlight.current || isSaveBlocked() || opening || saveForm) return;
     const handler = saveAs ? onSaveAs : onSave;
     if (handler || (!saveAs && location?.handle)) {
       save(saveAs, location ?? {fileName: makeDocumentFileName(name, format, untitled), format});

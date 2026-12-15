@@ -147,3 +147,65 @@ export async function smokeImageUploads(browser, url) {
   assert.match(await editor.locator('img[alt="inline.png"]').getAttribute('src'), /^data:image\/png;base64,/);
   await page.close();
 }
+
+export async function smokeUploadSaves(browser, url) {
+  const page = await browser.newPage();
+  const editor = page.locator('.ProseMirror');
+  const state = async () => JSON.parse(await page.getByTestId('upload-state').textContent());
+  const saves = () => page.getByTestId('saves').textContent();
+  const button = (name) => page.getByRole('button', {name, exact: true});
+  const fixture = new URL('editor-lifecycle.html?uploads&toolbar', url);
+  await page.addInitScript(() => {
+    window.hostSaves = 0;
+    window.addEventListener('keydown', (event) => {
+      if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 's') {
+        event.preventDefault();
+        window.hostSaves++;
+      }
+    });
+  });
+  await page.goto(fixture.href);
+  await editor.locator('p').first().click();
+  await page.locator('.tiptap-editor-file-input').setInputFiles(['A.png', 'retry.png', 'C.png'].map(image));
+  assert.deepEqual(await state(), {pending: 3, failed: 0});
+  await editor.press('Control+s');
+  assert.equal(await saves(), '[]');
+  assert.ok(await button('저장').isDisabled());
+  assert.ok(await button('다른 이름으로 저장').isDisabled());
+  await button('Finish upload').click();
+  await editor.locator('img[alt="C.png"]').waitFor();
+  assert.deepEqual(await state(), {pending: 0, failed: 1});
+  await editor.press('Meta+Shift+s');
+  assert.equal(await saves(), '[]');
+  assert.ok(await button('저장').isDisabled());
+  assert.ok(await button('다른 이름으로 저장').isDisabled());
+  await page.locator('.tiptap-editor-document-dirty').waitFor();
+  await button('다시 시도 retry.png').click();
+  await editor.locator('img[alt="retry.png"]').waitFor();
+  await button('저장').click();
+  assert.equal(await saves(), '["save"]');
+  await page.locator('.tiptap-editor-file-input').setInputFiles(image('permanent.png'));
+  await button('제외 permanent.png').waitFor();
+  assert.equal(await page.getByText('저장됨', {exact: true}).count(), 0);
+  await button('제외 permanent.png').click();
+  await editor.press('Control+Shift+s');
+  assert.equal(await saves(), '["save","save-as"]');
+  assert.deepEqual(await state(), {pending: 0, failed: 0});
+  assert.equal(await page.evaluate(() => window.hostSaves), 0);
+
+  for (const params of ['?uploads', '?uploads&toolbar&app-shortcut']) {
+    await page.goto(new URL('editor-lifecycle.html' + params, url).href);
+    await editor.press('Control+s');
+    assert.equal(await page.evaluate(() => window.hostSaves), 1);
+    assert.equal(await saves(), '[]');
+    await page.locator('.tiptap-editor-file-input').setInputFiles(image('late.png'));
+    assert.deepEqual(await state(), {pending: 1, failed: 0});
+    await button('Switch document').click();
+    assert.deepEqual(await state(), {pending: 0, failed: 0});
+    if (params.includes('toolbar')) {
+      await button('저장').click();
+      assert.equal(await saves(), '["save"]');
+    }
+  }
+  await page.close();
+}

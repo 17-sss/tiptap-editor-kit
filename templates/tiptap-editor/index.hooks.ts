@@ -338,10 +338,6 @@ export function useTiptapEditor({
     && (themeOptions?.value === undefined || (theme !== undefined && Boolean(onThemeChange)));
   const resolvedEditorState = editorState ?? emptyTiptapEditorState;
   const canOpenLink = canUseLinkHref(editor, linkInputValue);
-  const uploading = uploads.items.some(
-    (item) => item.status === 'pending' || item.status === 'uploading',
-  );
-
   const runCommand = useCallback(
     (command: (editor: Editor) => void) => {
       if (!editor || !editor.isEditable) return;
@@ -839,7 +835,8 @@ export function useTiptapEditor({
     linkInputValue,
     setLinkInputValue,
     canOpenLink,
-    uploading,
+    uploading: uploads.pending > 0,
+    saveBlocked: uploads.pending + uploads.failed > 0,
     imageUploads: uploads.items,
     markdownContentError,
     resolvedTheme,
@@ -848,6 +845,7 @@ export function useTiptapEditor({
     showThemeToggle,
     commands: {
       openDocumentContent,
+      isSaveBlocked: uploads.isSaveBlocked,
       focusEditor,
       rememberSelection,
       undo,

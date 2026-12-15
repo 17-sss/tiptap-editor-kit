@@ -17,6 +17,7 @@ export type {
   TiptapImageUploadItem,
   TiptapImageUploadProgressEvent,
   TiptapImageUploadStatus,
+  TiptapImageUploadState,
 } from './types';
 
 import {EditorContent} from '@tiptap/react';
@@ -104,6 +105,7 @@ export const TiptapEditor = forwardRef<HTMLDivElement, TiptapEditorProps>(functi
   contentType = 'html',
   documentKey,
   documentToolbar = false,
+  saveShortcut = true,
   documentName,
   onSave,
   onSaveAs,
@@ -122,6 +124,7 @@ export const TiptapEditor = forwardRef<HTMLDivElement, TiptapEditorProps>(functi
   onChange,
   onImageUpload,
   imageUploadLimit = TIPTAP_UPLOAD_LIMIT,
+  onImageUploadStateChange,
   editorContentProps,
   contentClassName,
   contentStyle,
@@ -159,6 +162,7 @@ export const TiptapEditor = forwardRef<HTMLDivElement, TiptapEditorProps>(functi
     setLinkInputValue,
     canOpenLink,
     uploading,
+    saveBlocked,
     imageUploads,
     markdownContentError,
     resolvedTheme,
@@ -180,7 +184,7 @@ export const TiptapEditor = forwardRef<HTMLDivElement, TiptapEditorProps>(functi
     onChange,
     onImageUpload,
     viewOnly,
-    imageUploads: {limit, errors: editorErrorMessages},
+    imageUploads: {limit, errors: editorErrorMessages, onImageUploadStateChange},
   });
 
   const editorCanEdit = Boolean(editor && editorEditable);
@@ -660,6 +664,9 @@ export const TiptapEditor = forwardRef<HTMLDivElement, TiptapEditorProps>(functi
           editor={editor}
           hidden={viewOnly}
           showControls={Boolean(documentToolbar)}
+          saveShortcut={saveShortcut}
+          saveBlocked={saveBlocked}
+          isSaveBlocked={commands.isSaveBlocked}
           documentKey={documentKey}
           documentName={documentName}
           disabled={!editorCanEdit || !documentToolbar}

@@ -5,7 +5,7 @@ import {fileToDataUrl, getImageUploadValidationError} from './functions';
 import {insertUploadedImage, mapImagePosition} from './imageUploadPositions';
 import type {TiptapEditorProps, TiptapImageUploadItem} from './types';
 
-export interface ImageUploadOptions {
+export interface ImageUploadOptions extends Pick<TiptapEditorProps, 'onImageUploadStateChange'> {
   limit: number;
   errors: {
     imageUploadMaxCount: string;
@@ -180,6 +180,7 @@ function createUploadQueue(editor: Editor, options: () => UploadOptions, render:
   editor.on('destroy', reset);
   return {
     add, retry, remove, reset,
+    isSaveBlocked: () => Array.from(entries.values()).some(({item}) => item.status !== 'success'),
     startPicker() { picker = editor.state.selection.to; },
     cancelPicker() { picker = undefined; },
     finishPicker(files: FileList | null) {
@@ -222,8 +223,17 @@ export function useImageUploads(editor: Editor | null, options: UploadOptions) {
 
   useLayoutEffect(reset, [reset, editor, options.documentKey]);
 
+  const pending = items.filter(({status}) => status === 'pending' || status === 'uploading').length;
+  const failed = items.filter(({status}) => status === 'error').length;
+  const observing = !!options.onImageUploadStateChange;
+  useLayoutEffect(() => {
+    current.current.onImageUploadStateChange?.({pending, failed});
+  }, [pending, failed, observing]);
+
   return {
-    items, fileInputRef, reset,
+    items, fileInputRef, reset, pending, failed,
+    // Recheck the queue for shortcuts fired before the next React commit.
+    isSaveBlocked: () => queue.current?.isSaveBlocked() ?? false,
     openImagePicker() {
       if (!editor?.isEditable) return;
       queue.current?.startPicker();

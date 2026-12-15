@@ -103,6 +103,22 @@ Markdown은 일반적인 CommonMark 문법과 표, 할 일 목록, URL 자동 �
 - 핸들러가 없으면 첫 **저장**과 매번의 **다른 이름으로 저장**에서 이름과 형식을 지정한 뒤 브라우저의 저장 위치 선택 창을 엽니다. 브라우저가 위치 선택을 지원하지 않거나 차단하면 다운로드를 직접 확인합니다. 한 번 선택한 위치는 다음 저장에서 재사용할 수 있지만, 파일을 여는 것만으로 그 파일에 대한 쓰기 권한이 생기지는 않습니다.
 - 편집기 전용 서식을 유지하며 다시 열려면 Tiptap JSON을 선택하세요. Markdown은 일부 서식을 표현하지 못합니다. HTML은 정적 MathML을 포함해 에디터와 CDN 없이 열 수 있지만 외부 이미지를 파일에 포함하지는 않습니다.
 
+진행 중이거나 실패한 이미지가 남으면 내장 저장과 다른 이름으로 저장이 차단됩니다. 실패 항목을 다시 시도하거나 제외하세요. 저장 요청은 그 시점의 문서로 실행 취소 이력을 나눕니다. 저장 응답을 기다리는 동안 추가로 입력한 내용은 미저장 상태로 남습니다.
+
+`documentToolbar`가 켜져 있으면 본문 안에서 Ctrl/Cmd+S로 저장하고 Shift를 함께 누르면 다른 이름으로 저장합니다. 이때 Ctrl/Cmd+Shift+S는 취소선보다 저장이 우선합니다. 앱이 단축키를 관리하면 `saveShortcut={false}`로 내장 단축키를 끄세요. 툴바가 꺼져 있을 때도 `onImageUploadStateChange`로 대기 및 전송 중인 수와 실패 수를 받아 앱의 저장 버튼과 단축키에 같은 조건을 적용할 수 있습니다.
+
+```tsx
+const [uploads, setUploads] = useState({pending: 0, failed: 0});
+const saveBlocked = uploads.pending > 0 || uploads.failed > 0;
+
+return (
+  <>
+    <TiptapEditor onImageUpload={upload} onImageUploadStateChange={setUploads} />
+    <button disabled={saveBlocked} onClick={saveDraft}>저장</button>
+  </>
+);
+```
+
 ### 수식과 다이어그램
 
 Markdown을 가져올 때 문장 속 수식(`$...$`, `\(...\)`)과 독립된 블록 수식(`$$...$$`, `\[...\]`)을 인식합니다. 인라인 코드와 코드 블록은 그대로 둡니다. 툴바의 **수식 삽입**으로 새 수식을 추가하고, 기존 수식을 클릭하거나 선택한 상태에서 `Enter`를 누르면 KaTeX 미리보기를 보며 수정할 수 있습니다.

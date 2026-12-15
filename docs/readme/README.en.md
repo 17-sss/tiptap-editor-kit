@@ -103,6 +103,22 @@ Enable `documentToolbar` to show **Open**, **Save**, and **Save as** after undo 
 - Without a handler, the first **Save** and each **Save as** ask for a name and format, then open the browser's destination picker when available. If the picker is unavailable or blocked, the editor asks the user to download a copy explicitly. Later saves can reuse a chosen destination. Opening a file does not grant write access to it.
 - Use Tiptap JSON to reopen a document without losing editor-specific formatting. Markdown cannot represent every rich-text feature. HTML includes static MathML and can be opened without the editor or a CDN; external images are not bundled.
 
+Save and Save as are blocked while images are pending or failed. Retry or exclude failed files to continue. Each save request starts a new undo group. Changes made while the response is pending remain unsaved.
+
+With `documentToolbar` enabled, Ctrl/Cmd+S saves while the editor is focused. Adding Shift invokes Save as and takes precedence over strikethrough. Set `saveShortcut={false}` if your app handles shortcuts. With or without the toolbar, `onImageUploadStateChange` reports queued and in-flight uploads together as `pending`, plus `failed`. Apply the same guard to your own buttons and shortcuts.
+
+```tsx
+const [uploads, setUploads] = useState({pending: 0, failed: 0});
+const saveBlocked = uploads.pending > 0 || uploads.failed > 0;
+
+return (
+  <>
+    <TiptapEditor onImageUpload={upload} onImageUploadStateChange={setUploads} />
+    <button disabled={saveBlocked} onClick={saveDraft}>Save</button>
+  </>
+);
+```
+
 ### Formulas and diagrams
 
 Markdown import supports inline math (`$...$` and `\(...\)`) and standalone blocks (`$$...$$` and `\[...\]`). Inline code and fenced code remain literal. Select **Insert formula** in the toolbar to add a formula. Click an existing formula, or select it and press `Enter`, to edit it with a KaTeX preview.

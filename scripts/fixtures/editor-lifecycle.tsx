@@ -41,6 +41,8 @@ function ReadOnlyUploadFixture() {
   const [documentKey, setDocumentKey] = useState(0);
   const [events, setEvents] = useState<string[]>([]);
   const [finish, setFinish] = useState<(() => void) | null>(null);
+  const [state, setState] = useState({pending: 0, failed: 0});
+  const [saves, setSaves] = useState<string[]>([]);
   const [mounted, setMounted] = useState(true);
   const [content, setContent] = useState('<p>여기</p><p>나중 선택</p>');
   const attempts = useRef(new Set<string>());
@@ -82,6 +84,11 @@ function ReadOnlyUploadFixture() {
       <button onClick={() => setMounted(false)}>Unmount</button>
       <button data-testid="finish" disabled={!finish} onClick={() => finish?.()}>Finish upload</button>
       {mounted && <TiptapEditor
+        documentToolbar={query.has('toolbar')}
+        saveShortcut={!query.has('app-shortcut')}
+        onImageUploadStateChange={setState}
+        onSave={() => setSaves((previous) => [...previous, 'save'])}
+        onSaveAs={() => setSaves((previous) => [...previous, 'save-as'])}
         style={{height: 530}}
         content={content}
         imageUploadLimit={Number(query.get('limit')) || undefined}
@@ -89,6 +96,8 @@ function ReadOnlyUploadFixture() {
         viewOnly={viewOnly}
         onImageUpload={query.has('base64') ? undefined : onImageUpload}
       />}
+      <output data-testid="upload-state">{JSON.stringify(state)}</output>
+      <output data-testid="saves">{JSON.stringify(saves)}</output>
       <output data-testid="upload-events">{JSON.stringify(events)}</output>
     </>
   );
