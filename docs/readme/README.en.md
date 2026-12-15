@@ -122,6 +122,10 @@ By default the editor grows with its content and the toolbar sticks to the top w
 | Code copy button | Example: `codeBlockOptions={{ typescript: { showCopyButton: false } }}`. Set this for any supported language; the button is visible by default. Missing or unrecognized languages use the `plaintext` setting. Hiding the button does not prevent copying selected text. |
 | Customize image uploads | Provide `onImageUpload` to integrate storage. Uploads are processed in order, support progress and cancellation, and use a base64 fallback without a handler. |
 
+Each selection accepts up to three images by default. For example, `<TiptapEditor imageUploadLimit={10} onImageUpload={upload} />` allows ten. The editor checks the image type and 5 MiB limit per file, processes valid files in selection order, and reports rejected or excess files individually.
+
+Images follow their original insertion points through edits. Switching to `viewOnly` in the same document lets queued uploads finish. Deleting an insertion point cancels its request with an explanation. In edit mode, retry a failed upload in place or exclude the file. Signal a permanent failure with `throw Object.assign(new Error('Unsupported format'), {retryable: false})`. Pass the third argument, an `AbortSignal`, to your transport.
+
 The Mermaid `viewOnlyMode` option was removed. Omit it for the old `interactive` behavior, or replace `preview-with-copy` with `{ preview: true }`. For the old `preview-only` behavior, hide copy only in the viewer with `{ preview: true, showCopyButton: !viewOnly }`.
 
 `TiptapEditor.css` scopes the editor and its base ProseMirror styles under `.tiptap-editor-root`. The internal editor disables Tiptap's automatic CSS injection into `document.head`. Set `injectCSS: false` on external editor instances as well if you want to avoid global injection.

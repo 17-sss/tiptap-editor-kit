@@ -5,6 +5,7 @@ interface ImageUploadStatusListProps {
   items: TiptapImageUploadItem[];
   labels: ImageUploadStatusLabels;
   onCancel: (id: string) => void;
+  onRetry?: (id: string) => void;
   onDismiss: (id: string) => void;
 }
 
@@ -16,6 +17,8 @@ export interface ImageUploadStatusLabels {
   failed: string;
   cancel: string;
   dismiss: string;
+  retry: string;
+  exclude: string;
   progress: (fileName: string) => string;
 }
 
@@ -24,6 +27,7 @@ export function ImageUploadStatusList({
   labels,
   onCancel,
   onDismiss,
+  onRetry,
 }: ImageUploadStatusListProps) {
   if (items.length === 0) return null;
 
@@ -37,7 +41,7 @@ export function ImageUploadStatusList({
       {items.map((item) => {
         const isActive = item.status === 'pending' || item.status === 'uploading';
         const statusLabel = getStatusLabel(item, labels);
-        const actionLabel = isActive ? labels.cancel : labels.dismiss;
+        const actionLabel = isActive ? labels.cancel : item.status === 'error' ? labels.exclude : labels.dismiss;
 
         return (
           <div key={item.id} className={uploadStatusItemCn} data-status={item.status}>
@@ -59,10 +63,15 @@ export function ImageUploadStatusList({
                 <span className={uploadProgressValueCn} style={{width: `${item.progress}%`}} />
               </div>
             </div>
+            {item.retryable && onRetry && (
+              <button className="tiptap-editor-upload-status-action tiptap-editor-upload-retry" type="button" aria-label={labels.retry + ' ' + item.fileName} onClick={() => onRetry(item.id)}>
+                {labels.retry}
+              </button>
+            )}
             <button
               type="button"
               className={uploadStatusActionCn}
-              aria-label={actionLabel}
+              aria-label={actionLabel + ' ' + item.fileName}
               title={actionLabel}
               onClick={() => (isActive ? onCancel(item.id) : onDismiss(item.id))}
             >

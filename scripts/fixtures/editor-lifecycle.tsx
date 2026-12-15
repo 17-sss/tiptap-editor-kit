@@ -1,4 +1,4 @@
-import {useState} from 'react';
+import {useRef, useState} from 'react';
 import {createRoot} from 'react-dom/client';
 import {useEditor} from '@tiptap/react';
 import StarterKit from '@tiptap/starter-kit';
@@ -41,21 +41,35 @@ function ReadOnlyUploadFixture() {
   const [documentKey, setDocumentKey] = useState(0);
   const [events, setEvents] = useState<string[]>([]);
   const [finish, setFinish] = useState<(() => void) | null>(null);
-  const [html, setHtml] = useState('<p>Seed</p>');
-  const onImageUpload: NonNullable<TiptapEditorProps['onImageUpload']> = (file, _report, signal) =>
-    new Promise((resolve) => {
+  const [mounted, setMounted] = useState(true);
+  const [content, setContent] = useState('<p>여기</p><p>나중 선택</p>');
+  const attempts = useRef(new Set<string>());
+  const pixel = 'data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7';
+  const onImageUpload: NonNullable<TiptapEditorProps['onImageUpload']> = (file, report, signal) =>
+    new Promise((resolve, reject) => {
       setEvents((previous) => [...previous, `start:${file.name}`]);
-      if (file.name === 'new-document.png') {
-        resolve('data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7');
+      if (file.name === 'permanent.png') {
+        reject(Object.assign(new Error('Rejected'), {retryable: false}));
         return;
       }
+      if (file.name.startsWith('retry') && !attempts.current.has(file.name)) {
+        attempts.current.add(file.name);
+        reject(new Error('Temporary'));
+        return;
+      }
+      if (!['A.png', 'late.png', 'transfer.png', 'processing.png'].includes(file.name)) {
+        resolve(pixel);
+        return;
+      }
+      if (file.name === 'transfer.png') report?.({progress: 37});
+      if (file.name === 'processing.png') report?.({progress: 100});
       signal?.addEventListener('abort', () => {
         setEvents((previous) => [...previous, `abort:${file.name}`]);
       }, {once: true});
       // This uploader deliberately returns a result even after receiving an abort signal.
       setFinish(() => () => {
         setEvents((previous) => [...previous, `finish:${file.name}`]);
-        resolve('data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7');
+        resolve(pixel);
       });
     });
 
@@ -63,16 +77,19 @@ function ReadOnlyUploadFixture() {
     <>
       <button onClick={() => setViewOnly((current) => !current)}>Toggle view-only</button>
       <button onClick={() => setDocumentKey((current) => current + 1)}>Switch document</button>
-      <button disabled={!finish} onClick={() => finish?.()}>Finish upload</button>
-      <TiptapEditor
-        content="<p>Seed</p>"
+      <input aria-label="Outside" />
+      <button onClick={() => setContent('<p>Reset</p>')}>Replace content</button>
+      <button onClick={() => setMounted(false)}>Unmount</button>
+      <button data-testid="finish" disabled={!finish} onClick={() => finish?.()}>Finish upload</button>
+      {mounted && <TiptapEditor
+        style={{height: 530}}
+        content={content}
+        imageUploadLimit={Number(query.get('limit')) || undefined}
         documentKey={documentKey}
         viewOnly={viewOnly}
-        onImageUpload={onImageUpload}
-        onChange={(change) => setHtml(change.html)}
-      />
+        onImageUpload={query.has('base64') ? undefined : onImageUpload}
+      />}
       <output data-testid="upload-events">{JSON.stringify(events)}</output>
-      <output data-testid="html-output">{html}</output>
     </>
   );
 }

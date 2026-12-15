@@ -122,6 +122,10 @@ KaTeX가 표준 모드에서 렌더링되도록 호스트 페이지에 `<!doctyp
 | 코드 복사 버튼 | 예: `codeBlockOptions={{ typescript: { showCopyButton: false } }}`. 지원 언어 키마다 지정할 수 있고 기본값은 표시입니다. 언어가 없거나 인식되지 않으면 `plaintext` 설정을 사용합니다. 버튼을 숨겨도 선택한 텍스트는 복사할 수 있습니다. |
 | 이미지 업로드 연동 | `onImageUpload`로 저장소를 연결합니다. 업로드는 순차 처리되며 진행 상태와 취소를 지원합니다. 핸들러가 없으면 base64를 사용합니다. |
 
+한 번에 이미지 3장까지 처리합니다. 예를 들어 `<TiptapEditor imageUploadLimit={10} onImageUpload={upload} />`로 10장까지 허용할 수 있습니다. 파일마다 이미지 타입과 5 MiB 제한을 검사하고, 유효한 파일부터 선택 순서대로 처리합니다. 한도 초과나 검증 실패는 파일별로 표시됩니다.
+
+업로드를 시작할 때의 위치를 추적하므로 다른 곳에서 편집해도 이미지가 그 선택을 덮어쓰지 않습니다. 같은 문서의 `viewOnly`에서는 이미 시작한 작업이 계속됩니다. 삽입 위치가 지워지면 해당 요청을 취소하고 이유를 표시합니다. 실패한 요청은 편집 모드에서 해당 파일만 다시 시도하거나 제외할 수 있습니다. 영구 오류는 `throw Object.assign(new Error('지원하지 않는 형식'), {retryable: false})`처럼 표시하세요. 업로더는 세 번째 인자로 전달된 `AbortSignal`을 전송에 연결하세요.
+
 기존 Mermaid `viewOnlyMode`는 제거되었습니다. `interactive`는 설정을 생략하고, `preview-with-copy`는 `{ preview: true }`로 바꾸세요. `preview-only`처럼 뷰어에서만 복사를 숨기려면 `{ preview: true, showCopyButton: !viewOnly }`를 사용하세요.
 
 `TiptapEditor.css`는 에디터와 기본 ProseMirror 스타일을 `.tiptap-editor-root` 아래로 제한합니다. 내부 에디터는 Tiptap이 `document.head`에 CSS를 자동 삽입하지 않도록 설정합니다. 외부 에디터를 넘길 때도 전역 삽입을 막으려면 `injectCSS: false`를 지정하세요.

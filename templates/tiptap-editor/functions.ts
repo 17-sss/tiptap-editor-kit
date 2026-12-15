@@ -194,11 +194,15 @@ interface TiptapImageUploadValidationMessages {
   maxSize: string;
 }
 
-export async function fileToDataUrl(file: File, errorMessage: string) {
+export async function fileToDataUrl(file: File, errorMessage: string, signal: AbortSignal) {
   return new Promise<string>((resolve, reject) => {
     const reader = new FileReader();
     reader.onload = () => resolve(String(reader.result ?? ''));
     reader.onerror = () => reject(new Error(errorMessage));
+    const abort = () => reader.abort();
+    reader.onabort = () => reject(signal.reason);
+    reader.onloadend = () => signal.removeEventListener('abort', abort);
+    signal.addEventListener('abort', abort, {once: true});
     reader.readAsDataURL(file);
   });
 }

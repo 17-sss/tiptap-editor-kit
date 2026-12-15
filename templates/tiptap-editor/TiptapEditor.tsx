@@ -121,6 +121,7 @@ export const TiptapEditor = forwardRef<HTMLDivElement, TiptapEditorProps>(functi
   editor: externalEditor,
   onChange,
   onImageUpload,
+  imageUploadLimit = TIPTAP_UPLOAD_LIMIT,
   editorContentProps,
   contentClassName,
   contentStyle,
@@ -135,8 +136,10 @@ export const TiptapEditor = forwardRef<HTMLDivElement, TiptapEditorProps>(functi
   const content = providedContent ?? (contentType === 'markdown' ? '' : DEFAULT_TIPTAP_CONTENT);
   const {t} = useTiptapTranslation(locale, labelOverrides);
   const densityVariables = getTiptapDensityVariables(density);
+  const limit = Number.isSafeInteger(imageUploadLimit) && imageUploadLimit > 0 ? imageUploadLimit : TIPTAP_UPLOAD_LIMIT;
   const editorErrorMessages = {
-    imageUploadMaxCount: t('errors.imageUploadMaxCount', {max: TIPTAP_UPLOAD_LIMIT}),
+    imagePositionLost: t('errors.imagePositionLost'),
+    imageUploadMaxCount: t('errors.imageUploadMaxCount', {max: limit}),
     imageFileOnly: t('errors.imageFileOnly'),
     imageMaxFileSize: t('errors.imageMaxFileSize', {
       max: TIPTAP_MAX_IMAGE_FILE_SIZE / 1024 / 1024,
@@ -157,7 +160,6 @@ export const TiptapEditor = forwardRef<HTMLDivElement, TiptapEditorProps>(functi
     canOpenLink,
     uploading,
     imageUploads,
-    uploadError,
     markdownContentError,
     resolvedTheme,
     themeName,
@@ -177,7 +179,8 @@ export const TiptapEditor = forwardRef<HTMLDivElement, TiptapEditorProps>(functi
     onThemeChange,
     onChange,
     onImageUpload,
-    errorMessages: editorErrorMessages,
+    viewOnly,
+    imageUploads: {limit, errors: editorErrorMessages},
   });
 
   const editorCanEdit = Boolean(editor && editorEditable);
@@ -216,6 +219,8 @@ export const TiptapEditor = forwardRef<HTMLDivElement, TiptapEditorProps>(functi
     failed: t('imageUpload.failed'),
     cancel: t('imageUpload.cancel'),
     dismiss: t('imageUpload.dismiss'),
+    retry: t('imageUpload.retry'),
+    exclude: t('imageUpload.exclude'),
     progress: (fileName: string) => t('imageUpload.progress', {fileName}),
   };
   const {
@@ -409,7 +414,7 @@ export const TiptapEditor = forwardRef<HTMLDivElement, TiptapEditorProps>(functi
       event.preventDefault();
       return;
     }
-    if (!commands.handleImageFiles(event.dataTransfer.files)) return;
+    if (!commands.handleImageFiles(event.dataTransfer.files, {left: event.clientX, top: event.clientY})) return;
     event.preventDefault();
   };
 
@@ -671,9 +676,9 @@ export const TiptapEditor = forwardRef<HTMLDivElement, TiptapEditorProps>(functi
         items={imageUploads}
         labels={imageUploadLabels}
         onCancel={commands.cancelImageUpload}
+        onRetry={editorCanEdit ? commands.retryImageUpload : undefined}
         onDismiss={commands.dismissImageUpload}
       />
-      {uploadError ? <p className={uploadErrorCn}>{uploadError}</p> : null}
       {markdownContentError || documentDrop.error ? (
         <p className={uploadErrorCn} role="alert">
           {t(documentDrop.error ? 'document.' + documentDrop.error : 'markdown.invalidContent')}

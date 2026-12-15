@@ -110,6 +110,8 @@ export interface TiptapImageUploadItem {
   fileName: string;
   progress: number;
   status: TiptapImageUploadStatus;
+  hasProgress?: boolean;
+  retryable?: boolean;
   error?: string;
 }
 
@@ -245,6 +247,8 @@ export interface TiptapEditorLabels {
     failed: string;
     cancel: string;
     dismiss: string;
+    retry: string;
+    exclude: string;
     progress: string;
   };
   customBlocks: {
@@ -284,6 +288,7 @@ export interface TiptapEditorLabels {
     imageMaxFileSize: string;
     imageReadFailed: string;
     imageUploadFailed: string;
+    imagePositionLost: string;
   };
 }
 
@@ -324,6 +329,7 @@ export interface TiptapEditorProps extends Omit<
   onThemeChange?: (theme: TiptapEditorTheme) => void;
   onChange?: (payload: TiptapEditorChangePayload) => void;
   onImageUpload?: TiptapImageUploadHandler;
+  imageUploadLimit?: number;
   editorContentProps?: Omit<EditorContentProps, 'editor'>;
   contentClassName?: string;
   contentStyle?: CSSProperties;

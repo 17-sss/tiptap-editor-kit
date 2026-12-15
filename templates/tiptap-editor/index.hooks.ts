@@ -17,7 +17,7 @@ import {CellSelection} from '@tiptap/pm/tables';
 import {liftTarget} from '@tiptap/pm/transform';
 import {useEditor, useEditorState, type Editor} from '@tiptap/react';
 
-import {emptyTiptapEditorState, TIPTAP_UPLOAD_LIMIT} from './constants';
+import {emptyTiptapEditorState} from './constants';
 import {ActiveTableDecoration} from './extensions/ActiveTableDecoration';
 import {AlignableImage, InlineImage} from './extensions/AlignableImage';
 import {AlignableTableView} from './extensions/AlignableTableView';
@@ -31,8 +31,6 @@ import {PasteMarkdown} from './extensions/PasteMarkdown';
 import {
   canUseLinkHref,
   deriveTiptapEditorState,
-  fileToDataUrl,
-  getImageUploadValidationError,
   getStoredTiptapEditorTheme,
   getSystemEditorTheme,
   isSafeHref,
@@ -43,6 +41,7 @@ import {
 } from './functions';
 import {tiptapEditorLowlight} from './lowlight';
 import {parseMarkdownDocument} from './markdown';
+import {useImageUploads, type ImageUploadOptions} from './useImageUploads';
 import type {
   TiptapCalloutBorderWidth,
   TiptapCodeBlockLanguage,
@@ -52,7 +51,6 @@ import type {
   TiptapEditorState,
   TiptapEditorTheme,
   TiptapHeadingLevel,
-  TiptapImageUploadItem,
   TiptapListType,
   TiptapMarkType,
   TiptapTableAction,
@@ -64,14 +62,6 @@ type TiptapSelectionRange = {from: number; to: number} & (
   | {type: 'cell'; anchorCell: number; headCell: number}
   | {type: 'text'}
 );
-
-interface TiptapEditorErrorMessages {
-  imageUploadMaxCount: string;
-  imageFileOnly: string;
-  imageMaxFileSize: string;
-  imageReadFailed: string;
-  imageUploadFailed: string;
-}
 
 function getCurrentSelectionRange(editor: Editor): TiptapSelectionRange {
   const {selection} = editor.state;
@@ -261,12 +251,8 @@ interface UseTiptapEditorProps extends Pick<
   | 'onChange'
   | 'onImageUpload'
 > {
-  errorMessages: TiptapEditorErrorMessages;
-}
-
-interface QueuedImageUpload {
-  id: string;
-  file: File;
+  imageUploads: ImageUploadOptions;
+  viewOnly: boolean;
 }
 
 export function useTiptapEditor({
@@ -282,22 +268,14 @@ export function useTiptapEditor({
   themeOptions,
   onChange,
   onImageUpload,
-  errorMessages,
+  imageUploads,
+  viewOnly,
 }: UseTiptapEditorProps) {
-  const fileInputRef = useRef<HTMLInputElement>(null);
   const isMarkdownContent = contentType === 'markdown' && typeof content === 'string';
   const lastSelectionRef = useRef<TiptapSelectionRange | null>(null);
   const lastExternalContentKeyRef = useRef(isMarkdownContent ? null : getContentSyncKey(content, contentType));
   const lastDocumentKeyRef = useRef(documentKey);
   const onChangeRef = useRef(onChange);
-  const imageUploadIdRef = useRef(0);
-  const imageUploadQueueRef = useRef<QueuedImageUpload[]>([]);
-  const imageUploadRunRef = useRef<symbol | null>(null);
-  const imageUploadControllersRef = useRef(new Map<string, AbortController>());
-  const imageUploadDismissTimersRef = useRef(new Map<string, ReturnType<typeof setTimeout>>());
-  const cancelledImageUploadIdsRef = useRef(new Set<string>());
-  const imageUploadMountedRef = useRef(true);
-
   onChangeRef.current = onChange;
 
   const internalEditor = useEditor({
@@ -322,8 +300,8 @@ export function useTiptapEditor({
   });
 
   const [linkInputValue, setLinkInputValue] = useState('');
-  const [imageUploads, setImageUploads] = useState<TiptapImageUploadItem[]>([]);
-  const [uploadError, setUploadError] = useState('');
+  const uploads = useImageUploads(editor, {...imageUploads, documentKey, onImageUpload});
+  const resetImageUploads = uploads.reset;
   const [markdownContentError, setMarkdownContentError] = useState(false);
   const [portalContainer, setPortalContainer] = useState<HTMLDivElement | null>(null);
   const [linkSelection, setLinkSelection] = useState<TiptapSelectionRange | null>(null);
@@ -360,7 +338,7 @@ export function useTiptapEditor({
     && (themeOptions?.value === undefined || (theme !== undefined && Boolean(onThemeChange)));
   const resolvedEditorState = editorState ?? emptyTiptapEditorState;
   const canOpenLink = canUseLinkHref(editor, linkInputValue);
-  const uploading = imageUploads.some(
+  const uploading = uploads.items.some(
     (item) => item.status === 'pending' || item.status === 'uploading',
   );
 
@@ -725,181 +703,6 @@ export function useTiptapEditor({
     setTheme(resolvedTheme === 'dark' ? 'light' : 'dark');
   }, [resolvedTheme, setTheme]);
 
-  const openImagePicker = useCallback(() => {
-    fileInputRef.current?.click();
-  }, []);
-
-  const updateImageUpload = useCallback(
-    (id: string, update: Partial<TiptapImageUploadItem>) => {
-      if (!imageUploadMountedRef.current) return;
-      setImageUploads((items) =>
-        items.map((item) => (item.id === id ? {...item, ...update, id: item.id} : item)),
-      );
-    },
-    [],
-  );
-
-  const dismissImageUpload = useCallback((id: string) => {
-    const timer = imageUploadDismissTimersRef.current.get(id);
-    if (timer) clearTimeout(timer);
-    imageUploadDismissTimersRef.current.delete(id);
-    if (!imageUploadMountedRef.current) return;
-    setImageUploads((items) => items.filter((item) => item.id !== id));
-  }, []);
-
-  const cancelImageUpload = useCallback(
-    (id: string) => {
-      cancelledImageUploadIdsRef.current.add(id);
-      imageUploadQueueRef.current = imageUploadQueueRef.current.filter((item) => item.id !== id);
-      const abortController = imageUploadControllersRef.current.get(id);
-      abortController?.abort();
-      if (!abortController) cancelledImageUploadIdsRef.current.delete(id);
-      dismissImageUpload(id);
-    },
-    [dismissImageUpload],
-  );
-
-  const processImageUploadQueue = useCallback(async () => {
-    if (imageUploadRunRef.current || !editor || editor.isDestroyed || !editor.isEditable) return;
-    const run = Symbol();
-    imageUploadRunRef.current = run;
-
-    while (imageUploadRunRef.current === run && imageUploadQueueRef.current.length > 0) {
-      const queuedUpload = imageUploadQueueRef.current.shift();
-      if (!queuedUpload) continue;
-
-      const {id, file} = queuedUpload;
-      if (cancelledImageUploadIdsRef.current.has(id)) {
-        cancelledImageUploadIdsRef.current.delete(id);
-        continue;
-      }
-      if (editor.isDestroyed || !editor.isEditable) {
-        dismissImageUpload(id);
-        continue;
-      }
-
-      const abortController = new AbortController();
-      imageUploadControllersRef.current.set(id, abortController);
-      updateImageUpload(id, {status: 'uploading', progress: 0, error: undefined});
-
-      try {
-        const reportUploadProgress = ({progress}: {progress: number}) => {
-          if (abortController.signal.aborted || !Number.isFinite(progress)) return;
-          updateImageUpload(id, {
-            progress: Math.min(100, Math.max(0, Math.round(progress))),
-          });
-        };
-        const src = onImageUpload
-          ? await onImageUpload(file, reportUploadProgress, abortController.signal)
-          : await fileToDataUrl(file, errorMessages.imageReadFailed);
-
-        if (
-          abortController.signal.aborted ||
-          cancelledImageUploadIdsRef.current.has(id) ||
-          editor.isDestroyed ||
-          !editor.isEditable
-        ) {
-          dismissImageUpload(id);
-          continue;
-        }
-
-        updateImageUpload(id, {status: 'success', progress: 100});
-        if (src) editor.chain().focus().setImage({src, alt: file.name}).run();
-
-        const dismissTimer = setTimeout(() => dismissImageUpload(id), 1600);
-        imageUploadDismissTimersRef.current.set(id, dismissTimer);
-      } catch (error) {
-        if (abortController.signal.aborted || cancelledImageUploadIdsRef.current.has(id)) {
-          dismissImageUpload(id);
-        } else {
-          updateImageUpload(id, {
-            status: 'error',
-            error: error instanceof Error ? error.message : errorMessages.imageUploadFailed,
-          });
-        }
-      } finally {
-        imageUploadControllersRef.current.delete(id);
-        cancelledImageUploadIdsRef.current.delete(id);
-      }
-    }
-
-    if (imageUploadRunRef.current === run) imageUploadRunRef.current = null;
-  }, [
-    dismissImageUpload,
-    editor,
-    errorMessages.imageReadFailed,
-    errorMessages.imageUploadFailed,
-    onImageUpload,
-    updateImageUpload,
-  ]);
-
-  const uploadImages = useCallback(
-    (files: FileList | File[]) => {
-      if (!editor || !editor.isEditable) return;
-      const selectedFiles = Array.from(files);
-      if (selectedFiles.length === 0) return;
-      if (selectedFiles.length > TIPTAP_UPLOAD_LIMIT) {
-        setUploadError(errorMessages.imageUploadMaxCount);
-        return;
-      }
-
-      const validationError = selectedFiles
-        .map((file) =>
-          getImageUploadValidationError(file, {
-            invalidType: errorMessages.imageFileOnly,
-            maxSize: errorMessages.imageMaxFileSize,
-          }),
-        )
-        .find(Boolean);
-      if (validationError) {
-        setUploadError(validationError);
-        return;
-      }
-
-      setUploadError('');
-      const queuedUploads = selectedFiles.map((file) => {
-        imageUploadIdRef.current += 1;
-        return {id: `image-upload-${imageUploadIdRef.current}`, file};
-      });
-      imageUploadQueueRef.current.push(...queuedUploads);
-      setImageUploads((items) => [
-        ...items,
-        ...queuedUploads.map(({id, file}) => ({
-          id,
-          fileName: file.name,
-          progress: 0,
-          status: 'pending' as const,
-        })),
-      ]);
-      void processImageUploadQueue();
-    },
-    [
-      editor,
-      errorMessages.imageFileOnly,
-      errorMessages.imageMaxFileSize,
-      errorMessages.imageUploadMaxCount,
-      processImageUploadQueue,
-    ],
-  );
-
-  const handleImageFiles = useCallback(
-    (files: FileList | File[] | null) => {
-      const selectedFiles = Array.from(files ?? []);
-      if (selectedFiles.length === 0) return false;
-      void uploadImages(selectedFiles);
-      return true;
-    },
-    [uploadImages],
-  );
-
-  const handleImageInputChange = useCallback(
-    (event: React.ChangeEvent<HTMLInputElement>) => {
-      handleImageFiles(event.currentTarget.files);
-      event.currentTarget.value = '';
-    },
-    [handleImageFiles],
-  );
-
   useEffect(
     function watchEditorSelection() {
       if (!editor) return;
@@ -973,20 +776,6 @@ export function useTiptapEditor({
     [editor],
   );
 
-  const resetImageUploads = useCallback(() => {
-    imageUploadRunRef.current = null;
-    imageUploadQueueRef.current = [];
-    imageUploadControllersRef.current.forEach((controller) => controller.abort());
-    imageUploadControllersRef.current.clear();
-    imageUploadDismissTimersRef.current.forEach((timer) => clearTimeout(timer));
-    imageUploadDismissTimersRef.current.clear();
-    cancelledImageUploadIdsRef.current.clear();
-    if (imageUploadMountedRef.current) {
-      setImageUploads([]);
-      setUploadError('');
-    }
-  }, []);
-
   const replaceDocumentContent = useCallback((target: Editor, nextContent: string | JSONContent, emitUpdate: boolean) => {
     resetImageUploads();
     lastSelectionRef.current = null;
@@ -1002,25 +791,10 @@ export function useTiptapEditor({
     return replaceDocumentContent(editor, nextContent, true);
   }, [editor, replaceDocumentContent]);
 
-  useEffect(function manageImageUploadLifecycle() {
-    imageUploadMountedRef.current = true;
-
-    return () => {
-      imageUploadMountedRef.current = false;
-      resetImageUploads();
-    };
-  }, [resetImageUploads]);
-
-  useEffect(
-    function syncEditable() {
-      editor?.setEditable(editable);
-      if (!editable) {
-        for (const {id} of imageUploadQueueRef.current) cancelImageUpload(id);
-        for (const id of imageUploadControllersRef.current.keys()) cancelImageUpload(id);
-      }
-    },
-    [cancelImageUpload, editable, editor],
-  );
+  useLayoutEffect(() => {
+    editor?.setEditable(editable);
+    if (!editable && !viewOnly) resetImageUploads();
+  }, [editable, editor, resetImageUploads, viewOnly]);
 
   useEffect(
     function syncControlledTheme() {
@@ -1059,15 +833,14 @@ export function useTiptapEditor({
   return {
     editor,
     editorState: resolvedEditorState,
-    fileInputRef,
+    fileInputRef: uploads.fileInputRef,
     portalContainer,
     setPortalContainer,
     linkInputValue,
     setLinkInputValue,
     canOpenLink,
     uploading,
-    imageUploads,
-    uploadError,
+    imageUploads: uploads.items,
     markdownContentError,
     resolvedTheme,
     themeName,
@@ -1103,11 +876,12 @@ export function useTiptapEditor({
       applyLink,
       unsetLink,
       toggleTheme,
-      openImagePicker,
-      cancelImageUpload,
-      dismissImageUpload,
-      handleImageFiles,
-      handleImageInputChange,
+      openImagePicker: uploads.openImagePicker,
+      cancelImageUpload: uploads.remove,
+      dismissImageUpload: uploads.remove,
+      retryImageUpload: uploads.retry,
+      handleImageFiles: uploads.handleImageFiles,
+      handleImageInputChange: uploads.handleImageInputChange,
     },
   };
 }
