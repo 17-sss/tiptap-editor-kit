@@ -1,0 +1,120 @@
+import assert from 'node:assert/strict';
+
+async function dragSelection(page, editor) {
+  const paragraph = editor.locator(':scope > p').first();
+  await paragraph.click({position: {x: 2, y: 10}});
+  const {left, right, y} = await paragraph.evaluate((p) => {
+    const text = p.querySelector('strong').nextSibling;
+    const range = document.createRange();
+    range.setStart(text, 1);
+    range.setEnd(text, text.length - 1);
+    const rect = range.getBoundingClientRect();
+    return {left: rect.left, right: rect.right, y: rect.y + rect.height / 2};
+  });
+  await page.mouse.move(left, y);
+  await page.mouse.down();
+  await page.mouse.move(right, y, {steps: 8});
+  await page.mouse.up();
+  await page.waitForFunction(() => getSelection()?.toString() === '선택');
+}
+
+export async function smokeSelectedBlocks(browser, url) {
+  const page = await browser.newPage({viewport: {width: 1440, height: 850}});
+  try {
+    await page.goto(new URL('markdown-editor.html', url).href);
+    const editor = page.locator('.ProseMirror');
+    const toolbar = page.getByRole('toolbar');
+    const button = (name) => toolbar.getByRole('button', {name, exact: true});
+    const quote = () => button('Blockquote').click();
+    const code = () => button('Code block').first().click();
+    const callout = async () => {
+      await button('Callout').click();
+      await page.getByLabel('Callout border width').selectOption('3px');
+      await page.keyboard.press('Escape');
+    };
+    const snapshot = () => editor.evaluate((el) => el.editor.getJSON());
+    const set = (html, from, to = from) => editor.evaluate(({editor}, [html, from, to]) => {
+      editor.commands.setContent(html);
+      editor.view.focus();
+      if (from !== undefined) editor.commands.setTextSelection({from, to});
+      return editor.getJSON();
+    }, [html, from, to]);
+    const checkUndo = async (before) => {
+      await button('Undo').click();
+      assert.deepEqual(await snapshot(), before);
+    };
+
+    const original = await set('<p><strong>앞</strong> 선택 <em>뒤</em></p>');
+    for (const [type, apply] of [
+      ['callout', callout], ['blockquote', quote], ['codeBlock', code],
+      ['codeBlock', async () => {
+        await button('Code block').last().click();
+        await page.getByRole('menuitem', {name: 'Python', exact: true}).click();
+        await editor.locator('pre code.language-python').waitFor();
+      }],
+      ['blockquote', () => page.keyboard.press('ControlOrMeta+Shift+b')],
+      ['codeBlock', () => page.keyboard.press('ControlOrMeta+Alt+c')],
+    ]) {
+      await dragSelection(page, editor);
+      await apply();
+      const {content} = await snapshot();
+      assert.deepEqual(content.map((node) => node.type), ['paragraph', type, 'paragraph']);
+      assert.deepEqual(content[0].content, [original.content[0].content[0], {type: 'text', text: ' '}]);
+      assert.deepEqual(content[2].content, [{type: 'text', text: ' '}, original.content[0].content[2]]);
+      const inner = type === 'codeBlock' ? content[1] : content[1].content[0];
+      assert.deepEqual(inner.content, [{type: 'text', text: '선택'}]);
+      await checkUndo(original);
+    }
+
+    for (const [from, to] of [[3, 3], [1, 7]]) {
+      const before = await set('<p>앞 선택 뒤</p>', from, to);
+      await quote();
+      assert.deepEqual((await snapshot()).content[0].content, before.content);
+      await checkUndo(before);
+    }
+    for (const [from, to, expected] of [
+      [21, 8, '<p>before </p><blockquote><p>first</p><p>second</p></blockquote><p> after</p>'],
+      [8, 15, '<p>before </p><blockquote><p>first</p></blockquote><p>second after</p>'],
+      [13, 21, '<p>before first</p><blockquote><p>second</p></blockquote><p> after</p>'],
+    ]) {
+      const before = await set('<p>before first</p><p>second after</p>', from, to);
+      await quote();
+      assert.equal(await editor.evaluate((el) => el.editor.getHTML()), expected);
+      await checkUndo(before);
+    }
+
+    const heading = await set('<h5>앞 <u>선택</u> 뒤</h5>', 3, 5);
+    await quote();
+    assert.equal(await editor.evaluate((el) => el.editor.getHTML()),
+      '<h5>앞 </h5><blockquote><h5><u>선택</u></h5></blockquote><h5> 뒤</h5><p></p>');
+    await checkUndo(heading);
+
+    const image = await set('<p>a x<img data-tiptap-inline-image src="data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7" alt="test">y b</p>', 3, 6);
+    assert.equal(image.content[0].content[1].type, 'inlineImage');
+    await code();
+    assert.deepEqual(await snapshot(), image);
+
+    // Splitting would leave the first list item without its required paragraph.
+    const list = await set('<ul><li><p>first item</p></li></ul>', 3, 8);
+    await quote();
+    assert.deepEqual(await snapshot(), list);
+
+    for (const html of [
+      '<ul><li><p>first</p></li><li><p>second</p></li></ul>',
+      '<table><tr><td><p>first</p></td><td><p>second</p></td></tr></table>',
+    ]) {
+      const before = await set(html);
+      await editor.evaluate(({editor}) => {
+        const positions = [];
+        editor.state.doc.descendants((node, pos) => { if (node.isText) positions.push(pos + 2); });
+        editor.commands.setTextSelection({from: positions[0], to: positions[1]});
+      });
+      for (const apply of [quote, callout, code]) {
+        await apply();
+        assert.deepEqual(await snapshot(), before);
+      }
+    }
+  } finally {
+    await page.close();
+  }
+}

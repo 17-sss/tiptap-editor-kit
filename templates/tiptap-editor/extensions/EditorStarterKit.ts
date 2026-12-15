@@ -1,6 +1,7 @@
 import {encodeHtmlEntities, type JSONContent, type MarkdownRendererHelpers, type RenderContext} from '@tiptap/core';
 import {StarterKit} from '@tiptap/starter-kit';
 
+import {applySelectedBlock} from '../selectedBlock';
 import {parseListItem, parseOrderedList, renderList} from './MarkdownLists';
 
 function renderStandaloneInlineImage(node: JSONContent) {
@@ -21,6 +22,14 @@ export const EditorStarterKit = StarterKit.extend({
     return (this.parent?.() ?? []).map((extension) => {
       // Markdown allows a code span inside a link or another inline mark.
       if (extension.name === 'code') return extension.extend({excludes: ''});
+      if (extension.name === 'blockquote') return extension.extend({
+        addKeyboardShortcuts() {
+          return {
+            ...this.parent?.(),
+            'Mod-Shift-b': () => this.editor.commands.command(applySelectedBlock('blockquote')),
+          };
+        },
+      });
       if (extension.name === 'heading') return extension.extend({
         renderMarkdown: (node, helpers) => `${'#'.repeat(Number(node.attrs?.level ?? 1))}${node.content?.length ? ` ${helpers.renderChildren(node.content)}` : ''}`,
       });

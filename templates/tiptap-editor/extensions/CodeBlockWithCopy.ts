@@ -5,6 +5,7 @@ import {ReactNodeViewRenderer} from '@tiptap/react';
 
 import {CodeBlockNodeView} from '../components/CodeBlockNodeView';
 import {decodeMarkdownEntities} from '../markdown';
+import {applySelectedBlock} from '../selectedBlock';
 
 interface CodeBlockTextRange {
   from: number;
@@ -71,6 +72,7 @@ export const CodeBlockWithCopy = CodeBlockLowlight.extend({
 
     return {
       ...parentShortcuts,
+      'Mod-Alt-c': () => this.editor.commands.command(applySelectedBlock('codeBlock')),
       'Mod-a': () => {
         const range = getCurrentCodeBlockTextRange(this.editor);
         if (!range) return false;

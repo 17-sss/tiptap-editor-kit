@@ -41,6 +41,7 @@ import {
 } from './functions';
 import {tiptapEditorLowlight} from './lowlight';
 import {parseMarkdownDocument} from './markdown';
+import {applySelectedBlock} from './selectedBlock';
 import {useImageUploads, type ImageUploadOptions} from './useImageUploads';
 import type {
   TiptapCalloutBorderWidth,
@@ -398,13 +399,13 @@ export function useTiptapEditor({
 
   const toggleBlockquote = useCallback(() => {
     runCommand((editor) =>
-      restoreEditorSelection(editor, lastSelectionRef.current).toggleBlockquote().run(),
+      restoreEditorSelection(editor, lastSelectionRef.current).command(applySelectedBlock('blockquote')).run(),
     );
   }, [runCommand]);
 
   const toggleCodeBlock = useCallback(() => {
     runCommand((editor) =>
-      restoreEditorSelection(editor, lastSelectionRef.current).toggleCodeBlock().run(),
+      restoreEditorSelection(editor, lastSelectionRef.current).command(applySelectedBlock('codeBlock')).run(),
     );
   }, [runCommand]);
 
@@ -420,7 +421,7 @@ export function useTiptapEditor({
           return;
         }
 
-        command.setCodeBlock(attributes).run();
+        command.command(applySelectedBlock('codeBlock', attributes)).run();
       });
     },
     [runCommand],
@@ -433,66 +434,16 @@ export function useTiptapEditor({
   }, [runCommand]);
 
   const toggleCustomBlock = useCallback(
-    (type: TiptapCustomBlockType) => {
-      runCommand((editor) => {
-        const command = restoreEditorSelection(editor, lastSelectionRef.current);
-
-        if (editor.isActive(type)) {
-          command.lift(type).run();
-          return;
-        }
-
-        command.wrapIn(type).run();
-      });
-    },
+    (type: TiptapCustomBlockType) => runCommand((editor) =>
+      restoreEditorSelection(editor, lastSelectionRef.current).command(applySelectedBlock(type)).run(),
+    ),
     [runCommand],
   );
 
-  const setCalloutBorderColor = useCallback(
-    (borderColor: string) => {
-      runCommand((editor) => {
-        const command = restoreEditorSelection(editor, lastSelectionRef.current);
-
-        if (editor.isActive('callout')) {
-          command.updateAttributes('callout', {borderColor}).run();
-          return;
-        }
-
-        command.wrapIn('callout', {borderColor}).run();
-      });
-    },
-    [runCommand],
-  );
-
-  const setCalloutBorderWidth = useCallback(
-    (borderWidth: TiptapCalloutBorderWidth) => {
-      runCommand((editor) => {
-        const command = restoreEditorSelection(editor, lastSelectionRef.current);
-
-        if (editor.isActive('callout')) {
-          command.updateAttributes('callout', {borderWidth}).run();
-          return;
-        }
-
-        command.wrapIn('callout', {borderWidth}).run();
-      });
-    },
-    [runCommand],
-  );
-
-  const setCalloutBackgroundColor = useCallback(
-    (backgroundColor: string) => {
-      runCommand((editor) => {
-        const command = restoreEditorSelection(editor, lastSelectionRef.current);
-
-        if (editor.isActive('callout')) {
-          command.updateAttributes('callout', {backgroundColor}).run();
-          return;
-        }
-
-        command.wrapIn('callout', {backgroundColor}).run();
-      });
-    },
+  const applyCalloutStyle = useCallback(
+    (attributes: Record<string, string>) => runCommand((editor) =>
+      restoreEditorSelection(editor, lastSelectionRef.current).command(applySelectedBlock('callout', attributes)).run(),
+    ),
     [runCommand],
   );
 
@@ -858,9 +809,9 @@ export function useTiptapEditor({
       setCodeBlockLanguage,
       insertHorizontalRule,
       toggleCustomBlock,
-      setCalloutBorderColor,
-      setCalloutBorderWidth,
-      setCalloutBackgroundColor,
+      setCalloutBorderColor: (borderColor: string) => applyCalloutStyle({borderColor}),
+      setCalloutBorderWidth: (borderWidth: TiptapCalloutBorderWidth) => applyCalloutStyle({borderWidth}),
+      setCalloutBackgroundColor: (backgroundColor: string) => applyCalloutStyle({backgroundColor}),
       unsetCallout,
       runTableAction,
       toggleMark,
