@@ -50,6 +50,25 @@ function needsInlineHtml(node: JSONContent, previous?: JSONContent, next?: JSONC
   return false;
 }
 
+function hasAmbiguousDelimiters(nodes: JSONContent[], start: number, end: number) {
+  if (end - start < 3) return false;
+  // Crossing marks have no single outer wrapper. Closing and reopening the
+  // inner mark moves any spaces at the overlap outside its formatting.
+  let outer = nodes[start].marks ?? [];
+  let combinedEmphasis = false;
+  for (let i = start; i < end; i++) {
+    const marks = nodes[i].marks ?? [];
+    outer = outer.filter(({type}) => marks.some((mark) => mark.type === type));
+    if (!outer.length) return true;
+    // Repeated bold + italic runs can render as ***a*b*c***.
+    if (marks.some(({type}) => type === 'bold') && marks.some(({type}) => type === 'italic')) {
+      if (combinedEmphasis) return true;
+      combinedEmphasis = true;
+    }
+  }
+  return false;
+}
+
 // Splitting a continuous mark at an HTML island would move its edge spaces outside.
 export function inlineHtmlRanges(nodes: JSONContent[]) {
   const ranges = new Map<number, number>();
@@ -61,7 +80,7 @@ export function inlineHtmlRanges(nodes: JSONContent[]) {
       preserve ||= needsInlineHtml(nodes[end], nodes[end - 1], nodes[end + 1]);
       end++;
     }
-    if (preserve) ranges.set(start, end);
+    if (preserve || hasAmbiguousDelimiters(nodes, start, end)) ranges.set(start, end);
     start = end;
   }
   return ranges;
