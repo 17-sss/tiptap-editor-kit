@@ -50,6 +50,9 @@ function MarkdownFixture() {
       setContent(data[echo] ?? '');
       setContentType(echo === 'markdown' ? 'markdown' : 'html');
     }
+    if (echo === 'json-reordered') setContent({content: data.json.content, type: 'doc'});
+    if (echo === 'json-defaults') setContent(JSON.parse(JSON.stringify(data.json, (key, value) =>
+      key === 'textAlign' && value === null ? undefined : value)));
   }
 
   return (

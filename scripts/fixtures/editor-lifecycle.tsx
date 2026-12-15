@@ -37,6 +37,17 @@ function ExternalEditor({onChange}: Pick<TiptapEditorProps, 'onChange'>) {
   );
 }
 
+function uploadDocument(textAlign?: string | null) {
+  return {
+    type: 'doc',
+    content: ['여기', '나중 선택'].map((text) => ({
+      type: 'paragraph',
+      ...(textAlign === undefined ? {} : {attrs: {textAlign}}),
+      content: [{type: 'text', text}],
+    })),
+  };
+}
+
 function ReadOnlyUploadFixture() {
   const [viewOnly, setViewOnly] = useState(false);
   const [editable, setEditable] = useState(true);
@@ -48,10 +59,16 @@ function ReadOnlyUploadFixture() {
   const [mounted, setMounted] = useState(true);
   const echoMarkdown = query.has('echo-markdown');
   const echo = query.get('echo');
-  const [content, setContent] = useState<TiptapEditorProps['content']>(echoMarkdown ? '여기\n\n나중 선택' : '<p>여기</p><p>나중 선택</p>');
+  const [content, setContent] = useState<TiptapEditorProps['content']>(() =>
+    query.has('json-seed') ? uploadDocument() : echoMarkdown ? '여기\n\n나중 선택' : '<p>여기</p><p>나중 선택</p>');
   const onChange = (change: TiptapEditorChangePayload) => {
     if (echoMarkdown) setContent(change.editor.getMarkdown());
     if (echo === 'html' || echo === 'json') setContent(change[echo]);
+    if (echo === 'json-reordered') setContent({content: change.json.content, type: 'doc'});
+    if (echo === 'json-defaults') {
+      setContent({...change.json, content: change.json.content?.map((node) =>
+        node.type === 'paragraph' && node.attrs?.textAlign === null ? {type: node.type, content: node.content} : node)});
+    }
   };
   const attempts = useRef(new Set<string>());
   const pixel = 'data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7';
@@ -90,6 +107,10 @@ function ReadOnlyUploadFixture() {
       <button onClick={() => setDocumentKey((current) => current + 1)}>Switch document</button>
       <input aria-label="Outside" />
       <button onClick={() => setContent('<p>Reset</p>')}>Replace content</button>
+      {query.has('json-seed') && <>
+        <button onClick={() => setContent(uploadDocument(null))}>Refresh content</button>
+        <button onClick={() => setContent(uploadDocument('right'))}>Align content</button>
+      </>}
       <button onClick={() => setMounted(false)}>Unmount</button>
       <button data-testid="finish" disabled={!finish} onClick={() => finish?.()}>Finish upload</button>
       {mounted && <TiptapEditor

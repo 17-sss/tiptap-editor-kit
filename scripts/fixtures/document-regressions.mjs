@@ -520,12 +520,12 @@ export async function saveDuringComposition(page, fixture) {
 
 export async function savedContentEcho(page, fixture) {
   const editor = page.locator('.ProseMirror');
-  for (const format of ['markdown', 'html', 'json']) {
+  for (const format of ['markdown', 'html', 'json', 'json-reordered', 'json-defaults']) {
     await page.goto(fixture + '?files&host=defer&echo=' + format);
     await editor.locator('p').click();
     await page.keyboard.press('End');
     await page.keyboard.type('A');
-    await page.keyboard.press(format === 'json' ? 'Control+Shift+s' : 'Control+s');
+    await page.keyboard.press(format === 'json' || format === 'json-defaults' ? 'Control+Shift+s' : 'Control+s');
     await page.locator('.tiptap-editor-document-controls[aria-busy=true]').waitFor();
     await page.keyboard.type('B');
     await page.evaluate(() => window.dispatchEvent(new Event('test-finish-save')));

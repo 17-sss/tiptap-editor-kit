@@ -12,6 +12,7 @@ import {Color, TextStyle} from '@tiptap/extension-text-style';
 import {Typography} from '@tiptap/extension-typography';
 import {Selection} from '@tiptap/extensions';
 import {history} from '@tiptap/pm/history';
+import type {Node as ProseMirrorNode} from '@tiptap/pm/model';
 import {NodeSelection} from '@tiptap/pm/state';
 import {CellSelection, columnResizing, columnResizingPluginKey} from '@tiptap/pm/tables';
 import {liftTarget} from '@tiptap/pm/transform';
@@ -47,10 +48,10 @@ import {parseMarkdownDocument} from './markdown';
 import {applySelectedBlock} from './selectedBlock';
 import {useImageUploads, type ImageUploadOptions} from './useImageUploads';
 import type {
+  DocumentSaveSnapshot,
   TiptapCalloutBorderWidth,
   TiptapCodeBlockLanguage,
   TiptapCustomBlockType,
-  TiptapDocumentSaveData,
   TiptapEditorContentType,
   TiptapEditorProps,
   TiptapEditorState,
@@ -138,10 +139,9 @@ function liftActiveNode(editor: Editor, nodeName: string) {
   return true;
 }
 
-function getContentSyncKey(content: TiptapEditorProps['content'], contentType: TiptapEditorContentType = 'html') {
-  const value = normalizeTiptapContent(content);
-  return JSON.stringify([typeof value === 'string' ? contentType : 'json', value]);
-}
+type ExternalContent =
+  | {type: TiptapEditorContentType; source: string}
+  | {type: 'json'; doc: ProseMirrorNode};
 
 // React uses the server snapshot for hydration, but skips it for client-only mounts.
 const subscribeToHydration = () => () => {};
@@ -285,9 +285,11 @@ export function useTiptapEditor({
 }: UseTiptapEditorProps) {
   const isMarkdownContent = contentType === 'markdown' && typeof content === 'string';
   const lastSelectionRef = useRef<TiptapSelectionRange | null>(null);
-  const lastExternalContentKeyRef = useRef(isMarkdownContent ? null : getContentSyncKey(content, contentType));
+  const lastExternalContent = useRef<ExternalContent | null>(
+    isMarkdownContent || typeof content === 'object' ? null : {type: contentType, source: content ?? ''},
+  );
   const lastDocumentKeyRef = useRef(documentKey);
-  const saveSnapshot = useRef<TiptapDocumentSaveData | null>(null);
+  const saveSnapshot = useRef<DocumentSaveSnapshot | null>(null);
   const onChangeRef = useRef(onChange);
   onChangeRef.current = onChange;
 
@@ -734,7 +736,7 @@ export function useTiptapEditor({
     [editor],
   );
 
-  const replaceDocumentContent = useCallback((target: Editor, nextContent: string | JSONContent, emitUpdate: boolean) => {
+  const replaceDocumentContent = useCallback((target: Editor, nextContent: string | JSONContent | ProseMirrorNode, emitUpdate: boolean) => {
     saveSnapshot.current = null;
     resetImageUploads();
     lastSelectionRef.current = null;
@@ -782,42 +784,49 @@ export function useTiptapEditor({
 
       const documentChanged = lastDocumentKeyRef.current !== documentKey;
       lastDocumentKeyRef.current = documentKey;
-      const nextContentKey = getContentSyncKey(content, contentType);
-      if (!documentChanged && (content === undefined || lastExternalContentKeyRef.current === nextContentKey)) return;
+      if (!documentChanged && content === undefined) return;
 
-      lastExternalContentKeyRef.current = nextContentKey;
+      const previous = documentChanged ? null : lastExternalContent.current;
+      const saved = documentChanged ? null : saveSnapshot.current;
+      const {doc, schema} = internalEditor.state;
+      const source = normalizeTiptapContent(content);
+      let nextContent: string | ProseMirrorNode;
       setMarkdownContentError(false);
-      const saved = saveSnapshot.current;
-      if (!documentChanged && saved) {
-        const echo = typeof content === 'string'
-          ? content === saved[contentType]
-          : getContentSyncKey(saved.json) === nextContentKey;
-        if (echo) return;
-      }
-      let nextContent = normalizeTiptapContent(content);
-      if (isMarkdownContent && typeof nextContent === 'string') {
-        if (!documentChanged && isCurrentMarkdown(internalEditor, nextContent)) return;
+      if (typeof source === 'string') {
+        if (previous?.type === contentType && previous.source === source) return;
+        lastExternalContent.current = {type: contentType, source};
+        if (saved?.[contentType] === source) return;
+        nextContent = source;
+        if (isMarkdownContent) {
+          if (!documentChanged && isCurrentMarkdown(internalEditor, source)) return;
+          try {
+            nextContent = schema.nodeFromJSON(parseMarkdownDocument(internalEditor, source));
+          } catch {
+            setMarkdownContentError(true);
+            return;
+          }
+        }
+      } else {
+        // JSON key order and omitted schema defaults are not document changes.
         try {
-          nextContent = parseMarkdownDocument(internalEditor, nextContent);
+          nextContent = schema.nodeFromJSON(source);
         } catch {
-          setMarkdownContentError(true);
+          lastExternalContent.current = null;
+          replaceDocumentContent(internalEditor, source, false);
           return;
         }
+        if (previous?.type === 'json' && previous.doc.eq(nextContent)) return;
+        lastExternalContent.current = {type: 'json', doc: nextContent};
+        if (saved?.doc.eq(nextContent)) return;
       }
       if (!documentChanged) {
         // onChange omits the typing paragraph. A host reading directly from
         // the live editor can still send it back with the rest of the document.
-        const {doc, schema} = internalEditor.state;
         const exported = documentForExport(doc);
         if (typeof nextContent === 'string') {
           if (getHTMLFromFragment(exported.content, schema) === nextContent ||
               (exported !== doc && internalEditor.getHTML() === nextContent)) return;
-        } else if (isMarkdownContent) {
-          // The Markdown parser can omit default attributes (e.g. textAlign: null).
-          const parsed = schema.nodeFromJSON(nextContent);
-          if (exported.eq(parsed) || doc.eq(parsed)) return;
-        } else if (getContentSyncKey(exported.toJSON()) === nextContentKey ||
-            (exported !== doc && getContentSyncKey(doc.toJSON()) === nextContentKey)) return;
+        } else if (exported.eq(nextContent) || (exported !== doc && doc.eq(nextContent))) return;
       }
 
       replaceDocumentContent(internalEditor, nextContent, false);

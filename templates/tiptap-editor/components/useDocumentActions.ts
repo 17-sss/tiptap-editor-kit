@@ -13,7 +13,7 @@ import {
   type DocumentSaveHandle,
 } from '../documentLocalFiles';
 import {documentForExport, hasContentChange} from '../extensions/EditorTrailingNode';
-import type {TiptapDocumentSaveData, TiptapEditorProps} from '../types';
+import type {DocumentSaveSnapshot, TiptapEditorProps} from '../types';
 
 type FileLocation = {fileName: string; format: TiptapDocumentFormat; handle?: DocumentSaveHandle};
 type SaveForm = {fileStem: string; format: TiptapDocumentFormat; saveAs: boolean};
@@ -22,7 +22,7 @@ type DocumentNotice = 'unsupported' | 'oversized' | 'openFailed' | 'saveFailed' 
 
 export interface DocumentActionsOptions extends Pick<TiptapEditorProps, 'documentKey' | 'documentName' | 'onSave' | 'onSaveAs'> {
   editor: Editor;
-  saveSnapshot: {current: TiptapDocumentSaveData | null};
+  saveSnapshot: {current: DocumentSaveSnapshot | null};
   disabled: boolean;
   saveBlocked: boolean;
   isSaveBlocked: () => boolean;
@@ -167,14 +167,15 @@ export function useDocumentActions({editor, disabled, saveBlocked, isSaveBlocked
       let next = target;
       let downloaded = false;
       if (handler) {
+        const doc = documentForExport(revision);
         const data = {
           fileName: target.fileName,
           format: target.format,
           markdown: editor.markdown ? serializeDocumentFile(editor, 'markdown', target.fileName) : null,
           html: serializeDocumentFile(editor, 'html', target.fileName),
-          json: documentForExport(revision).toJSON(),
+          json: doc.toJSON(),
         };
-        saveSnapshot.current = data;
+        saveSnapshot.current = {doc, html: data.html, markdown: data.markdown};
         await handler(data);
       } else {
         const source = serializeDocumentFile(editor, target.format, target.fileName);

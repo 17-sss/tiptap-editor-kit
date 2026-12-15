@@ -32,6 +32,10 @@ export interface TiptapDocumentSaveData {
 
 export type TiptapDocumentSaveHandler = (data: TiptapDocumentSaveData) => void | Promise<void>;
 
+export interface DocumentSaveSnapshot extends Pick<TiptapDocumentSaveData, 'html' | 'markdown'> {
+  doc: Editor['state']['doc'];
+}
+
 export interface TiptapDensityScale {
   fontScale?: number;
   spacingScale?: number;

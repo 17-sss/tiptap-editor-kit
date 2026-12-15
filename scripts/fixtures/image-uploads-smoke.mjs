@@ -272,7 +272,50 @@ export async function smokeUploadSaves(browser, url) {
   await button('Switch document').click();
   assert.equal(await editor.evaluate(({editor}) => editor.can().undo()), false);
 
-  for (const format of ['html', 'json']) {
+  for (const format of ['json-reordered', 'json-defaults']) {
+    await page.goto(fixture.href + '&echo=' + format);
+    await editor.locator('p').first().click();
+    await page.keyboard.press('End');
+    await input.setInputFiles(image('late.png'));
+    await page.keyboard.type('Z');
+    assert.deepEqual(await state(), {pending: 1, failed: 0}, format);
+    assert.equal(await editor.evaluate(({editor}) => editor.state.selection.from), 4, format);
+    await editor.press('Control+z');
+    assert.deepEqual(await blocks(editor), ['여기', '나중 선택']);
+    await editor.press('Control+Shift+z');
+    assert.deepEqual(await blocks(editor), ['여기Z', '나중 선택']);
+    await button('Finish upload').click();
+    await editor.locator('img[alt="late.png"]').waitFor();
+    // The upload started before the newly typed Z at the same position.
+    assert.deepEqual(await blocks(editor), ['여기', 'late.png', 'Z', '나중 선택']);
+    await editor.press('Control+z');
+    assert.deepEqual(await blocks(editor), ['여기Z', '나중 선택']);
+    await input.setInputFiles(image('A.png'));
+    await button('Switch document').click();
+    assert.deepEqual(await state(), {pending: 0, failed: 0});
+    assert.equal(await editor.evaluate(({editor}) => editor.can().undo() || editor.can().redo()), false);
+  }
+
+  // Re-rendering the original prop must not overwrite newer, local edits.
+  await page.goto(fixture.href + '&json-seed');
+  await editor.locator('p').first().click();
+  await page.keyboard.press('End');
+  await page.keyboard.type('Z');
+  await input.setInputFiles(image('late.png'));
+  await button('Refresh content').click();
+  assert.deepEqual(await blocks(editor), ['여기Z', '나중 선택']);
+  assert.deepEqual(await state(), {pending: 1, failed: 0});
+  await editor.press('Control+z');
+  assert.deepEqual(await blocks(editor), ['여기', '나중 선택']);
+  assert.ok(await editor.evaluate(({editor}) => editor.can().redo()));
+  await button('Align content').click();
+  assert.equal(await editor.evaluate(({editor}) => editor.state.doc.firstChild.attrs.textAlign), 'right');
+  assert.equal(await editor.evaluate(({editor}) => editor.can().undo() || editor.can().redo()), false);
+  assert.deepEqual(await state(), {pending: 0, failed: 0});
+  await button('Finish upload').click();
+  assert.deepEqual(await blocks(editor), ['여기', '나중 선택']);
+
+  for (const format of ['html', 'json', 'json-defaults']) {
     // The reflected snapshot omits the caption placeholder. Preserve the
     // pending retry and history in the live document that still contains it.
     await page.goto(fixture.href + '&echo=' + format);

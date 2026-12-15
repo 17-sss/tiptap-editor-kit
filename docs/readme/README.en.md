@@ -84,7 +84,9 @@ Imported heading IDs survive Markdown, JSON and HTML export. Links such as `[Con
 <TiptapEditor contentType="markdown" content={'# Notes\n\n**Draft**'} />
 ```
 
-When the same internal editor is reused for different records, pass a stable `documentKey` such as the record ID. Switching keys clears history and cancels pending image uploads. Echoing the current HTML, JSON or `editor.getMarkdown()` back as `content` preserves the selection, history and uploads. Use `contentType="markdown"` for Markdown strings. Returning the original snapshot through `content` from a save callback preserves edits made during the save. If you provide an external `editor` instance, manage its document lifecycle separately.
+When the same internal editor is reused for different records, pass a stable `documentKey` such as the record ID. Switching keys clears history and cancels pending image uploads. If you provide an external `editor` instance, manage its document lifecycle separately.
+
+Echoing the current HTML, JSON or `editor.getMarkdown()` back as `content` preserves the selection, history and uploads. Use `contentType="markdown"` for Markdown strings. Returning the original snapshot through `content` from a save callback preserves edits made during the save. JSON key order and omitted defaults such as `textAlign: null` can vary as long as the editor schema reads the same document.
 
 ### Save locally or in your app
 
