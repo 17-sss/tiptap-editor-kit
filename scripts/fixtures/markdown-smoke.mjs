@@ -257,6 +257,30 @@ async function checkPasteAndReopen(page, editor, fixture) {
 
   assert.equal(await page.getByRole('button', {name: 'Paste Markdown'}).count(), 0);
 
+  // There may be no heading, list or inline mark for the paste detector.
+  for (const html of [
+    '<p style="text-align: center">가운데</p>',
+    '<p style="text-align: right"></p>',
+    '<p>앞</p><p></p><p></p><p>뒤</p>',
+    '<p></p><p></p><p></p>',
+    '<p>&nbsp;</p>',
+  ]) {
+    const {source, expected} = await editor.evaluate(({editor}, input) => {
+      editor.commands.setContent(input);
+      return {source: editor.getMarkdown(), expected: editor.getHTML()};
+    }, html);
+    await newDocument();
+    await copyMarkdown(page, source);
+    await editor.focus();
+    await page.keyboard.press('ControlOrMeta+v');
+    const verify = () => page.waitForFunction((html) =>
+      document.querySelector('.ProseMirror')?.editor.getHTML() === html, expected, {timeout: 5000});
+    await verify();
+    await newDocument();
+    assert.equal(await dropFiles(editor.locator('p').first(), [{name: 'paragraphs.md', source}]), true);
+    await verify();
+  }
+
   for (const [fragment, expected] of [
     ['[docs][guide]\n\n[guide]: /guide', '<a'],
     ['First line  \nsecond line', 'First line<br>second line'],

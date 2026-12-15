@@ -7,8 +7,8 @@ export function insertDocumentBlocks(editor: Editor, blocks: JSONContent[] | und
   if (!blocks?.length || $from.parent.type.spec.code) return false;
 
   const [block] = blocks;
-  // A standalone paragraph wraps inline marks even when inserted mid-sentence.
-  const content = blocks.length === 1 && block.type === 'paragraph' &&
+  // Only unwrap inline content. A paragraph's alignment belongs to its block.
+  const content = blocks.length === 1 && block.type === 'paragraph' && !block.attrs?.textAlign &&
     $from.parent.inlineContent && $from.sameParent($to) ? block.content : blocks;
   if (!content?.length) return false;
   if (position === undefined) return editor.commands.insertContent(content);

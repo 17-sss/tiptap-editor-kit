@@ -14,6 +14,8 @@ export const markdownInlineHtmlStart = '<samp data-tiptap-markdown-inline>';
 export const markdownInlineHtmlEnd = '</samp>';
 // Only compact blocks emitted by this editor use the whitespace-preserving HTML parser.
 export const markdownBlockHtml = /^<(?:p|h[1-6]|table|img) data-tiptap-markdown-block(?=[ >])[^\r\n]*>(?=\r?\n|$)/;
+const preservedBlockLine = new RegExp(markdownBlockHtml.source, 'm');
+const encodedWhitespaceLine = /^(?:&#(?:9|32|160);)+\r?$/m;
 const markdownEntity = /&(?:[a-z][a-z\d]{1,31}|#\d{1,7}|#x[\da-f]{1,6});/i;
 const markdownEntities = new RegExp(markdownEntity, 'gi');
 const leadingMarkdownEntity = new RegExp(`^${markdownEntity.source}`, 'i');
@@ -198,6 +200,8 @@ export function serializeMarkdownDocument(editor: Editor) {
 }
 
 export function hasMarkdownFormatting(document: JSONContent, source: string) {
+  // An exported empty block or whitespace-only line has no marks in the parsed document.
+  if (preservedBlockLine.test(source) || encodedWhitespaceLine.test(source)) return true;
   const explicitLink = markdownLink.test(source);
   function hasFormatting(node: JSONContent): boolean {
     switch (node.type) {
