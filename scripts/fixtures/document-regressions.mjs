@@ -347,6 +347,31 @@ export async function saveHistory(page, fixture) {
   assert.equal(await editor.evaluate((el) => el.editor.can().undo()), false);
 }
 
+export async function savedContentEcho(page, fixture) {
+  const editor = page.locator('.ProseMirror');
+  for (const format of ['markdown', 'html', 'json']) {
+    await page.goto(fixture + '?files&host=defer&echo=' + format);
+    await editor.locator('p').click();
+    await page.keyboard.press('End');
+    await page.keyboard.type('A');
+    await page.keyboard.press(format === 'json' ? 'Control+Shift+s' : 'Control+s');
+    await page.locator('.tiptap-editor-document-controls[aria-busy=true]').waitFor();
+    await page.keyboard.type('B');
+    await page.evaluate(() => window.dispatchEvent(new Event('test-finish-save')));
+    await page.locator('.tiptap-editor-document-controls[aria-busy=false]').waitFor();
+    assert.equal(await editor.innerText(), 'Existing contentAB', format);
+    assert.equal(await page.locator('.tiptap-editor-document-dirty').count(), 1);
+    await editor.press('Control+z');
+    assert.equal(await editor.innerText(), 'Existing contentA');
+    assert.equal(await page.locator('.tiptap-editor-document-dirty').count(), 0);
+    await editor.press('Control+z');
+    assert.equal(await editor.innerText(), 'Existing content');
+    await editor.press('Control+Shift+z');
+    await editor.press('Control+Shift+z');
+    assert.equal(await editor.innerText(), 'Existing contentAB');
+  }
+}
+
 export async function saveViewport(page, fixture, artifactDir) {
   for (const [bounded, host, width] of [[true, 'ok', 1280], [false, 'ok', 1280], [true, 'reject', 1280], [true, 'reject', 320]]) {
     await page.setViewportSize({width, height: 800});

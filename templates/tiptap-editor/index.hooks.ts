@@ -25,7 +25,7 @@ import {AlignableTableView} from './extensions/AlignableTableView';
 import {Callout, TIPTAP_CALLOUT_NODE_NAME} from './extensions/Callout';
 import {CodeBlockWithCopy} from './extensions/CodeBlockWithCopy';
 import {EditorLink} from './extensions/EditorLink';
-import {EditorMarkdown} from './extensions/EditorMarkdown';
+import {EditorMarkdown, isCurrentMarkdown} from './extensions/EditorMarkdown';
 import {EditorBlockMath, EditorInlineMath} from './extensions/EditorMath';
 import {EditorStarterKit} from './extensions/EditorStarterKit';
 import {EditorTrailingNode, hasContentChange} from './extensions/EditorTrailingNode';
@@ -50,6 +50,7 @@ import type {
   TiptapCalloutBorderWidth,
   TiptapCodeBlockLanguage,
   TiptapCustomBlockType,
+  TiptapDocumentSaveData,
   TiptapEditorContentType,
   TiptapEditorProps,
   TiptapEditorState,
@@ -277,6 +278,7 @@ export function useTiptapEditor({
   const lastSelectionRef = useRef<TiptapSelectionRange | null>(null);
   const lastExternalContentKeyRef = useRef(isMarkdownContent ? null : getContentSyncKey(content, contentType));
   const lastDocumentKeyRef = useRef(documentKey);
+  const saveSnapshot = useRef<TiptapDocumentSaveData | null>(null);
   const onChangeRef = useRef(onChange);
   onChangeRef.current = onChange;
 
@@ -724,6 +726,7 @@ export function useTiptapEditor({
   );
 
   const replaceDocumentContent = useCallback((target: Editor, nextContent: string | JSONContent, emitUpdate: boolean) => {
+    saveSnapshot.current = null;
     resetImageUploads();
     lastSelectionRef.current = null;
     setLinkSelection(null);
@@ -760,8 +763,17 @@ export function useTiptapEditor({
       if (!documentChanged && (content === undefined || lastExternalContentKeyRef.current === nextContentKey)) return;
 
       lastExternalContentKeyRef.current = nextContentKey;
+      setMarkdownContentError(false);
+      const saved = saveSnapshot.current;
+      if (!documentChanged && saved) {
+        const echo = typeof content === 'string'
+          ? content === saved[contentType]
+          : getContentSyncKey(saved.json) === nextContentKey;
+        if (echo) return;
+      }
       let nextContent = normalizeTiptapContent(content);
       if (isMarkdownContent && typeof nextContent === 'string') {
+        if (!documentChanged && isCurrentMarkdown(internalEditor, nextContent)) return;
         try {
           nextContent = parseMarkdownDocument(internalEditor, nextContent);
         } catch {
@@ -769,10 +781,14 @@ export function useTiptapEditor({
           return;
         }
       }
-      setMarkdownContentError(false);
       if (!documentChanged) {
-        const current = typeof nextContent === 'string' ? internalEditor.getHTML() : internalEditor.getJSON();
-        if (getContentSyncKey(current) === getContentSyncKey(nextContent)) return;
+        // The Markdown parser can omit default attributes (e.g. textAlign: null).
+        // Compare the actual schema nodes before treating an echo as a replacement.
+        if (typeof nextContent === 'string') {
+          if (internalEditor.getHTML() === nextContent) return;
+        } else if (isMarkdownContent) {
+          if (internalEditor.state.doc.eq(internalEditor.schema.nodeFromJSON(nextContent))) return;
+        } else if (getContentSyncKey(internalEditor.getJSON()) === nextContentKey) return;
       }
 
       replaceDocumentContent(internalEditor, nextContent, false);
@@ -782,6 +798,7 @@ export function useTiptapEditor({
 
   return {
     editor,
+    saveSnapshot,
     editorState: resolvedEditorState,
     fileInputRef: uploads.fileInputRef,
     portalContainer,

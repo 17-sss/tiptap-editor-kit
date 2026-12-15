@@ -1,4 +1,4 @@
-import {Extension, type JSONContent} from '@tiptap/core';
+import {Extension, type Editor, type JSONContent} from '@tiptap/core';
 import {Markdown} from '@tiptap/markdown';
 import {DOMParser as ProseMirrorDOMParser, type Schema} from '@tiptap/pm/model';
 import {Marked, type marked} from 'marked';
@@ -36,11 +36,24 @@ const PreservedInlineHtml = Extension.create<{schema?: Schema}>({
   },
 });
 
+// A host can feed getMarkdown() straight back into content on every change.
+// Keep only the latest result per editor, never a copy for every undo step.
+const latestExport = new WeakMap<Editor, {doc: Editor['state']['doc']; source: string}>();
+
+export function isCurrentMarkdown(editor: Editor, source: string) {
+  const saved = latestExport.get(editor);
+  return saved?.doc === editor.state.doc && saved.source === source;
+}
+
 export const EditorMarkdown = Markdown.extend({
   onBeforeCreate(event) {
     this.parent?.(event);
     this.editor.markdown?.registerExtension(PreservedInlineHtml.configure({schema: this.editor.schema}));
-    this.editor.getMarkdown = () => serializeMarkdownDocument(this.editor);
+    this.editor.getMarkdown = () => {
+      const source = serializeMarkdownDocument(this.editor);
+      latestExport.set(this.editor, {doc: this.editor.state.doc, source});
+      return source;
+    };
   },
 
   addOptions() {

@@ -227,6 +227,27 @@ export async function smokeUploadSaves(browser, url) {
   assert.deepEqual(await state(), {pending: 0, failed: 0});
   assert.equal(await page.evaluate(() => window.hostSaves), 0);
 
+  // The host reflects every edit back as Markdown without switching documents.
+  await page.goto(fixture.href + '&echo-markdown');
+  await editor.locator('p').first().click();
+  await page.keyboard.press('End');
+  await page.locator('.tiptap-editor-file-input').setInputFiles(['retry.png', 'late.png'].map(image));
+  await page.getByTestId('finish').waitFor();
+  await page.keyboard.type('Z');
+  assert.deepEqual(await state(), {pending: 1, failed: 1});
+  assert.equal(await editor.evaluate(({editor}) => editor.state.selection.from), 4);
+  await page.keyboard.press('Control+z');
+  assert.deepEqual(await blocks(editor), ['여기', '나중 선택']);
+  await button('Finish upload').click();
+  await editor.locator('img[alt="late.png"]').waitFor();
+  assert.deepEqual(await state(), {pending: 0, failed: 1});
+  await openPanel(page);
+  await button('다시 시도 retry.png').click();
+  await editor.locator('img[alt="retry.png"]').waitFor();
+  assert.deepEqual(await blocks(editor), ['여기', 'retry.png', 'late.png', '', '나중 선택']);
+  await button('Switch document').click();
+  assert.equal(await editor.evaluate(({editor}) => editor.can().undo()), false);
+
   for (const params of ['?uploads', '?uploads&toolbar&app-shortcut']) {
     await page.goto(new URL('editor-lifecycle.html' + params, url).href);
     await editor.press('Control+s');

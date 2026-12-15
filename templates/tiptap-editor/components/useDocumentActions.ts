@@ -13,15 +13,16 @@ import {
   type DocumentSaveHandle,
 } from '../documentLocalFiles';
 import {hasContentChange} from '../extensions/EditorTrailingNode';
-import type {TiptapEditorProps} from '../types';
+import type {TiptapDocumentSaveData, TiptapEditorProps} from '../types';
 
 type FileLocation = {fileName: string; format: TiptapDocumentFormat; handle?: DocumentSaveHandle};
 type SaveForm = {fileStem: string; format: TiptapDocumentFormat; saveAs: boolean};
 type OpenCandidate = {location: FileLocation; content: JSONContent};
 type DocumentNotice = 'unsupported' | 'oversized' | 'openFailed' | 'saveFailed' | 'saved' | 'downloaded';
 
-interface DocumentActionsOptions extends Pick<TiptapEditorProps, 'documentKey' | 'documentName' | 'onSave' | 'onSaveAs'> {
+export interface DocumentActionsOptions extends Pick<TiptapEditorProps, 'documentKey' | 'documentName' | 'onSave' | 'onSaveAs'> {
   editor: Editor;
+  saveSnapshot: {current: TiptapDocumentSaveData | null};
   disabled: boolean;
   saveBlocked: boolean;
   isSaveBlocked: () => boolean;
@@ -29,7 +30,7 @@ interface DocumentActionsOptions extends Pick<TiptapEditorProps, 'documentKey' |
   openContent: (content: JSONContent) => boolean;
 }
 
-export function useDocumentActions({editor, disabled, saveBlocked, isSaveBlocked, documentKey, documentName, onSave, onSaveAs, untitled, openContent}: DocumentActionsOptions) {
+export function useDocumentActions({editor, disabled, saveBlocked, isSaveBlocked, documentKey, documentName, onSave, onSaveAs, untitled, openContent, saveSnapshot}: DocumentActionsOptions) {
   const inputRef = useRef<HTMLInputElement>(null);
   const savedDoc = useRef(editor.state.doc);
   const session = useRef(0);
@@ -47,6 +48,12 @@ export function useDocumentActions({editor, disabled, saveBlocked, isSaveBlocked
   const name = location?.fileName ?? documentName ?? untitled;
   const preferredFormat = location?.format ?? getDocumentFileFormat(name) ?? 'json';
   const format = preferredFormat === 'markdown' && !editor.markdown ? 'json' : preferredFormat;
+
+  // The parent may commit its saved value in the same render as the settled
+  // request. Release the snapshot after content synchronization in that commit.
+  useEffect(() => {
+    if (!inFlight.current) saveSnapshot.current = null;
+  });
 
   useLayoutEffect(() => {
     if (disabled) {
@@ -160,13 +167,15 @@ export function useDocumentActions({editor, disabled, saveBlocked, isSaveBlocked
       let next = target;
       let downloaded = false;
       if (handler) {
-        await handler({
+        const data = {
           fileName: target.fileName,
           format: target.format,
           markdown: editor.markdown ? serializeDocumentFile(editor, 'markdown', target.fileName) : null,
           html: serializeDocumentFile(editor, 'html', target.fileName),
           json: editor.getJSON(),
-        });
+        };
+        saveSnapshot.current = data;
+        await handler(data);
       } else {
         const source = serializeDocumentFile(editor, target.format, target.fileName);
         let handle = target.handle;

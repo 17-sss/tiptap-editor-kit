@@ -82,7 +82,7 @@ Markdown supports common CommonMark syntax plus tables, task lists, bare links, 
 <TiptapEditor contentType="markdown" content={'# Notes\n\n**Draft**'} />
 ```
 
-When the same internal editor is reused for different records, pass a stable `documentKey` such as the record ID. Switching keys clears history and cancels pending image uploads. Echoing the current HTML or JSON back as `content` does not reset history. If you provide an external `editor` instance, manage its document lifecycle separately.
+When the same internal editor is reused for different records, pass a stable `documentKey` such as the record ID. Switching keys clears history and cancels pending image uploads. Echoing the current HTML, JSON or `editor.getMarkdown()` back as `content` preserves the selection, history and uploads. Use `contentType="markdown"` for Markdown strings. Returning the original snapshot through `content` from a save callback preserves edits made during the save. If you provide an external `editor` instance, manage its document lifecycle separately.
 
 ### Save locally or in your app
 

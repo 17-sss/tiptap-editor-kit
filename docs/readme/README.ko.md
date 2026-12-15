@@ -82,7 +82,7 @@ Markdown은 일반적인 CommonMark 문법과 표, 할 일 목록, URL 자동 �
 <TiptapEditor contentType="markdown" content={'# 메모\n\n**초안**'} />
 ```
 
-같은 내부 에디터로 여러 문서를 편집할 때는 레코드 ID처럼 문서마다 고유하고 안정적인 `documentKey`를 넘깁니다. 키가 바뀌면 편집 이력을 초기화하고 진행 중인 이미지 업로드를 취소합니다. 현재 HTML이나 JSON을 그대로 `content`에 돌려주는 경우에는 이력을 유지합니다. 외부 `editor` 인스턴스를 넘긴다면 문서 전환은 사용처에서 관리합니다.
+같은 내부 에디터로 여러 문서를 편집할 때는 레코드 ID처럼 문서마다 고유하고 안정적인 `documentKey`를 넘깁니다. 키가 바뀌면 편집 이력을 초기화하고 진행 중인 이미지 업로드를 취소합니다. 같은 문서의 HTML, JSON 또는 `editor.getMarkdown()`을 그대로 `content`에 돌려주면 선택 영역, 이력과 업로드를 유지합니다. Markdown 문자열에는 `contentType="markdown"`을 지정하세요. 저장 콜백에서 요청 당시의 값을 그대로 돌려줘도 저장 중 입력한 내용은 남습니다. 외부 `editor` 인스턴스를 넘긴다면 문서 전환은 사용처에서 관리합니다.
 
 ### 로컬 또는 앱에 저장하기
 

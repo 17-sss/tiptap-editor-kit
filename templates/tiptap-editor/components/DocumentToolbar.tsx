@@ -1,24 +1,17 @@
 import {useEffect, type ReactNode} from 'react';
-import type {Editor, JSONContent} from '@tiptap/core';
 
 import {getDocumentFileAccept, type TiptapDocumentFormat} from '../documentFiles';
 import {ClearIcon} from '../icons';
 import {DocumentOpenIcon, DocumentSaveAsIcon, DocumentSaveIcon} from '../icons/DocumentFileIcons';
 import {useTiptapTranslation} from '../labels';
-import type {TiptapEditorProps} from '../types';
 import {EditorDialog} from './EditorDialog';
 import {ToolbarButton} from './ToolbarButton';
-import {useDocumentActions} from './useDocumentActions';
+import {useDocumentActions, type DocumentActionsOptions} from './useDocumentActions';
 
-interface DocumentToolbarProps extends Pick<TiptapEditorProps, 'documentKey' | 'documentName' | 'onSave' | 'onSaveAs'> {
-  editor: Editor;
+interface DocumentToolbarProps extends Omit<DocumentActionsOptions, 'untitled'> {
   hidden: boolean;
   showControls: boolean;
   saveShortcut: boolean;
-  saveBlocked: boolean;
-  isSaveBlocked: () => boolean;
-  disabled: boolean;
-  openContent: (content: JSONContent) => boolean;
   portalContainer: HTMLElement | null;
   children: (controls?: ReactNode, notice?: ReactNode) => ReactNode;
 }

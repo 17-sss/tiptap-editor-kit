@@ -43,6 +43,11 @@ function MarkdownFixture() {
     if (host === 'defer') {
       await new Promise<void>((resolve) => window.addEventListener('test-finish-save', () => resolve(), {once: true}));
     }
+    const echo = params.get('echo');
+    if (echo === 'markdown' || echo === 'json' || echo === 'html') {
+      setContent(data[echo] ?? '');
+      setContentType(echo === 'markdown' ? 'markdown' : 'html');
+    }
   }
 
   return (
