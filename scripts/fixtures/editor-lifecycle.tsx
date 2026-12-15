@@ -39,6 +39,7 @@ function ExternalEditor({onChange}: Pick<TiptapEditorProps, 'onChange'>) {
 
 function ReadOnlyUploadFixture() {
   const [viewOnly, setViewOnly] = useState(false);
+  const [editable, setEditable] = useState(true);
   const [documentKey, setDocumentKey] = useState(0);
   const [events, setEvents] = useState<string[]>([]);
   const [finish, setFinish] = useState<(() => void) | null>(null);
@@ -80,6 +81,7 @@ function ReadOnlyUploadFixture() {
   return (
     <>
       <button onClick={() => setViewOnly((current) => !current)}>Toggle view-only</button>
+      <button onClick={() => setEditable((current) => !current)}>Toggle lock</button>
       <button onClick={() => setDocumentKey((current) => current + 1)}>Switch document</button>
       <input aria-label="Outside" />
       <button onClick={() => setContent('<p>Reset</p>')}>Replace content</button>
@@ -98,6 +100,7 @@ function ReadOnlyUploadFixture() {
         imageUploadLimit={Number(query.get('limit')) || undefined}
         documentKey={documentKey}
         viewOnly={viewOnly}
+        editable={editable}
         onImageUpload={query.has('base64') ? undefined : onImageUpload}
       />}
       <output data-testid="upload-state">{JSON.stringify(state)}</output>

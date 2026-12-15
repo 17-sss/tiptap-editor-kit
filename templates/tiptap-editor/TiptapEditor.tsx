@@ -185,7 +185,6 @@ export const TiptapEditor = forwardRef<HTMLDivElement, TiptapEditorProps>(functi
     onThemeChange,
     onChange,
     onImageUpload,
-    viewOnly,
     imageUploads: {limit, errors: editorErrorMessages, onImageUploadStateChange},
   });
 

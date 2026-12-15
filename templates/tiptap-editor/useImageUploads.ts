@@ -177,7 +177,6 @@ function createUploadQueue(editor: Editor, options: () => UploadOptions, render:
   }
 
   editor.on('transaction', trackPositions);
-  editor.on('destroy', reset);
   return {
     add, retry, remove, reset,
     isSaveBlocked: () => Array.from(entries.values()).some(({item}) => item.status !== 'success'),
@@ -190,7 +189,6 @@ function createUploadQueue(editor: Editor, options: () => UploadOptions, render:
     },
     dispose() {
       editor.off('transaction', trackPositions);
-      editor.off('destroy', reset);
       reset();
     },
   };
@@ -212,23 +210,31 @@ export function useImageUploads(editor: Editor | null, options: UploadOptions) {
     if (!editor) return;
     const uploads = createUploadQueue(editor, () => current.current, setItems);
     queue.current = uploads;
+    editor.on('destroy', reset);
     const input = fileInputRef.current;
     input?.addEventListener('cancel', uploads.cancelPicker);
     return () => {
       input?.removeEventListener('cancel', uploads.cancelPicker);
+      editor.off('destroy', reset);
       uploads.dispose();
       queue.current = null;
     };
-  }, [editor]);
+  }, [editor, reset]);
 
   useLayoutEffect(reset, [reset, editor, options.documentKey]);
 
   const pending = items.filter(({status}) => status === 'pending' || status === 'uploading').length;
   const failed = items.filter(({status}) => status === 'error').length;
   const observing = !!options.onImageUploadStateChange;
+  const reportedBlocked = useRef(false);
   useLayoutEffect(() => {
+    reportedBlocked.current = observing && pending + failed > 0;
     current.current.onImageUploadStateChange?.({pending, failed});
   }, [pending, failed, observing]);
+  useLayoutEffect(() => () => {
+    // A host's save button can outlive the editor that blocked it.
+    if (reportedBlocked.current) current.current.onImageUploadStateChange?.({pending: 0, failed: 0});
+  }, []);
 
   return {
     items, fileInputRef, reset, pending, failed,

@@ -255,7 +255,6 @@ interface UseTiptapEditorProps extends Pick<
   | 'onImageUpload'
 > {
   imageUploads: ImageUploadOptions;
-  viewOnly: boolean;
 }
 
 export function useTiptapEditor({
@@ -272,7 +271,6 @@ export function useTiptapEditor({
   onChange,
   onImageUpload,
   imageUploads,
-  viewOnly,
 }: UseTiptapEditorProps) {
   const isMarkdownContent = contentType === 'markdown' && typeof content === 'string';
   const lastSelectionRef = useRef<TiptapSelectionRange | null>(null);
@@ -743,8 +741,7 @@ export function useTiptapEditor({
 
   useLayoutEffect(() => {
     editor?.setEditable(editable);
-    if (!editable && !viewOnly) resetImageUploads();
-  }, [editable, editor, resetImageUploads, viewOnly]);
+  }, [editable, editor]);
 
   useEffect(
     function syncControlledTheme() {

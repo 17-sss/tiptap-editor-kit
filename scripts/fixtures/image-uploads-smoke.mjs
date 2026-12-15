@@ -123,6 +123,7 @@ export async function smokeImageUploads(browser, url) {
     await choose('retry.png', 'late.png', 'queued.png');
     await button(action).click();
     await page.locator('.tiptap-editor-upload-trigger').waitFor({state: 'detached'});
+    assert.deepEqual(JSON.parse(await page.getByTestId('upload-state').textContent()), {pending: 0, failed: 0}, action);
     if (action !== 'Unmount') {
       await choose('new-document.png');
       await inserted('new-document.png');
@@ -226,6 +227,29 @@ export async function smokeUploadSaves(browser, url) {
   assert.equal(await saves(), '["save","save-as"]');
   assert.deepEqual(await state(), {pending: 0, failed: 0});
   assert.equal(await page.evaluate(() => window.hostSaves), 0);
+
+  await page.goto(fixture.href);
+  await editor.locator('p').first().click();
+  await editor.press('End');
+  const input = page.locator('.tiptap-editor-file-input');
+  await input.setInputFiles(['one.png', 'retry.png', 'late.png'].map(image));
+  assert.deepEqual(await state(), {pending: 1, failed: 1});
+  await button('Toggle lock').click();
+  await page.locator('.ProseMirror[contenteditable=false]').waitFor();
+  await input.setInputFiles(image('blocked.png'));
+  assert.deepEqual(await state(), {pending: 1, failed: 1});
+  await button('Finish upload').click();
+  await editor.locator('img[alt="late.png"]').waitFor();
+  await button('Toggle lock').click();
+  assert.deepEqual(await state(), {pending: 0, failed: 1});
+  assert.ok(await button('저장').isDisabled());
+  await editor.press('Control+s');
+  assert.equal(await saves(), '[]');
+  await openPanel(page);
+  await button('다시 시도 retry.png').click();
+  await editor.locator('img[alt="retry.png"]').waitFor();
+  assert.deepEqual(await blocks(editor), ['여기', 'one.png', 'retry.png', 'late.png', '', '나중 선택']);
+  assert.ok(await button('저장').isEnabled());
 
   // The host reflects every edit back as Markdown without switching documents.
   await page.goto(fixture.href + '&echo-markdown');
