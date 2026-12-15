@@ -86,11 +86,18 @@ export async function smokeSelectedBlocks(browser, url) {
       await checkUndo(before);
     }
 
-    const heading = await set('<h5>앞 <u>선택</u> 뒤</h5>', 3, 5);
+    const heading = await set('<h5 id="source">앞 <u>선택</u> 뒤</h5>', 3, 5);
     await quote();
     assert.equal(await editor.evaluate((el) => el.editor.getHTML()),
-      '<h5>앞 </h5><blockquote><h5><u>선택</u></h5></blockquote><h5> 뒤</h5><p></p>');
+      '<h5 id="source">앞 </h5><blockquote><h5><u>선택</u></h5></blockquote><h5> 뒤</h5><p></p>');
     await checkUndo(heading);
+    const split = await set('<h3 id="split">ABCD</h3>', 3);
+    await editor.evaluate(({editor}) => editor.commands.closeHistoryGroup());
+    await page.keyboard.press('Enter');
+    assert.deepEqual(await editor.locator('h3').evaluateAll((nodes) => nodes.map((node) => node.id)), ['split', '']);
+    await checkUndo(split);
+    await button('Redo').click();
+    assert.deepEqual(await editor.locator('h3').evaluateAll((nodes) => nodes.map((node) => node.id)), ['split', '']);
 
     const image = await set('<p>a x<img data-tiptap-inline-image src="data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7" alt="test">y b</p>', 3, 6);
     assert.equal(image.content[0].content[1].type, 'inlineImage');

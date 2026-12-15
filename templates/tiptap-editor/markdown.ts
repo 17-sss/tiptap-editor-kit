@@ -52,6 +52,7 @@ function renderCodeSpan(text: string) {
 }
 
 function needsHtmlBlock(node: JSONContent) {
+  if (node.type === 'heading' && node.attrs?.id) return true;
   if (node.attrs?.textAlign) return true;
   if (node.type === 'image') return node.attrs?.width != null || node.attrs?.height != null;
   // A pipe table always has one header row and one plain paragraph per cell.

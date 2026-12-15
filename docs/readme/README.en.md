@@ -78,6 +78,8 @@ Open and drop accept `.md`, `.markdown`, `.json`, `.html`, and `.htm`.
 
 Markdown supports common CommonMark syntax plus tables, task lists, bare links, and `~~strikethrough~~`. Callouts (`:::callout`), body math, and Mermaid previews are editor extensions. HTML imports are sanitized and only elements and attributes supported by the editor are retained.
 
+Imported heading IDs survive Markdown, JSON and HTML export. Links such as `[Contents](#contents)` scroll to the matching heading in the current editor.
+
 ```tsx
 <TiptapEditor contentType="markdown" content={'# Notes\n\n**Draft**'} />
 ```

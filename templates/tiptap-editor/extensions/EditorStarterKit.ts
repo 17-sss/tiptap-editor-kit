@@ -1,5 +1,6 @@
 import {encodeHtmlEntities, type JSONContent, type MarkdownRendererHelpers, type RenderContext} from '@tiptap/core';
 import {closeHistory} from '@tiptap/pm/history';
+import {Plugin} from '@tiptap/pm/state';
 import {StarterKit} from '@tiptap/starter-kit';
 
 import {applySelectedBlock} from '../selectedBlock';
@@ -28,6 +29,28 @@ function renderStandaloneInlineImage(node: JSONContent) {
 }
 
 export const EditorStarterKit = StarterKit.extend({
+  addGlobalAttributes() {
+    return [{types: ['heading'], attributes: {id: {default: null, keepOnSplit: false}}}];
+  },
+
+  addProseMirrorPlugins() {
+    return [new Plugin({
+      appendTransaction(_transactions, previous, state) {
+        // A mid-heading split copies all attributes, even those with keepOnSplit disabled.
+        const before = previous.selection.$from;
+        const {$from} = state.selection;
+        const {parent} = $from;
+        if (state.doc === previous.doc || $from.parentOffset || parent.type.name !== 'heading' || !parent.attrs.id) return null;
+        if (before.parent.type !== parent.type || before.parent.attrs.id !== parent.attrs.id) return null;
+
+        const pos = $from.before();
+        const left = state.doc.resolve(pos).nodeBefore;
+        if (left?.type !== parent.type || left.attrs.id !== parent.attrs.id || pos - left.nodeSize !== before.before()) return null;
+        return state.tr.setNodeAttribute(pos, 'id', null);
+      },
+    })];
+  },
+
   addCommands() {
     return {
       ...this.parent?.(),

@@ -439,6 +439,52 @@ async function exerciseStructuredTables(page, fixture) {
   }
 }
 
+async function exerciseHeadingLinks(page, fixture) {
+  await page.goto(fixture + '?files');
+  const ui = documentUI(page);
+  const id = '문서.항목-2';
+  const html = `<p><a href="#${encodeURIComponent(id)}"><strong>항목으로 이동</strong></a></p>` +
+    '<p>본문</p>'.repeat(35) + `<h2 id="${id}">두 번째 항목</h2><p>끝</p>`;
+  const heading = ui.editor.locator('h2');
+  const inView = () => heading.evaluate((element) => new Promise((resolve) => {
+    const observer = new IntersectionObserver(([entry]) => {
+      observer.disconnect();
+      resolve(entry.isIntersecting);
+    });
+    observer.observe(element);
+  }));
+  const toggle = page.getByRole('button', {name: 'Toggle view only'});
+  await loadFile(page, ui, {name: 'anchors.html', mimeType: 'text/html', buffer: Buffer.from(html)});
+  assert.equal(await heading.getAttribute('id'), id);
+  await heading.click();
+  await page.keyboard.press('End');
+  await page.keyboard.insertText(' 수정');
+  for (const format of ['markdown', 'json', 'html']) {
+    const saved = await saveAsFile(page, ui, 'anchors', format);
+    if (format === 'html') assert.doesNotMatch(saved.buffer.toString(), /<a [^>]*target="_blank"/);
+    await page.reload();
+    await loadFile(page, ui, {...saved, mimeType: 'application/octet-stream'});
+    await heading.filter({hasText: '두 번째 항목 수정'}).waitFor();
+    assert.equal(await heading.getAttribute('id'), id);
+    await page.evaluate((id) => {
+      const other = document.createElement('h2');
+      other.id = id;
+      other.textContent = 'Other document';
+      document.body.prepend(other);
+    }, id);
+    await toggle.click();
+    const link = ui.editor.getByRole('link', {name: '항목으로 이동'});
+    await link.scrollIntoViewIfNeeded();
+    assert.equal(await inView(), false);
+    if (format === 'json') await link.press('Enter');
+    else await link.locator('strong').click();
+    assert.equal(await inView(), true);
+    assert.equal(page.context().pages().length, 1);
+    assert.equal(page.url(), fixture + '?files');
+    await toggle.click();
+  }
+}
+
 async function exerciseOverlappingLinks(page, fixture) {
   const ui = documentUI(page);
   const url = fixture + '?files';
@@ -726,7 +772,7 @@ async function exerciseExternalDocumentSaves(page, fixture) {
 
 export async function smokeDocumentFiles(browser, url, artifactDir) {
   const fixture = new URL('markdown-editor.html', url).href;
-  for (const test of [...Object.values(regressions), exerciseDownloads, exerciseExtendedFormatting, exerciseMarkdownRoundTrip, exerciseMixedDocumentRoundTrip, exerciseStructuredTables, exerciseOverlappingLinks, exerciseDesktopSave, exerciseSaveDestination, exerciseHostSaves, exerciseExternalDocumentSaves]) {
+  for (const test of [...Object.values(regressions), exerciseDownloads, exerciseExtendedFormatting, exerciseMarkdownRoundTrip, exerciseMixedDocumentRoundTrip, exerciseStructuredTables, exerciseHeadingLinks, exerciseOverlappingLinks, exerciseDesktopSave, exerciseSaveDestination, exerciseHostSaves, exerciseExternalDocumentSaves]) {
     const page = await browser.newPage({acceptDownloads: true});
     page.setDefaultTimeout(10000);
     try {
