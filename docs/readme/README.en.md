@@ -149,7 +149,9 @@ By default the editor grows with its content and the toolbar sticks to the top w
 
 The heading menu shows the current level and supports H1 through H6. An external editor can restrict the available levels. When the toolbar overflows, scroll horizontally or use the left and right buttons to reach hidden tools while keeping the text selected.
 
-Select part of a paragraph or heading to turn just that text into a callout, blockquote or code block. The surrounding text keeps its formatting. Code blocks contain plain text. Undo once to restore the original selection and formatting. Selections across separate list items or table cells are left intact.
+Select part of a paragraph or heading to turn just that text into a callout, blockquote or code block. The surrounding text keeps its formatting. Undo once to restore the original selection and formatting. Selections across separate list items or table cells are left intact.
+
+Code blocks preserve text and line breaks. Conversion skips ranges that contain inline images or formulas. With just a caret, the editor checks the entire paragraph. Select only the text to convert it separately.
 
 | Need | Setting |
 | --- | --- |

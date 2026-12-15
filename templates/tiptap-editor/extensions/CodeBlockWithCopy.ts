@@ -1,11 +1,11 @@
-import type {Editor} from '@tiptap/core';
+import {InputRule, type Command, type Editor} from '@tiptap/core';
 import CodeBlockLowlight from '@tiptap/extension-code-block-lowlight';
 import {TextSelection} from '@tiptap/pm/state';
 import {ReactNodeViewRenderer} from '@tiptap/react';
 
 import {CodeBlockNodeView} from '../components/CodeBlockNodeView';
 import {decodeMarkdownEntities} from '../markdown';
-import {applySelectedBlock} from '../selectedBlock';
+import {applySelectedBlock, canConvertToCode} from '../selectedBlock';
 
 interface CodeBlockTextRange {
   from: number;
@@ -42,8 +42,28 @@ const getCurrentCodeBlockTextRange = (editor: Editor): CodeBlockTextRange | null
   };
 };
 
+function protectInlineContent(command?: Command): Command {
+  return (props) => canConvertToCode(props.tr.doc, props.tr.selection) && (command?.(props) ?? false);
+}
+
 export const CodeBlockWithCopy = CodeBlockLowlight.extend({
   priority: 1000,
+
+  addCommands() {
+    const parent = this.parent?.();
+    return {
+      ...parent,
+      setCodeBlock: (attrs) => protectInlineContent(parent?.setCodeBlock?.(attrs)),
+      toggleCodeBlock: (attrs) => protectInlineContent(parent?.toggleCodeBlock?.(attrs)),
+    };
+  },
+
+  addInputRules() {
+    return (this.parent?.() ?? []).map((rule) => new InputRule({
+      ...rule,
+      handler: (props) => canConvertToCode(props.state.doc, props.range) ? rule.handler(props) : null,
+    }));
+  },
 
   parseMarkdown(token, helpers) {
     const language = decodeMarkdownEntities(token.lang?.trim().split(/[ \t]/, 1)[0] ?? '') || null;

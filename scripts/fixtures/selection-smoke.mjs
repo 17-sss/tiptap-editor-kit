@@ -99,10 +99,49 @@ export async function smokeSelectedBlocks(browser, url) {
     await button('Redo').click();
     assert.deepEqual(await editor.locator('h3').evaluateAll((nodes) => nodes.map((node) => node.id)), ['split', '']);
 
-    const image = await set('<p>a x<img data-tiptap-inline-image src="data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7" alt="test">y b</p>', 3, 6);
-    assert.equal(image.content[0].content[1].type, 'inlineImage');
+    for (const [type, atom] of [
+      ['inlineImage', '<img data-tiptap-inline-image src="data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7" alt="test">'],
+      ['inlineMath', '<span data-type="inline-math" data-latex="x+y"></span>'],
+    ]) {
+      const html = `<p>a x${atom}y b</p><p>end</p>`;
+      const shortcut = () => page.keyboard.press('ControlOrMeta+Alt+c');
+      for (const [from, to, apply] of [[3, 6, code], [1, 8, code], [2, 2, shortcut], [1, 13, shortcut]]) {
+        const before = await set(html, from, to);
+        assert.equal(before.content[0].content[1].type, type);
+        await apply();
+        assert.deepEqual(await snapshot(), before, `${type} ${from}-${to}`);
+      }
+      const before = await set(html, 1);
+      await button('Code block').last().click();
+      await page.getByRole('menuitem', {name: 'Python', exact: true}).click();
+      assert.deepEqual(await snapshot(), before);
+      assert.deepEqual(await editor.evaluate(({editor}) => {
+        editor.commands.setNodeSelection(4);
+        return [editor.can().toggleCodeBlock(), editor.commands.toggleCodeBlock(), editor.commands.setCodeBlock()];
+      }), [false, false, false]);
+      assert.deepEqual(await snapshot(), before);
+
+      await set(html, 1);
+      await page.keyboard.type('``` ');
+      const typed = await snapshot();
+      assert.equal(typed.content[0].content[0].text, '``` a x');
+      assert.equal(typed.content[0].content[1].type, type);
+
+      // A selection beside an atom can still be converted independently.
+      await set(html, 1, 3);
+      await code();
+      const converted = await snapshot();
+      assert.equal(converted.content[0].type, 'codeBlock');
+      assert.equal(converted.content[1].content[1].type, type);
+      await checkUndo(before);
+    }
+    const lines = await set('<p>one<br>two</p>', 2);
     await code();
-    assert.deepEqual(await snapshot(), image);
+    assert.equal((await snapshot()).content[0].content[0].text, 'one\ntwo');
+    await checkUndo(lines);
+    await set('<p>abc</p>', 1);
+    await page.keyboard.type('```js ');
+    assert.equal((await snapshot()).content[0].attrs.language, 'js');
 
     // Splitting would leave the first list item without its required paragraph.
     const list = await set('<ul><li><p>first item</p></li></ul>', 3, 8);

@@ -1,10 +1,23 @@
-import {isNodeActive, type Command} from '@tiptap/core';
+import {isNodeActive, type Command, type Range} from '@tiptap/core';
 import {closeHistory} from '@tiptap/pm/history';
+import type {Node} from '@tiptap/pm/model';
 import {TextSelection} from '@tiptap/pm/state';
 import {CellSelection} from '@tiptap/pm/tables';
 import {canSplit, findWrapping, Transform} from '@tiptap/pm/transform';
 
 type Block = 'blockquote' | 'callout' | 'codeBlock';
+
+// setBlockType converts hard breaks to newlines but drops other inline nodes.
+export function canConvertToCode(doc: Node, {from, to}: Range) {
+  let allowed = true;
+  doc.nodesBetween(from, to, (block) => {
+    if (!allowed) return false;
+    if (!block.isTextblock) return;
+    allowed = block.content.content.every((node) => node.isText || node.type.name === 'hardBreak');
+    return false;
+  });
+  return allowed;
+}
 
 export function applySelectedBlock(name: Block, attrs?: Record<string, string>): Command {
   return ({state, tr, dispatch, commands}) => {
@@ -14,6 +27,7 @@ export function applySelectedBlock(name: Block, attrs?: Record<string, string>):
 
     const active = isNodeActive(state, type);
     function applyToBlocks() {
+      if (name === 'codeBlock' && !canConvertToCode(tr.doc, selection)) return false;
       if (dispatch) closeHistory(tr);
       if (name === 'codeBlock') {
         return attrs ? commands.setCodeBlock?.({language: attrs.language}) ?? false : commands.toggleCodeBlock?.() ?? false;
@@ -53,11 +67,9 @@ export function applySelectedBlock(name: Block, attrs?: Record<string, string>):
     if (!range) return false;
 
     if (name === 'codeBlock') {
+      if (!canConvertToCode(edit.doc, {from: left, to: right})) return false;
       for (let index = range.startIndex; index < range.endIndex; index++) {
-        const block = range.parent.child(index);
         if (!range.parent.canReplaceWith(index, index + 1, type)) return false;
-        // setBlockType would silently discard images or formulas inside the selection.
-        if (block.content.content.some((node) => !node.isText && node.type.name !== 'hardBreak')) return false;
       }
       edit.setBlockType(left, right, type, attrs);
     } else {
