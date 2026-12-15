@@ -104,7 +104,7 @@ Enable `documentToolbar` to show **Open**, **Save**, and **Save as** after undo 
 - Without a handler, the first **Save** and each **Save as** ask for a name and format, then open the browser's destination picker when available. If the picker is unavailable or blocked, the editor asks the user to download a copy explicitly. Later saves can reuse a chosen destination. Opening a file does not grant write access to it.
 - HTML includes static MathML and can be opened without the editor or a CDN. External images are not bundled.
 
-Markdown export keeps ordinary Markdown syntax and uses HTML for cases such as subscripts, superscripts, styled spaces, conflicting inline code delimiters and resized images. Other viewers may strip HTML and lose those styles. Choose Tiptap JSON to preserve paragraph alignment, table column widths, merged cells or multiple paragraphs in one cell.
+Markdown export uses standard syntax for ordinary paragraphs and simple tables. It preserves subscripts, superscripts, styled spaces, conflicting inline code delimiters, resized images and aligned blocks using HTML. It also uses HTML for tables with no header row, explicit column widths, merged cells, lists or multiple paragraphs in a cell. These formats survive reopening in this editor. If another viewer strips HTML, keep a Tiptap JSON copy of the original.
 
 When offering a format choice, your app can inspect the document JSON. This example suggests JSON only for alignment, column widths or merged cells. Keep Markdown available as a download.
 

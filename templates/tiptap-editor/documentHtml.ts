@@ -1,0 +1,27 @@
+import createDOMPurify from 'dompurify';
+
+// Mermaid registers hooks on the shared DOMPurify instance when it renders.
+const documentPurifier = createDOMPurify();
+
+export function sanitizeDocumentHtml(source: string) {
+  const fragment = documentPurifier.sanitize(source, {
+    USE_PROFILES: {html: true},
+    ADD_TAGS: ['callout', 'emphasize-box'],
+    ADD_ATTR: ['target', 'colwidth'],
+    FORBID_TAGS: ['style', 'form', 'title'],
+    RETURN_DOM_FRAGMENT: true,
+  });
+  if (!fragment) throw new Error('Could not sanitize the HTML document.');
+  for (const link of fragment.querySelectorAll<HTMLAnchorElement>('a[target="_blank" i]')) {
+    link.relList.add('noopener', 'noreferrer');
+  }
+  // ProseMirror stores one pixel width per spanned column in a single attribute.
+  for (const cell of fragment.querySelectorAll('[colwidth]')) {
+    const widths = cell.getAttribute('colwidth')!.split(',');
+    if (!(cell instanceof HTMLTableCellElement) || widths.length !== cell.colSpan ||
+        widths.some((width) => !/^\d+$/.test(width) || !Number.isSafeInteger(Number(width)))) {
+      cell.removeAttribute('colwidth');
+    }
+  }
+  return fragment;
+}

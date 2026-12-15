@@ -3,7 +3,31 @@ import {Markdown} from '@tiptap/markdown';
 import {DOMParser as ProseMirrorDOMParser, type Schema} from '@tiptap/pm/model';
 import {Marked, type marked} from 'marked';
 
-import {markdownInlineHtmlEnd, markdownInlineHtmlStart, serializeMarkdownDocument, tokenizeMarkdownEntity} from '../markdown';
+import {sanitizeDocumentHtml} from '../documentHtml';
+import {markdownBlockHtml, markdownInlineHtmlEnd, markdownInlineHtmlStart, serializeMarkdownDocument, tokenizeMarkdownEntity} from '../markdown';
+
+const preservedBlockHtml = 'tiptapPreservedBlockHtml';
+const PreservedBlockHtml = Extension.create<{schema?: Schema}>({
+  name: preservedBlockHtml,
+  markdownTokenizer: {
+    name: preservedBlockHtml,
+    level: 'block',
+    start: () => -1,
+    tokenize(source) {
+      const text = markdownBlockHtml.exec(source)?.[0];
+      if (!text) return undefined;
+      // Consume a single line ending. Leave blank lines for Markdown's paragraph parser.
+      const raw = source[text.length] === '\n' && source[text.length + 1] !== '\n' ? text + '\n' : text;
+      return {type: preservedBlockHtml, raw, text};
+    },
+  },
+  parseMarkdown(token) {
+    const schema = this.options.schema;
+    if (!schema || !token.text || typeof window === 'undefined') return [];
+    const fragment = sanitizeDocumentHtml(token.text);
+    return ProseMirrorDOMParser.fromSchema(schema).parse(fragment, {preserveWhitespace: 'full'}).toJSON().content ?? [];
+  },
+});
 
 const preservedInlineHtml = 'tiptapPreservedInlineHtml';
 const PreservedInlineHtml = Extension.create<{schema?: Schema}>({
@@ -48,6 +72,7 @@ export function isCurrentMarkdown(editor: Editor, source: string) {
 export const EditorMarkdown = Markdown.extend({
   onBeforeCreate(event) {
     this.parent?.(event);
+    this.editor.markdown?.registerExtension(PreservedBlockHtml.configure({schema: this.editor.schema}));
     this.editor.markdown?.registerExtension(PreservedInlineHtml.configure({schema: this.editor.schema}));
     this.editor.getMarkdown = () => {
       const source = serializeMarkdownDocument(this.editor);

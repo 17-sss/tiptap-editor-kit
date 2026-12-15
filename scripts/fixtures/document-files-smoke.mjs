@@ -388,6 +388,57 @@ async function assertDocumentControlsFit(ui) {
   }
 }
 
+async function exerciseStructuredTables(page, fixture) {
+  await page.context().grantPermissions(['clipboard-read', 'clipboard-write'], {origin: new URL(fixture).origin});
+  await page.goto(fixture + '?files');
+  const ui = documentUI(page);
+  const html = [
+    '<p style="text-align: center">가운데 <strong>정렬</strong> <span data-type="inline-math" data-latex="x+y"></span></p>',
+    '<table style="text-align: right"><tbody>',
+    '<tr><td colspan="2" colwidth="120,160">병합</td></tr>',
+    '<tr><td colwidth="120"><p>첫째</p><p>둘째</p></td>',
+    '<td colwidth="160"><ul><li>사과</li><li>배</li></ul></td></tr>',
+    '</tbody></table>',
+    '<table><tr><th>Plain</th></tr><tr><td>Cell</td></tr></table>',
+    '<p>마지막 문단</p>',
+  ].join('');
+  const snapshot = () => ui.editor.evaluate(({editor}) => editor.getJSON());
+  await loadFile(page, ui, {name: 'table.html', mimeType: 'text/html', buffer: Buffer.from(html)});
+  await ui.editor.getByText('둘째').click();
+  await page.keyboard.press('Home');
+  await page.keyboard.insertText('  ');
+  await ui.editor.getByText('마지막 문단').click();
+  await page.keyboard.press('End');
+  await page.keyboard.insertText(' 수정');
+  const original = await snapshot();
+  assert.equal(original.content[0].attrs.textAlign, 'center');
+  assert.equal(original.content[0].content.at(-1).attrs.latex, 'x+y');
+  const table = original.content[1];
+  assert.equal(table.attrs.textAlign, 'right');
+  assert.equal(table.content.length, 2);
+  const cell = table.content[0].content[0];
+  assert.equal(cell.attrs.colspan, 2);
+  assert.deepEqual(cell.attrs.colwidth, [120, 160]);
+  assert.equal(table.content[1].content[0].content.length, 2);
+  assert.equal(table.content[1].content[0].content[1].content[0].text, '  둘째');
+  assert.equal(table.content[1].content[1].content[0].type, 'bulletList');
+  await previewAndResume(page, ui);
+  for (const format of ['markdown', 'json', 'html']) {
+    const saved = await saveAsFile(page, ui, 'table', format);
+    await page.reload();
+    await loadFile(page, ui, {...saved, mimeType: 'application/octet-stream'});
+    await ui.editor.getByText('마지막 문단 수정').waitFor();
+    assert.deepEqual(await snapshot(), original, format);
+    if (format === 'markdown') {
+      const source = saved.buffer.toString();
+      assert.match(source, /\| Plain\s*\|/);
+      await pasteMarkdown(page, ui.editor, source);
+      await ui.editor.getByText('마지막 문단 수정').waitFor();
+      assert.deepEqual(await snapshot(), original, 'paste');
+    }
+  }
+}
+
 async function exerciseOverlappingLinks(page, fixture) {
   const ui = documentUI(page);
   const url = fixture + '?files';
@@ -675,7 +726,7 @@ async function exerciseExternalDocumentSaves(page, fixture) {
 
 export async function smokeDocumentFiles(browser, url, artifactDir) {
   const fixture = new URL('markdown-editor.html', url).href;
-  for (const test of [...Object.values(regressions), exerciseDownloads, exerciseExtendedFormatting, exerciseMarkdownRoundTrip, exerciseMixedDocumentRoundTrip, exerciseOverlappingLinks, exerciseDesktopSave, exerciseSaveDestination, exerciseHostSaves, exerciseExternalDocumentSaves]) {
+  for (const test of [...Object.values(regressions), exerciseDownloads, exerciseExtendedFormatting, exerciseMarkdownRoundTrip, exerciseMixedDocumentRoundTrip, exerciseStructuredTables, exerciseOverlappingLinks, exerciseDesktopSave, exerciseSaveDestination, exerciseHostSaves, exerciseExternalDocumentSaves]) {
     const page = await browser.newPage({acceptDownloads: true});
     page.setDefaultTimeout(10000);
     try {

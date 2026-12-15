@@ -1,8 +1,8 @@
 import type {Editor, JSONContent} from '@tiptap/core';
 import {DOMParser as ProseMirrorDOMParser} from '@tiptap/pm/model';
-import createDOMPurify from 'dompurify';
 import katex from 'katex';
 
+import {sanitizeDocumentHtml} from './documentHtml';
 import {parseMarkdownDocument} from './markdown';
 
 export type TiptapDocumentFormat = 'markdown' | 'json' | 'html';
@@ -17,30 +17,12 @@ export const MAX_DOCUMENT_FILE_SIZE = 32 * 1024 * 1024;
 
 const documentFormats = Object.keys(DOCUMENT_FILE_TYPES) as TiptapDocumentFormat[];
 const htmlDocumentMarker = 'data-tiptap-document';
-// Mermaid registers hooks on the shared DOMPurify instance when it renders.
-const documentPurifier = createDOMPurify();
 
 export function getDocumentFileAccept(markdownEnabled: boolean) {
   return documentFormats
     .filter((format) => format !== 'markdown' || markdownEnabled)
     .flatMap((format) => DOCUMENT_FILE_TYPES[format].accept)
     .join(',');
-}
-
-const sanitization = {
-  USE_PROFILES: {html: true},
-  ADD_TAGS: ['callout', 'emphasize-box'],
-  ADD_ATTR: ['target'],
-  FORBID_TAGS: ['style', 'form', 'title'],
-};
-
-function sanitizeDocumentHtml(source: string) {
-  const fragment = documentPurifier.sanitize(source, {...sanitization, RETURN_DOM_FRAGMENT: true});
-  if (!fragment) throw new Error('Could not sanitize the HTML document.');
-  for (const link of fragment.querySelectorAll<HTMLAnchorElement>('a[target="_blank" i]')) {
-    link.relList.add('noopener', 'noreferrer');
-  }
-  return fragment;
 }
 
 export function getDocumentFileFormat(name: string) {

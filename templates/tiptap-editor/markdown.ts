@@ -1,5 +1,5 @@
 import {encodeHtmlEntities, type Editor, type JSONContent} from '@tiptap/core';
-import {DOMSerializer, Fragment, type Mark, type Schema} from '@tiptap/pm/model';
+import {type DOMSerializer, Fragment, type Mark, type Schema} from '@tiptap/pm/model';
 import {decodeHTMLStrict} from 'entities/decode';
 
 import '@tiptap/markdown';
@@ -11,6 +11,8 @@ const markdownLink = /\[[^\]\r\n]+\][ \t]*(?:\(|\[)|^ {0,3}\[[^\]\r\n]+\]:|<(?:[
 const blockTextMarker = /^( {0,3})(#{1,6}(?=[ \t]|$)|[-+](?=[ \t]|$)|-{2,}(?=[ \t]*$)|=+(?=[ \t]*$)|\d{1,9}[.)](?=[ \t]|$)|:::(?=[\w \t]|$))/gm;
 export const markdownInlineHtmlStart = '<samp data-tiptap-markdown-inline>';
 export const markdownInlineHtmlEnd = '</samp>';
+// Only compact blocks emitted by this editor use the whitespace-preserving HTML parser.
+export const markdownBlockHtml = /^<(?:p|h[1-6]|table|img) data-tiptap-markdown-block(?=[ >])[^\r\n]*>(?=\r?\n|$)/;
 const markdownEntity = /&(?:[a-z][a-z\d]{1,31}|#\d{1,7}|#x[\da-f]{1,6});/i;
 const markdownEntities = new RegExp(markdownEntity, 'gi');
 const leadingMarkdownEntity = new RegExp(`^${markdownEntity.source}`, 'i');
@@ -49,6 +51,26 @@ function renderCodeSpan(text: string) {
   return `${fence}${pad}${text}${pad}${fence}`;
 }
 
+function needsHtmlBlock(node: JSONContent) {
+  if (node.attrs?.textAlign) return true;
+  if (node.type === 'image') return node.attrs?.width != null || node.attrs?.height != null;
+  // A pipe table always has one header row and one plain paragraph per cell.
+  return node.type === 'table' && node.content?.some((row, index) =>
+    row.content?.some((cell) =>
+      cell.type !== (index === 0 ? 'tableHeader' : 'tableCell') ||
+      cell.attrs?.colwidth || cell.attrs?.colspan > 1 || cell.attrs?.rowspan > 1 ||
+      cell.content?.length !== 1 || cell.content[0].type !== 'paragraph' || cell.content[0].attrs?.textAlign,
+    ),
+  );
+}
+
+function includeMathText(element: HTMLElement) {
+  for (const math of element.querySelectorAll<HTMLElement>('[data-type="inline-math"],[data-type="block-math"]')) {
+    const latex = math.dataset.latex ?? '';
+    math.textContent = math.dataset.type === 'inline-math' ? `\\(${latex}\\)` : `\\[${latex}\\]`;
+  }
+}
+
 export function serializeMarkdownDocument(editor: Editor) {
   if (!editor.markdown) throw new Error('Markdown is not enabled for this editor.');
 
@@ -77,18 +99,20 @@ export function serializeMarkdownDocument(editor: Editor) {
     serializer.serializeFragment(
       Fragment.from(nodes.map((node) => editor.schema.nodeFromJSON(node))), {document}, element,
     );
-    for (const math of element.querySelectorAll<HTMLElement>('[data-type="inline-math"]')) {
-      math.textContent = `\\(${math.dataset.latex ?? ''}\\)`;
-    }
+    includeMathText(element);
     const html = element.innerHTML.replace(/[|\r\n]/g, (character) => `&#${character.charCodeAt(0)};`);
     return {type: 'text', text: reserve(markdownInlineHtmlStart + html + markdownInlineHtmlEnd)};
   }
 
   function escapeText(node: JSONContent, parentType?: string, previous?: JSONContent, next?: JSONContent, inTable = false): JSONContent {
-    if (node.type === 'image' && (node.attrs?.width != null || node.attrs?.height != null)) {
-      const image = DOMSerializer.fromSchema(editor.schema).serializeNode(editor.schema.nodeFromJSON(node));
-      if (image instanceof HTMLElement) {
-        return {type: 'paragraph', content: [{type: 'text', text: reserve(image.outerHTML)}]};
+    if (needsHtmlBlock(node)) {
+      serializer ??= inlineHtmlSerializer(editor.schema);
+      const block = serializer.serializeNode(editor.schema.nodeFromJSON(node));
+      if (block instanceof HTMLElement) {
+        includeMathText(block);
+        const html = block.outerHTML.replace(/^<\w+/, '$& data-tiptap-markdown-block')
+          .replace(/[\r\n]/g, (character) => `&#${character.charCodeAt(0)};`);
+        return {type: 'paragraph', content: [{type: 'text', text: reserve(html)}]};
       }
     }
     if (node.type === 'codeBlock' || node.marks?.some(({type}) => type === 'code')) return node;
@@ -173,7 +197,7 @@ export function hasMarkdownFormatting(document: JSONContent, source: string) {
         return Boolean(node.marks?.some((mark) => mark.type !== 'link' || explicitLink));
       case 'doc':
       case 'paragraph':
-        return Boolean(node.content?.some(hasFormatting));
+        return Boolean(node.attrs?.textAlign || node.content?.some(hasFormatting));
       default:
         return true;
     }
