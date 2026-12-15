@@ -50,13 +50,24 @@
   color: var(--tiptap-fg, #e0e0e0);
 }
 
-.tiptap-editor-toolbar {
+.tiptap-editor-toolbar-scroll,
+.tiptap-editor-toolbar-items {
   display: flex;
+  gap: var(--tiptap-editor-control-gap);
+}
+
+.tiptap-editor-toolbar-items {
+  width: max-content;
+  align-items: center;
+}
+
+.tiptap-editor-toolbar-scroll,
+.tiptap-editor-toolbar {
   flex: 1 1 0;
   min-width: 0;
-  flex-wrap: nowrap;
-  align-items: center;
-  gap: var(--tiptap-editor-control-gap);
+}
+
+.tiptap-editor-toolbar {
   overflow-x: auto;
   overflow-y: hidden;
 }

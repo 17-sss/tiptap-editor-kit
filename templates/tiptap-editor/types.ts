@@ -39,7 +39,7 @@ export interface TiptapDensityScale {
 }
 
 export type TiptapDensity = number | TiptapDensityScale;
-export type TiptapHeadingLevel = 1 | 2 | 3 | 4;
+export type TiptapHeadingLevel = 1 | 2 | 3 | 4 | 5 | 6;
 export type TiptapListType = 'bullet' | 'ordered' | 'task';
 export type TiptapTextAlign = 'left' | 'center' | 'right' | 'justify';
 export type TiptapCustomBlockType = 'callout';
@@ -131,6 +131,8 @@ export interface TiptapEditorLabels {
   placeholder: string;
   toolbar: {
     ariaLabel: string;
+    scrollLeft?: string;
+    scrollRight?: string;
   };
   document: {
     label: string;

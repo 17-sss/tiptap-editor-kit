@@ -27,7 +27,9 @@
     },
     "placeholder": "내용을 입력하세요.",
     "toolbar": {
-      "ariaLabel": "텍스트 편집 도구"
+      "ariaLabel": "텍스트 편집 도구",
+      "scrollLeft": "툴바 왼쪽으로 이동",
+      "scrollRight": "툴바 오른쪽으로 이동"
     },
     "groups": {
       "history": "기록",
@@ -234,7 +236,9 @@
     },
     "placeholder": "Enter content.",
     "toolbar": {
-      "ariaLabel": "Text editing tools"
+      "ariaLabel": "Text editing tools",
+      "scrollLeft": "Scroll toolbar left",
+      "scrollRight": "Scroll toolbar right"
     },
     "groups": {
       "history": "History",

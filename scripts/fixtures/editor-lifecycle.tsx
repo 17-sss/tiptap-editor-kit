@@ -20,7 +20,7 @@ function ExternalEditor({onChange}: Pick<TiptapEditorProps, 'onChange'>) {
   const [updateCount, setUpdateCount] = useState(0);
   const editor = useEditor({
     immediatelyRender: false,
-    extensions: [StarterKit],
+    extensions: [query.has('levels') ? StarterKit.configure({heading: {levels: [2, 4]}}) : StarterKit],
     content: '<p>External</p>',
     injectCSS: false,
     onUpdate: ({transaction}) => {

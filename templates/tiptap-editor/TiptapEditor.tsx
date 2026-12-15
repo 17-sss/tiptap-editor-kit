@@ -72,6 +72,7 @@ import {DocumentToolbar} from './components/DocumentToolbar';
 import {LinkPopover} from './components/LinkPopover';
 import {ImageUploadStatusList} from './components/ImageUploadStatusList';
 import {MathToolbarButton} from './components/MathToolbarButton';
+import {ScrollableToolbar} from './components/ScrollableToolbar';
 import {ToolbarButton} from './components/ToolbarButton';
 import {ToolbarDropdown} from './components/ToolbarDropdown';
 import {ToolbarSeparator} from './components/ToolbarSeparator';
@@ -238,6 +239,11 @@ export const TiptapEditor = forwardRef<HTMLDivElement, TiptapEditorProps>(functi
     ...resolvedEditorContentProps
   } = editorContentProps ?? {};
 
+  const headingLevels = useMemo(() => {
+    if (!editor?.commands.setHeading) return [];
+    const levels = editor.extensionManager.extensions.find(({name}) => name === 'heading')?.options.levels;
+    return TIPTAP_HEADING_LEVELS.filter((level) => !Array.isArray(levels) || levels.includes(level));
+  }, [editor]);
   const headingItems: ToolbarMenuItem[] = [
     {
       key: 'paragraph',
@@ -246,7 +252,7 @@ export const TiptapEditor = forwardRef<HTMLDivElement, TiptapEditorProps>(functi
       disabled: isDisabled,
       onSelect: commands.setParagraph,
     },
-    ...TIPTAP_HEADING_LEVELS.map<ToolbarMenuItem>((level) => ({
+    ...headingLevels.map<ToolbarMenuItem>((level) => ({
       key: `heading-${level}`,
       label: t('blocks.headingLevel', {level}),
       active: editorState.headingLevel === level,
@@ -485,7 +491,7 @@ export const TiptapEditor = forwardRef<HTMLDivElement, TiptapEditorProps>(functi
       role="toolbar"
       aria-label={t('toolbar.ariaLabel')}
     >
-      <div className={toolbarCn}>
+      <ScrollableToolbar>
         {historyControls}
         <ToolbarSeparator />
         {documentControls ? (
@@ -503,7 +509,7 @@ export const TiptapEditor = forwardRef<HTMLDivElement, TiptapEditorProps>(functi
             label={t('blocks.heading')}
             icon={<HeadingIcon aria-hidden="true" />}
             active={editorState.headingLevel !== null}
-            disabled={isDisabled}
+            disabled={isDisabled || !headingLevels.length}
             items={headingItems}
             portalContainer={portalContainer}
             onOpen={commands.rememberSelection}
@@ -644,7 +650,7 @@ export const TiptapEditor = forwardRef<HTMLDivElement, TiptapEditorProps>(functi
         </div>
         <ToolbarSeparator />
         {insertControls}
-      </div>
+      </ScrollableToolbar>
       {themeToggle}
     </div>
   );
@@ -779,8 +785,6 @@ function renderToolButton({key, ...button}: ToolbarButtonItem) {
 }
 
 const rootCn = 'tiptap-editor-root';
-
-const toolbarCn = 'tiptap-editor-toolbar';
 
 const toolbarGroupCn = 'tiptap-editor-toolbar-group';
 
