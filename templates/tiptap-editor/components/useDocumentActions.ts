@@ -13,7 +13,7 @@ import {
   type DocumentSaveHandle,
 } from '../documentLocalFiles';
 import {documentForExport, hasContentChange} from '../extensions/EditorTrailingNode';
-import type {DocumentSaveSnapshot, TiptapEditorProps} from '../types';
+import type {DocumentSaveSnapshots, TiptapEditorProps} from '../types';
 
 type FileLocation = {fileName: string; format: TiptapDocumentFormat; handle?: DocumentSaveHandle};
 type SaveForm = {fileStem: string; format: TiptapDocumentFormat; saveAs: boolean};
@@ -22,7 +22,7 @@ type DocumentNotice = 'unsupported' | 'oversized' | 'openFailed' | 'saveFailed' 
 
 export interface DocumentActionsOptions extends Pick<TiptapEditorProps, 'documentKey' | 'documentName' | 'onSave' | 'onSaveAs'> {
   editor: Editor;
-  saveSnapshot: {current: DocumentSaveSnapshot | null};
+  saveSnapshots: {current: DocumentSaveSnapshots};
   disabled: boolean;
   contentUnavailable: boolean;
   saveBlocked: boolean;
@@ -31,7 +31,7 @@ export interface DocumentActionsOptions extends Pick<TiptapEditorProps, 'documen
   openContent: (content: JSONContent) => boolean;
 }
 
-export function useDocumentActions({editor, disabled, contentUnavailable, saveBlocked, isSaveBlocked, documentKey, documentName, onSave, onSaveAs, untitled, openContent, saveSnapshot}: DocumentActionsOptions) {
+export function useDocumentActions({editor, disabled, contentUnavailable, saveBlocked, isSaveBlocked, documentKey, documentName, onSave, onSaveAs, untitled, openContent, saveSnapshots}: DocumentActionsOptions) {
   const inputRef = useRef<HTMLInputElement>(null);
   const savedDoc = useRef(editor.state.doc);
   const session = useRef(0);
@@ -49,12 +49,6 @@ export function useDocumentActions({editor, disabled, contentUnavailable, saveBl
   const name = location?.fileName ?? documentName ?? untitled;
   const preferredFormat = location?.format ?? getDocumentFileFormat(name) ?? 'json';
   const format = preferredFormat === 'markdown' && !editor.markdown ? 'json' : preferredFormat;
-
-  // The parent may commit its saved value in the same render as the settled
-  // request. Release the snapshot after content synchronization in that commit.
-  useEffect(() => {
-    if (!inFlight.current) saveSnapshot.current = null;
-  });
 
   useLayoutEffect(() => {
     if (disabled) {
@@ -93,16 +87,21 @@ export function useDocumentActions({editor, disabled, contentUnavailable, saveBl
         if (savedDoc.current === event.transaction.before) savedDoc.current = editor.state.doc;
         return;
       }
+      // A fresh edit after a clean save starts a new draft. A later restore of
+      // the saved revision must still work under the same document key.
+      if (savedDoc.current === event.transaction.before) delete saveSnapshots.current.completed;
       const changed = !editor.state.doc.eq(savedDoc.current);
+      if (!changed) savedDoc.current = editor.state.doc;
       setDirty(changed);
       if (changed) setNotice((current) => current === 'saved' || current === 'downloaded' ? undefined : current);
     };
     editor.on('transaction', trackDirty);
     return () => {
       session.current += 1;
+      saveSnapshots.current = {};
       editor.off('transaction', trackDirty);
     };
-  }, [editor, documentKey]);
+  }, [editor, documentKey, saveSnapshots]);
 
   function canUseFileControls() {
     // A valid local file can recover a failed initial load.
@@ -180,8 +179,16 @@ export function useDocumentActions({editor, disabled, contentUnavailable, saveBl
           html: serializeDocumentFile(editor, 'html', target.fileName),
           json: doc.toJSON(),
         };
-        saveSnapshot.current = {doc, html: data.html, markdown: data.markdown};
-        await handler(data);
+        // A later save can start before React commits the previous result.
+        // Document replacement detaches this pair from the new document.
+        const snapshots = saveSnapshots.current;
+        snapshots.pending = {doc, html: data.html, markdown: data.markdown};
+        try {
+          await handler(data);
+          if (snapshots.pending) snapshots.completed = snapshots.pending;
+        } finally {
+          delete snapshots.pending;
+        }
       } else {
         const source = serializeDocumentFile(editor, target.format, target.fileName);
         let handle = target.handle;

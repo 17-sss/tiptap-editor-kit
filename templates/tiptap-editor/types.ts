@@ -36,6 +36,11 @@ export interface DocumentSaveSnapshot extends Pick<TiptapDocumentSaveData, 'html
   doc: Editor['state']['doc'];
 }
 
+export interface DocumentSaveSnapshots {
+  pending?: DocumentSaveSnapshot;
+  completed?: DocumentSaveSnapshot;
+}
+
 export interface TiptapDensityScale {
   fontScale?: number;
   spacingScale?: number;

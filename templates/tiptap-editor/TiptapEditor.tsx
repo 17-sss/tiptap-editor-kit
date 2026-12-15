@@ -165,7 +165,7 @@ export const TiptapEditor = forwardRef<HTMLDivElement, TiptapEditorProps>(functi
     canOpenLink,
     uploading,
     saveBlocked,
-    saveSnapshot,
+    saveSnapshots,
     imageUploads,
     contentError,
     contentUnavailable,
@@ -682,7 +682,7 @@ export const TiptapEditor = forwardRef<HTMLDivElement, TiptapEditorProps>(functi
           showControls={Boolean(documentToolbar)}
           saveShortcut={saveShortcut}
           saveBlocked={saveBlocked}
-          saveSnapshot={saveSnapshot}
+          saveSnapshots={saveSnapshots}
           isSaveBlocked={commands.isSaveBlocked}
           documentKey={documentKey}
           documentName={documentName}

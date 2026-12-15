@@ -520,17 +520,29 @@ export async function saveDuringComposition(page, fixture) {
 
 export async function savedContentEcho(page, fixture) {
   const editor = page.locator('.ProseMirror');
-  for (const format of ['markdown', 'html', 'json', 'json-reordered', 'json-defaults']) {
-    await page.goto(fixture + '?files&host=defer&echo=' + format);
+  const waitForSave = () => page.locator('.tiptap-editor-document-controls[aria-busy=true]').waitFor();
+  const finishSave = async () => {
+    await page.evaluate(() => window.dispatchEvent(new Event('test-finish-save')));
+    await page.locator('.tiptap-editor-document-controls[aria-busy=false]').waitFor();
+  };
+  const waitForEcho = (count) => page.locator('[data-reflections="' + count + '"]').waitFor({state: 'attached'});
+  const reflectSave = async (count) => {
+    await page.evaluate(() => window.dispatchEvent(new Event('test-reflect-save')));
+    await waitForEcho(count);
+  };
+  const formats = ['markdown', 'html', 'json', 'json-reordered', 'json-defaults'];
+  for (const query of [...formats, ...formats.map((format) => format + '&transition')]) {
+    const format = query.split('&')[0];
+    await page.goto(fixture + '?files&host=defer&echo=' + query);
     await editor.locator('p').click();
     await page.keyboard.press('End');
     await page.keyboard.type('A');
     await page.keyboard.press(format === 'json' || format === 'json-defaults' ? 'Control+Shift+s' : 'Control+s');
-    await page.locator('.tiptap-editor-document-controls[aria-busy=true]').waitFor();
+    await waitForSave();
     await page.keyboard.type('B');
-    await page.evaluate(() => window.dispatchEvent(new Event('test-finish-save')));
-    await page.locator('.tiptap-editor-document-controls[aria-busy=false]').waitFor();
-    assert.equal(await editor.innerText(), 'Existing contentAB', format);
+    await finishSave();
+    await waitForEcho(1);
+    assert.equal(await editor.innerText(), 'Existing contentAB', query);
     assert.equal(await page.locator('.tiptap-editor-document-dirty').count(), 1);
     await editor.press('Control+z');
     assert.equal(await editor.innerText(), 'Existing contentA');
@@ -541,6 +553,53 @@ export async function savedContentEcho(page, fixture) {
     await editor.press('Control+Shift+z');
     assert.equal(await editor.innerText(), 'Existing contentAB');
   }
+
+  // A later, explicit restore under the same document key is a real replacement.
+  await page.goto(fixture + '?files&host=ok&restore');
+  await editor.locator('p').click();
+  await page.keyboard.press('End');
+  await page.keyboard.type('A');
+  await page.keyboard.press('Control+s');
+  await page.getByRole('status').filter({hasText: 'Saved'}).waitFor();
+  await page.keyboard.type('B');
+  assert.equal(await editor.innerText(), 'Existing contentAB');
+  await page.getByRole('button', {name: 'Restore saved version'}).click();
+  assert.equal(await editor.innerText(), 'Existing contentA');
+  assert.equal(await page.locator('.tiptap-editor-document-dirty').count(), 0);
+  assert.ok(await editor.evaluate(({editor}) => !editor.can().undo()));
+
+  // The first result can arrive while Save as is still pending.
+  await page.goto(fixture + '?files&host=defer&echo=json-reordered&late');
+  await editor.locator('p').click();
+  await page.keyboard.press('End');
+  await page.keyboard.type('A');
+  await page.keyboard.press('Control+s');
+  await waitForSave();
+  await page.keyboard.type('B');
+  await finishSave();
+  await page.keyboard.press('Control+Shift+s');
+  await waitForSave();
+  await page.keyboard.type('C');
+  await reflectSave(1);
+  assert.equal(await editor.innerText(), 'Existing contentABC');
+  await finishSave();
+  await reflectSave(2);
+  assert.equal(await editor.innerText(), 'Existing contentABC');
+  await editor.press('Control+z');
+  assert.equal(await editor.innerText(), 'Existing contentAB');
+  assert.equal(await page.locator('.tiptap-editor-document-dirty').count(), 0);
+
+  // A saved HTML file includes a full document wrapper, unlike editor.getHTML().
+  await page.goto(fixture + '?files&host=ok&echo=html&late');
+  await editor.locator('p').click();
+  await page.keyboard.press('Home');
+  await page.keyboard.type('Z');
+  await page.keyboard.press('Control+s');
+  await page.getByRole('status').filter({hasText: 'Saved'}).waitFor();
+  await reflectSave(1);
+  assert.equal(await editor.evaluate(({editor}) => editor.state.selection.from), 2);
+  await editor.press('Control+z');
+  assert.equal(await editor.innerText(), 'Existing content');
 }
 
 export async function saveViewport(page, fixture, artifactDir) {

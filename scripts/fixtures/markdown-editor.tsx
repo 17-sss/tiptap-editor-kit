@@ -1,4 +1,4 @@
-import {useState, type ComponentProps} from 'react';
+import {startTransition, useState, type ComponentProps} from 'react';
 import {createRoot} from 'react-dom/client';
 import {useEditor} from '@tiptap/react';
 import {StarterKit} from '@tiptap/starter-kit';
@@ -21,6 +21,7 @@ function MarkdownFixture() {
   const [viewOnly, setViewOnly] = useState(params.has('viewer'));
   const [change, setChange] = useState<TiptapEditorChangePayload>();
   const [hostResult, setHostResult] = useState<{action: 'save' | 'saveAs'; data: TiptapDocumentSaveData}>();
+  const [reflections, setReflections] = useState(0);
 
   function load(nextContent: typeof content, type: TiptapEditorContentType = 'html') {
     setContent(nextContent);
@@ -45,6 +46,15 @@ function MarkdownFixture() {
     if (host === 'defer') {
       await new Promise<void>((resolve) => window.addEventListener('test-finish-save', () => resolve(), {once: true}));
     }
+    if (!params.has('echo')) return;
+    const reflect = () => reflectSave(data);
+    if (params.has('late')) window.addEventListener('test-reflect-save', reflect, {once: true});
+    else if (params.has('transition')) startTransition(reflect);
+    else reflect();
+  }
+
+  function reflectSave(data: TiptapDocumentSaveData) {
+    setReflections((count) => count + 1);
     const echo = params.get('echo');
     if (echo === 'markdown' || echo === 'json' || echo === 'html') {
       setContent(data[echo] ?? '');
@@ -66,6 +76,9 @@ function MarkdownFixture() {
         <button onClick={save} disabled={!change}>Save HTML and JSON</button>
         <button onClick={() => reopen('html')}>Reopen HTML</button>
         <button onClick={() => reopen('json')}>Reopen JSON</button>
+        {params.has('restore') && hostResult && (
+          <button onClick={() => setContent(hostResult.data.json)}>Restore saved version</button>
+        )}
       </div>
       <TiptapEditor
         content={content}
@@ -82,7 +95,7 @@ function MarkdownFixture() {
       />
       <output data-testid="markdown-html" hidden>{change?.html}</output>
       <output data-testid="markdown-json" hidden>{change && JSON.stringify(change.json)}</output>
-      <output data-testid="document-host-save" hidden>{hostResult && JSON.stringify(hostResult)}</output>
+      <output data-testid="document-host-save" data-reflections={reflections} hidden>{hostResult && JSON.stringify(hostResult)}</output>
     </main>
   );
 }

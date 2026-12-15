@@ -49,6 +49,7 @@ import {applySelectedBlock} from './selectedBlock';
 import {useImageUploads, type ImageUploadOptions} from './useImageUploads';
 import type {
   DocumentSaveSnapshot,
+  DocumentSaveSnapshots,
   TiptapCalloutBorderWidth,
   TiptapCodeBlockLanguage,
   TiptapCustomBlockType,
@@ -311,7 +312,7 @@ export function useTiptapEditor({
     isMarkdownContent || typeof content === 'object' ? null : {type: contentType, source: content ?? ''},
   );
   const lastDocumentKeyRef = useRef(documentKey);
-  const saveSnapshot = useRef<DocumentSaveSnapshot | null>(null);
+  const saveSnapshots = useRef<DocumentSaveSnapshots>({});
   const onChangeRef = useRef(onChange);
   onChangeRef.current = onChange;
 
@@ -769,7 +770,7 @@ export function useTiptapEditor({
   );
 
   const replaceDocumentContent = useCallback((target: Editor, nextContent: string | JSONContent | ProseMirrorNode, emitUpdate: boolean) => {
-    saveSnapshot.current = null;
+    saveSnapshots.current = {};
     resetImageUploads();
     lastSelectionRef.current = null;
     setLinkSelection(null);
@@ -822,10 +823,22 @@ export function useTiptapEditor({
       if (!documentChanged && content === undefined) return;
 
       const previous = documentChanged ? null : lastExternalContent.current;
-      const saved = documentChanged ? null : saveSnapshot.current;
       const {doc, schema} = internalEditor.state;
       const source = normalizeTiptapContent(content);
       let nextContent: string | ProseMirrorNode;
+
+      const consumeSave = (matches: (snapshot: DocumentSaveSnapshot) => boolean) => {
+        if (documentChanged) return false;
+        const snapshots = saveSnapshots.current;
+        for (const key of ['pending', 'completed'] as const) {
+          const snapshot = snapshots[key];
+          if (snapshot && matches(snapshot)) {
+            delete snapshots[key];
+            return true;
+          }
+        }
+        return false;
+      };
 
       const rejectContent = (message: ContentError['message']) => {
         // Preserve a current draft, but never expose it under a different key.
@@ -840,7 +853,7 @@ export function useTiptapEditor({
       if (typeof source === 'string') {
         if (previous?.type === contentType && previous.source === source) return;
         const currentMarkdown = isMarkdownContent && !documentChanged && isCurrentMarkdown(internalEditor, source);
-        if (saved?.[contentType] === source || currentMarkdown) {
+        if (consumeSave((saved) => saved[contentType] === source) || currentMarkdown) {
           lastExternalContent.current = {type: contentType, source};
           return;
         }
@@ -860,7 +873,7 @@ export function useTiptapEditor({
         nextContent = parsed;
         if (previous?.type === 'json' && previous.doc.eq(nextContent)) return;
         lastExternalContent.current = {type: 'json', doc: nextContent};
-        if (saved?.doc.eq(nextContent)) return;
+        if (consumeSave((saved) => saved.doc.eq(parsed))) return;
       }
       if (!documentChanged) {
         // onChange omits the typing paragraph. A host reading directly from
@@ -879,7 +892,7 @@ export function useTiptapEditor({
 
   return {
     editor,
-    saveSnapshot,
+    saveSnapshots,
     editorState: resolvedEditorState,
     fileInputRef: uploads.fileInputRef,
     portalContainer,
