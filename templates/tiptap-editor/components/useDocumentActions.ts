@@ -12,7 +12,7 @@ import {
   writeDocumentFile,
   type DocumentSaveHandle,
 } from '../documentLocalFiles';
-import {hasContentChange} from '../extensions/EditorTrailingNode';
+import {documentForExport, hasContentChange} from '../extensions/EditorTrailingNode';
 import type {TiptapDocumentSaveData, TiptapEditorProps} from '../types';
 
 type FileLocation = {fileName: string; format: TiptapDocumentFormat; handle?: DocumentSaveHandle};
@@ -172,7 +172,7 @@ export function useDocumentActions({editor, disabled, saveBlocked, isSaveBlocked
           format: target.format,
           markdown: editor.markdown ? serializeDocumentFile(editor, 'markdown', target.fileName) : null,
           html: serializeDocumentFile(editor, 'html', target.fileName),
-          json: editor.getJSON(),
+          json: documentForExport(revision).toJSON(),
         };
         saveSnapshot.current = data;
         await handler(data);

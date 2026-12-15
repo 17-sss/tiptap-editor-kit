@@ -272,6 +272,23 @@ export async function smokeUploadSaves(browser, url) {
   await button('Switch document').click();
   assert.equal(await editor.evaluate(({editor}) => editor.can().undo()), false);
 
+  for (const format of ['html', 'json']) {
+    // The reflected snapshot omits the caption placeholder. Preserve the
+    // pending retry and history in the live document that still contains it.
+    await page.goto(fixture.href + '&echo=' + format);
+    await editor.locator('p').last().click();
+    await page.keyboard.press('End');
+    await input.setInputFiles(['retry.png', 'done.png'].map(image));
+    await editor.locator('img[alt="done.png"]').waitFor();
+    assert.deepEqual(await state(), {pending: 0, failed: 1});
+    await editor.locator(':scope > [data-tiptap-trailing]').waitFor();
+    await editor.press('Control+z');
+    assert.deepEqual(await blocks(editor), ['여기', '나중 선택']);
+    await editor.press('Control+Shift+z');
+    await editor.locator('img[alt="done.png"]').waitFor();
+    assert.deepEqual(await state(), {pending: 0, failed: 1});
+  }
+
   for (const params of ['?uploads', '?uploads&toolbar&app-shortcut']) {
     await page.goto(new URL('editor-lifecycle.html' + params, url).href);
     await editor.press('Control+s');

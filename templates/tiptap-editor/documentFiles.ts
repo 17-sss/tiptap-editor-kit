@@ -2,6 +2,7 @@ import type {Editor, JSONContent} from '@tiptap/core';
 import {DOMParser as ProseMirrorDOMParser} from '@tiptap/pm/model';
 import katex from 'katex';
 
+import {createChangePayload} from './changePayload';
 import {sanitizeDocumentHtml} from './documentHtml';
 import {parseMarkdownDocument} from './markdown';
 
@@ -71,7 +72,7 @@ export async function readDocumentFile(editor: Editor, file: File) {
 }
 
 export function serializeDocumentFile(editor: Editor, format: TiptapDocumentFormat, fileName: string): string {
-  if (format === 'json') return JSON.stringify(editor.getJSON(), null, 2) + '\n';
+  if (format === 'json') return JSON.stringify(createChangePayload(editor).json, null, 2) + '\n';
   if (format === 'markdown') {
     if (!editor.markdown) throw new Error('Markdown is not enabled for this editor.');
     const source = editor.getMarkdown();
@@ -92,7 +93,7 @@ export function serializeDocumentFile(editor: Editor, format: TiptapDocumentForm
   doc.head.append(style);
   const content = doc.createElement('div');
   content.setAttribute(htmlDocumentMarker, '1');
-  content.append(sanitizeDocumentHtml(editor.getHTML()));
+  content.append(sanitizeDocumentHtml(createChangePayload(editor).html));
   doc.body.append(content);
 
   // Native MathML keeps the downloaded file readable without CSS, scripts, or a CDN.

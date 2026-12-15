@@ -149,8 +149,11 @@ async function checkDocumentCodecs(editor) {
     }
     return {original, roundTrips, sanitized, adjacent, reopenedAdjacent, errors};
   });
-  assert.deepEqual(result.roundTrips.json.content, result.original);
-  assert.deepEqual(result.roundTrips.html.content, result.original);
+  assert.deepEqual(result.original.content.slice(-2).map((node) => node.type), ['codeBlock', 'paragraph']);
+  const saved = {...result.original, content: result.original.content.slice(0, -1)};
+  assert.deepEqual(result.roundTrips.json.content, saved);
+  assert.deepEqual(result.roundTrips.html.content, saved);
+  assert.equal(result.roundTrips.markdown.content.content.at(-1).type, 'codeBlock');
   assert.equal(result.roundTrips.mathInHtml, 4);
   assert.equal(result.roundTrips.title, 'Notes.htm');
   assert.deepEqual(result.sanitized.content.map((node) => node.type), ['heading', 'callout']);
@@ -202,9 +205,14 @@ async function dropFiles(target, files, offset) {
 }
 
 async function verifyReopen(page, editor, expected) {
-  await page.waitForFunction((html) => document.querySelector('[data-testid="markdown-html"]')?.textContent === html, expected.html);
-  assert.equal(await page.getByTestId('markdown-html').textContent(), expected.html);
-  assert.deepEqual(JSON.parse(await page.getByTestId('markdown-json').textContent()), expected.json);
+  // Saving must omit the typing paragraph. Reopening restores it for editing.
+  assert.match(expected.html, /<\/pre><p><\/p>$/);
+  const savedHtml = expected.html.replace(/<p><\/p>$/, '');
+  await page.waitForFunction((html) => document.querySelector('[data-testid="markdown-html"]')?.textContent === html, savedHtml);
+  assert.equal(await page.getByTestId('markdown-html').textContent(), savedHtml);
+  assert.deepEqual(JSON.parse(await page.getByTestId('markdown-json').textContent()), {
+    ...expected.json, content: expected.json.content.slice(0, -1),
+  });
   await page.getByRole('button', {name: 'Save HTML and JSON'}).click();
   for (const format of ['HTML', 'JSON']) {
     await page.reload();

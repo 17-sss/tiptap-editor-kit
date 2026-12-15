@@ -4,6 +4,7 @@ import {decodeHTMLStrict} from 'entities/decode';
 
 import '@tiptap/markdown';
 
+import {documentForExport} from './extensions/EditorTrailingNode';
 import {isSafeHref} from './functions';
 import {inlineHtmlRanges, inlineHtmlSerializer} from './markdownInline';
 
@@ -75,7 +76,7 @@ function includeMathText(element: HTMLElement) {
 export function serializeMarkdownDocument(editor: Editor) {
   if (!editor.markdown) throw new Error('Markdown is not enabled for this editor.');
 
-  const doc = editor.getJSON();
+  const doc: JSONContent = documentForExport(editor.state.doc).toJSON();
   const source = JSON.stringify(doc);
   let prefix = '\uE000';
   while (source.includes(prefix)) prefix += '\uE000';

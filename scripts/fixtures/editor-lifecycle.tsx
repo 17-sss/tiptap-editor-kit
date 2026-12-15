@@ -47,7 +47,12 @@ function ReadOnlyUploadFixture() {
   const [saves, setSaves] = useState<string[]>([]);
   const [mounted, setMounted] = useState(true);
   const echoMarkdown = query.has('echo-markdown');
-  const [content, setContent] = useState(echoMarkdown ? '여기\n\n나중 선택' : '<p>여기</p><p>나중 선택</p>');
+  const echo = query.get('echo');
+  const [content, setContent] = useState<TiptapEditorProps['content']>(echoMarkdown ? '여기\n\n나중 선택' : '<p>여기</p><p>나중 선택</p>');
+  const onChange = (change: TiptapEditorChangePayload) => {
+    if (echoMarkdown) setContent(change.editor.getMarkdown());
+    if (echo === 'html' || echo === 'json') setContent(change[echo]);
+  };
   const attempts = useRef(new Set<string>());
   const pixel = 'data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7';
   const onImageUpload: NonNullable<TiptapEditorProps['onImageUpload']> = (file, report, signal) =>
@@ -89,7 +94,7 @@ function ReadOnlyUploadFixture() {
       <button data-testid="finish" disabled={!finish} onClick={() => finish?.()}>Finish upload</button>
       {mounted && <TiptapEditor
         contentType={echoMarkdown ? 'markdown' : 'html'}
-        onChange={echoMarkdown ? ({editor}) => setContent(editor.getMarkdown()) : undefined}
+        onChange={echoMarkdown || echo ? onChange : undefined}
         documentToolbar={query.has('toolbar')}
         saveShortcut={!query.has('app-shortcut')}
         onImageUploadStateChange={setState}

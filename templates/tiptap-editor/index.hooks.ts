@@ -1,6 +1,6 @@
 import {useCallback, useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore} from 'react';
 
-import type {EditorEvents, JSONContent} from '@tiptap/core';
+import {getHTMLFromFragment, type EditorEvents, type JSONContent} from '@tiptap/core';
 import {Highlight} from '@tiptap/extension-highlight';
 import {HorizontalRule} from '@tiptap/extension-horizontal-rule';
 import {TaskItem} from '@tiptap/extension-list';
@@ -28,7 +28,7 @@ import {EditorLink} from './extensions/EditorLink';
 import {EditorMarkdown, isCurrentMarkdown} from './extensions/EditorMarkdown';
 import {EditorBlockMath, EditorInlineMath} from './extensions/EditorMath';
 import {EditorStarterKit} from './extensions/EditorStarterKit';
-import {EditorTrailingNode, hasContentChange} from './extensions/EditorTrailingNode';
+import {documentForExport, EditorTrailingNode, hasContentChange} from './extensions/EditorTrailingNode';
 import {MarkdownTaskList} from './extensions/MarkdownLists';
 import {PasteMarkdown} from './extensions/PasteMarkdown';
 import {
@@ -779,13 +779,19 @@ export function useTiptapEditor({
         }
       }
       if (!documentChanged) {
-        // The Markdown parser can omit default attributes (e.g. textAlign: null).
-        // Compare the actual schema nodes before treating an echo as a replacement.
+        // onChange omits the typing paragraph. A host reading directly from
+        // the live editor can still send it back with the rest of the document.
+        const {doc, schema} = internalEditor.state;
+        const exported = documentForExport(doc);
         if (typeof nextContent === 'string') {
-          if (internalEditor.getHTML() === nextContent) return;
+          if (getHTMLFromFragment(exported.content, schema) === nextContent ||
+              (exported !== doc && internalEditor.getHTML() === nextContent)) return;
         } else if (isMarkdownContent) {
-          if (internalEditor.state.doc.eq(internalEditor.schema.nodeFromJSON(nextContent))) return;
-        } else if (getContentSyncKey(internalEditor.getJSON()) === nextContentKey) return;
+          // The Markdown parser can omit default attributes (e.g. textAlign: null).
+          const parsed = schema.nodeFromJSON(nextContent);
+          if (exported.eq(parsed) || doc.eq(parsed)) return;
+        } else if (getContentSyncKey(exported.toJSON()) === nextContentKey ||
+            (exported !== doc && getContentSyncKey(doc.toJSON()) === nextContentKey)) return;
       }
 
       replaceDocumentContent(internalEditor, nextContent, false);

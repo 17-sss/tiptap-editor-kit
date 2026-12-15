@@ -552,6 +552,12 @@ export async function readOnlyTail(page, fixture) {
     await hint.click();
     await page.keyboard.insertText('Caption');
     await page.locator('.tiptap-editor-document-dirty').waitFor();
+    await page.keyboard.press('Control+z');
+    await toggle();
+    assert.equal(await hint.isVisible(), false, 'undo restores the typing paragraph');
+    await toggle();
+    await editor.press('Control+Shift+z');
+    assert.equal(await hint.textContent(), 'Caption');
     await page.keyboard.press('Enter');
     const authored = await content();
     await toggle();
@@ -567,5 +573,44 @@ export async function readOnlyTail(page, fixture) {
     await toggle();
     assert.ok(await hint.isVisible());
     assert.deepEqual(await content(), original);
+  }
+}
+
+export async function saveReadingTail(page, fixture) {
+  const editor = page.locator('.ProseMirror');
+  const image = '![Final](data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7)';
+  const table = '| A | B |\n| --- | --- |\n| 1 | 2 |';
+  for (const [type, markdown] of [['image', image], ['table', table]]) {
+    for (const authored of [false, true]) {
+      await page.goto(fixture + '?files&host=ok');
+      await page.getByLabel('Markdown source').fill('Title\n\n' + markdown + (authored ? '\n\n' : ''));
+      await page.getByText('Load Markdown string').click();
+      await editor.getByText('Title').click();
+      await page.keyboard.press('End');
+      await page.keyboard.insertText(' added');
+      await page.keyboard.press('Control+s');
+      await page.waitForFunction(() => document.querySelector('[data-testid="document-host-save"]').textContent);
+      const {data} = JSON.parse(await page.getByTestId('document-host-save').textContent());
+      const types = ({content}) => content.map((node) => node.type);
+      const expected = ['paragraph', type, ...(authored ? ['paragraph'] : [])];
+      assert.deepEqual(types(data.json), expected);
+      assert.deepEqual(JSON.parse(await page.getByTestId('markdown-json').textContent()), data.json);
+      assert.equal((await page.getByTestId('markdown-html').textContent()).endsWith('<p></p>'), authored);
+      const parsed = await editor.evaluate(async ({editor}, saved) => {
+        const {parseDocumentFile} = await import('/src/components/TiptapEditor/documentFiles.ts');
+        return ['markdown', 'html'].map((format) => parseDocumentFile(editor, format, saved[format]));
+      }, data);
+      for (const doc of parsed) assert.deepEqual(types(doc), expected);
+      assert.equal(await editor.locator(':scope > p:last-child').isVisible(), true);
+      await page.getByText('Save HTML and JSON').click();
+      await page.reload();
+      await page.getByText('Toggle view only').click();
+      await page.getByLabel('Markdown source').fill(data.markdown);
+      for (const action of ['Load Markdown string', 'Reopen HTML', 'Reopen JSON']) {
+        await page.getByText(action, {exact: true}).click();
+        await editor.getByText('Title added').waitFor();
+        assert.deepEqual(types(await editor.evaluate(({editor}) => editor.getJSON())), expected, action);
+      }
+    }
   }
 }

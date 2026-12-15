@@ -102,6 +102,7 @@ Enable `documentToolbar` to show **Open**, **Save**, and **Save as** after undo 
 
 - `onSave` and `onSaveAs` override their corresponding local actions independently. Each receives `{fileName, format, markdown, html, json}` for the same document revision. Return a promise for asynchronous saves. A rejected save leaves the document marked as unsaved.
 - The `editor` in `onChange` is live. Each of `html` and `json` is computed once, on first access, from the document at the time of the change. For long documents, read only the fields you need. For example, `onChange={({json}) => setDraft(json)}` skips HTML serialization.
+- When a document ends with a block such as an image or table, the editor adds an empty paragraph for typing. Built-in saves and the document data in `onChange`, `onSave` and `onSaveAs` omit this temporary paragraph and keep blank paragraphs written by the author. The live `editor.getJSON()` and `editor.getHTML()` methods may include the typing paragraph.
 - An external `editor` without the Markdown extension supports HTML and JSON file actions. Its save callbacks receive `markdown: null`.
 - Without a handler, the first **Save** and each **Save as** ask for a name and format, then open the browser's destination picker when available. If the picker is unavailable or blocked, the editor asks the user to download a copy explicitly. Later saves can reuse a chosen destination. Opening a file does not grant write access to it.
 - HTML includes static MathML and can be opened without the editor or a CDN. External images are not bundled.
