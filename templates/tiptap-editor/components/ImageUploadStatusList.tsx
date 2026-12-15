@@ -19,10 +19,13 @@ type ImageUploadStatusLabels = Required<Omit<TiptapEditorLabels['imageUpload'], 
 export function ImageUploadStatusList({items, labels, ...actions}: ImageUploadStatusListProps) {
   const id = useId();
   const {root, trigger, open, toggle, onFocus} = useUploadPanel();
-  const failed = items.filter((item) => item.status === 'error').length;
-  const complete = items.filter((item) => item.status === 'success').length;
-  const active = items.find((item) => item.status === 'uploading');
-  const status = !active ? labels.complete : active.progress === 100 ? labels.processing : labels.uploading;
+  const remaining = items.filter((item) => item.status !== 'success');
+  const complete = items.length - remaining.length;
+  const failed = remaining.filter((item) => item.status === 'error').length;
+  const active = remaining.find((item) => item.status === 'uploading');
+  const status = active
+    ? active.progress === 100 ? labels.processing : labels.uploading
+    : failed ? labels.label : remaining.length ? labels.pending : labels.complete;
 
   return (
     <div className="tiptap-editor-upload-overlay">
@@ -46,7 +49,7 @@ export function ImageUploadStatusList({items, labels, ...actions}: ImageUploadSt
         >
           {complete === items.length ? <CheckIcon aria-hidden="true" /> : <ImagePlusIcon aria-hidden="true" />}
           <span aria-live="polite" aria-atomic="true">
-            {(active || !failed) && <span>{status} {complete} / {items.length}</span>}
+            <span>{status} {complete} / {items.length}</span>
             {failed > 0 && <span className="tiptap-editor-upload-failed">{labels.failed} {failed}</span>}
           </span>
           <ChevronDownIcon aria-hidden="true" />
@@ -57,7 +60,9 @@ export function ImageUploadStatusList({items, labels, ...actions}: ImageUploadSt
               <strong>{labels.label}</strong>
               <span>{complete} / {items.length}</span>
             </div>
-            {items.map((item) => <UploadRow key={item.id} item={item} labels={labels} {...actions} />)}
+            {(remaining.length ? remaining : items).map((item) => (
+              <UploadRow key={item.id} item={item} labels={labels} {...actions} />
+            ))}
           </div>
         )}
       </div>

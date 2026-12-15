@@ -24,7 +24,6 @@ interface Upload {
   order: number;
   file?: File;
   position?: number;
-  timer?: ReturnType<typeof setTimeout>;
 }
 
 function createUploadQueue(editor: Editor, options: () => UploadOptions, render: (items: TiptapImageUploadItem[]) => void) {
@@ -33,15 +32,27 @@ function createUploadQueue(editor: Editor, options: () => UploadOptions, render:
   let active: {entry: Upload; controller: AbortController} | undefined;
   let order = 0;
   let picker: number | null | 'cancelled' | undefined;
+  let completionTimer: ReturnType<typeof setTimeout> | undefined;
 
   function publish() {
-    render(Array.from(entries.values(), ({item}) => item));
+    const items = Array.from(entries.values(), ({item}) => item);
+    // Keep completed files in the count through slow transfers and retries.
+    // release() has already dropped their file and insertion position.
+    clearTimeout(completionTimer);
+    completionTimer = undefined;
+    if (items.length && items.every(({status}) => status === 'success')) {
+      completionTimer = setTimeout(() => {
+        completionTimer = undefined;
+        entries.clear();
+        render([]);
+      }, 1600);
+    }
+    render(items);
   }
 
   function release(entry: Upload) {
     entry.file = undefined;
     entry.position = undefined;
-    clearTimeout(entry.timer);
     const index = queue.indexOf(entry);
     if (index !== -1) queue.splice(index, 1);
     if (active?.entry === entry) {
@@ -116,7 +127,6 @@ function createUploadQueue(editor: Editor, options: () => UploadOptions, render:
       } else {
         release(entry);
         entry.item = {...entry.item, status: 'success', progress: 100};
-        entry.timer = setTimeout(() => remove(entry.item.id), 1600);
       }
     } catch (error) {
       if (signal.aborted || editor.isDestroyed) return;
@@ -143,6 +153,8 @@ function createUploadQueue(editor: Editor, options: () => UploadOptions, render:
 
   function add(files: FileList | null, position: number | null = editor.state.selection.to) {
     if (!files?.length || !editor.isEditable || editor.isDestroyed) return;
+    // A new batch can start while the previous completion notice is visible.
+    if (completionTimer !== undefined) entries.clear();
     const {errors, limit} = options();
     let accepted = 0;
     for (const file of Array.from(files)) {
@@ -170,6 +182,8 @@ function createUploadQueue(editor: Editor, options: () => UploadOptions, render:
   }
 
   function reset() {
+    clearTimeout(completionTimer);
+    completionTimer = undefined;
     if (picker !== undefined) picker = 'cancelled';
     queue.length = 0;
     entries.forEach(release);

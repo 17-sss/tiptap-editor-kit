@@ -314,6 +314,31 @@ export async function smokeUploadPanel(browser, url, artifactDir) {
   const region = page.getByRole('region', {name: '이미지 업로드 상태'});
   const choose = (...files) => page.locator('.tiptap-editor-file-input').setInputFiles(files.map(image));
   try {
+    await page.goto(new URL('editor-lifecycle.html?uploads', url).href);
+    await editor.locator('p').first().click();
+    await choose('first.png', 'late.png', 'retry.png');
+    await editor.locator('img[alt="first.png"]').waitFor();
+    assert.match(await trigger.innerText(), /1 \/ 3/);
+    // Hold the second file past the success notification's lifetime.
+    await page.waitForTimeout(1800);
+    assert.match(await trigger.innerText(), /1 \/ 3/);
+    await openPanel(page);
+    assert.equal(await region.locator('[data-status]').count(), 2);
+    await page.getByTestId('finish').click();
+    await openPanel(page);
+    await region.getByRole('button', {name: '다시 시도 retry.png'}).waitFor();
+    assert.match(await trigger.innerText(), /2 \/ 3/);
+    await page.waitForTimeout(1800);
+    assert.match(await trigger.innerText(), /2 \/ 3/);
+    await region.getByRole('button', {name: '다시 시도 retry.png'}).click();
+    await editor.locator('img[alt="retry.png"]').waitFor();
+    assert.match(await trigger.innerText(), /업로드 완료 3 \/ 3/);
+    await choose('second.png', 'processing.png');
+    await editor.locator('img[alt="second.png"]').waitFor();
+    assert.match(await trigger.innerText(), /서버 처리 중 1 \/ 2/);
+    await page.getByTestId('finish').click();
+    await trigger.waitFor({state: 'detached'});
+
     await page.goto(new URL('editor-lifecycle.html?uploads&limit=12', url).href);
     await editor.locator('p').first().click();
     const initial = await content.boundingBox();
@@ -410,8 +435,8 @@ export async function smokeUploadPanel(browser, url, artifactDir) {
     if (artifactDir) await theme.screenshot({path: artifactDir + '/uploads-narrow.png'});
     await finish();
     await openPanel(page);
-    await region.locator('[data-status="success"]').first().waitFor();
-    await region.locator('[data-status="success"]').first().waitFor({state: 'detached'});
+    await region.locator('[data-status="uploading"]').waitFor({state: 'detached'});
+    assert.match(await trigger.innerText(), /14 \/ 15/);
     assert.equal(await region.locator('[data-status]').count(), 1);
     await editor.focus();
     await trigger.focus();
