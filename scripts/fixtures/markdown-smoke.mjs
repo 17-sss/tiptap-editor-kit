@@ -20,6 +20,44 @@ const roundTripSource = [
 
 const snapshot = (editor) => editor.evaluate(({editor: instance}) => ({html: instance.getHTML(), json: instance.getJSON()}));
 
+export const longMarkdown = Array.from({length: 640}, (_, index) => {
+  if (index % 32 === 8) return `- [X] 완료 ${index}\n  - [ ] 하위\n  - [x] 완료\n- [ ] 대기`;
+  if (index % 32 === 16) return `1. 목록 ${index}\n2. 다음\n   - [x] 선택\n   - [ ] 미선택`;
+  return `일반 문단 ${index}에서 구조와 파싱을 검증합니다. Normal text for the editor.`;
+}).join('\n\n');
+
+async function checkLongMarkdown(editor) {
+  const result = await editor.evaluate(async ({editor}, source) => {
+    const {parseDocumentFile} = await import('/src/components/TiptapEditor/documentFiles.ts');
+    // Probe the expensive operation directly instead of imposing a machine-specific time limit.
+    let splits = 0;
+    class Paragraph extends String {
+      split(...args) {
+        splits++;
+        return super.split(...args);
+      }
+    }
+    const tasks = editor.extensionManager.extensions.find(({name}) => name === 'taskList');
+    tasks.config.markdownTokenizer.tokenize(new Paragraph(source), [], {});
+    const {content} = parseDocumentFile(editor, 'markdown', source);
+    const checked = (list) => list.content.map((item) => item.attrs.checked);
+    return {
+      splits,
+      blocks: content.length,
+      paragraphs: content.filter(({type}) => type === 'paragraph').length,
+      tasks: content.filter(({type}) => type === 'taskList').map((list) => [
+        checked(list), checked(list.content[0].content[1]),
+      ]),
+      ordered: content.filter(({type}) => type === 'orderedList').map((list) => checked(list.content[1].content[1])),
+    };
+  }, longMarkdown);
+  assert.equal(result.splits, 0);
+  assert.equal(result.blocks, 640);
+  assert.equal(result.paragraphs, 600);
+  assert.deepEqual(result.tasks, Array(20).fill([[true, false], [false, true]]));
+  assert.deepEqual(result.ordered, Array(20).fill([true, false]));
+}
+
 const markdownRegressions = [
   ['empty blockquote and multiline list item', '# Start\n\n>\n\n-\n  List text\n\nEnd', [/^<h1>Start<\/h1>/, /<blockquote>/, /<li><p>List text<\/p><\/li>/, /<p>End<\/p>/]],
   ['headings and code in ordered lists', '0. # Heading\n\n   ```bash\n   npm run dev\n   ```\n\n1. Next', [/<ol start="0">/, /<h1>Heading<\/h1>/, />npm run dev<\/code>/, /<li><p>Next<\/p><\/li>/]],
@@ -227,6 +265,7 @@ export async function smokeMarkdown(browser, url, artifactDir) {
     await page.goto(fixture.href);
     const existing = editor.getByText('Existing content', {exact: true});
     await existing.waitFor();
+    await checkLongMarkdown(editor);
     await checkMarkdownRegressions(editor);
     await editor.press('End');
     assert.equal(await dropFiles(existing, [{name: 'inline.MD', source: '**inserted** '}], 9), true);

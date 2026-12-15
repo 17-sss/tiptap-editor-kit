@@ -1,4 +1,18 @@
 import type {JSONContent, MarkdownParseHelpers, MarkdownRendererHelpers, MarkdownToken} from '@tiptap/core';
+import {TaskList} from '@tiptap/extension-list';
+
+const taskTokenizer = TaskList.config.markdownTokenizer;
+export const MarkdownTaskList = taskTokenizer ? TaskList.extend({
+  markdownTokenizer: {
+    ...taskTokenizer,
+    tokenize(source, tokens, lexer) {
+      // Marked can invoke tokenize directly. Reuse the extension's prefix test
+      // before its indented block parser splits the entire remaining source.
+      if (typeof taskTokenizer.start === 'function' && taskTokenizer.start(source) === -1) return;
+      return taskTokenizer.tokenize(source, tokens, lexer);
+    },
+  },
+}) : TaskList;
 
 export function parseListItem(token: MarkdownToken, helpers: MarkdownParseHelpers): JSONContent {
   // Marked uses text tokens for paragraphs in tight lists.

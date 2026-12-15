@@ -3,7 +3,7 @@ import {useCallback, useEffect, useLayoutEffect, useRef, useState, useSyncExtern
 import type {EditorEvents, JSONContent} from '@tiptap/core';
 import {Highlight} from '@tiptap/extension-highlight';
 import {HorizontalRule} from '@tiptap/extension-horizontal-rule';
-import {TaskItem, TaskList} from '@tiptap/extension-list';
+import {TaskItem} from '@tiptap/extension-list';
 import {Subscript} from '@tiptap/extension-subscript';
 import {Superscript} from '@tiptap/extension-superscript';
 import {Table, TableKit} from '@tiptap/extension-table';
@@ -29,6 +29,7 @@ import {EditorMarkdown} from './extensions/EditorMarkdown';
 import {EditorBlockMath, EditorInlineMath} from './extensions/EditorMath';
 import {EditorStarterKit} from './extensions/EditorStarterKit';
 import {EditorTrailingNode, hasContentChange} from './extensions/EditorTrailingNode';
+import {MarkdownTaskList} from './extensions/MarkdownLists';
 import {PasteMarkdown} from './extensions/PasteMarkdown';
 import {
   canUseLinkHref,
@@ -189,7 +190,7 @@ const tiptapEditorExtensions = [
   Color.configure({types: [TextStyle.name]}),
   HorizontalRule,
   TextAlign.configure({types: ['heading', 'paragraph', 'image', 'table']}),
-  TaskList,
+  MarkdownTaskList,
   TaskItem.configure({nested: true}),
   Highlight.configure({multicolor: true}),
   AlignableImage.configure({
