@@ -348,3 +348,43 @@ export async function smokeUploadPanel(browser, url, artifactDir) {
     await page.close();
   }
 }
+
+export async function smokeRapidCaret(browser, url) {
+  const page = await browser.newPage({viewport: {width: 1050, height: 710}});
+  const editor = page.locator('.ProseMirror');
+  const paragraphs = ['AAA 여기는 첫 문단입니다', 'BBB 여기는 다음 문단입니다', 'CCC 여기는 끝 문단입니다'];
+  const img = '<img src="data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7">';
+  try {
+    await page.goto(new URL('editor-lifecycle.html?uploads&limit=10', url).href);
+    for (const mode of ['plain', 'preloaded', 'upload']) {
+      const html = paragraphs.map((text) => '<p>' + text + '</p>' + (mode === 'preloaded' ? img.repeat(10) : '')).join('');
+      await editor.evaluate((el, html) => el.editor.commands.setContent(html), html);
+      await page.getByLabel('Outside').focus();
+      const expected = [];
+      for (const text of paragraphs) {
+        await editor.locator('p').filter({hasText: text}).click();
+        await page.keyboard.press('Home');
+        for (let i = 0; i < 4; i++) await page.keyboard.press('ArrowRight');
+        const caret = await page.evaluate(() => {
+          const {focusNode, focusOffset} = getSelection();
+          return [focusNode.textContent, focusOffset];
+        });
+        assert.deepEqual(caret, [text, 4], mode + ' before opening the file picker');
+        if (mode !== 'upload') continue;
+        const names = Array.from({length: 10}, (_, i) => text.slice(0, 3) + i + '.png');
+        const chooser = page.waitForEvent('filechooser');
+        await page.getByRole('button', {name: '이미지 추가'}).click();
+        await (await chooser).setFiles(names.map(image));
+        await editor.locator('img[alt="' + names.at(-1) + '"]').waitFor();
+        expected.push(text.slice(0, 4), ...names, text.slice(4));
+      }
+      if (mode === 'upload') assert.deepEqual(await blocks(editor), expected);
+    }
+    await editor.locator('p').first().click();
+    await page.keyboard.press('End');
+    await page.keyboard.press('Shift+Home');
+    assert.equal(await page.evaluate(() => getSelection().toString()), 'AAA ');
+  } finally {
+    await page.close();
+  }
+}
