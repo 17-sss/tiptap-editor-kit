@@ -101,7 +101,20 @@ Markdown은 일반적인 CommonMark 문법과 표, 할 일 목록, URL 자동 �
 - `onSave`와 `onSaveAs`는 각각 기본 저장 동작을 대체합니다. 같은 시점의 문서에서 생성한 `{fileName, format, markdown, html, json}`을 받습니다. 비동기 저장은 Promise를 반환하세요. 저장에 실패하면 미저장 상태를 유지합니다. `onChange`는 편집 중의 HTML과 JSON을 계속 알립니다.
 - 외부 `editor`에 Markdown 확장이 없으면 HTML과 JSON 파일만 열고 저장할 수 있습니다. 이 경우 저장 콜백에는 `markdown: null`이 전달됩니다.
 - 핸들러가 없으면 첫 **저장**과 매번의 **다른 이름으로 저장**에서 이름과 형식을 지정한 뒤 브라우저의 저장 위치 선택 창을 엽니다. 브라우저가 위치 선택을 지원하지 않거나 차단하면 다운로드를 직접 확인합니다. 한 번 선택한 위치는 다음 저장에서 재사용할 수 있지만, 파일을 여는 것만으로 그 파일에 대한 쓰기 권한이 생기지는 않습니다.
-- 편집기 전용 서식을 유지하며 다시 열려면 Tiptap JSON을 선택하세요. Markdown은 일부 서식을 표현하지 못합니다. HTML은 정적 MathML을 포함해 에디터와 CDN 없이 열 수 있지만 외부 이미지를 파일에 포함하지는 않습니다.
+- HTML은 정적 MathML을 포함해 에디터와 CDN 없이 열 수 있지만 외부 이미지를 파일에 포함하지는 않습니다.
+
+Markdown 저장은 일반 문법을 유지하고, 첨자, 서식이 있는 공백, 구분자가 겹치는 인라인 코드, 크기를 조절한 이미지 등에는 HTML을 섞어 씁니다. HTML을 제거하는 다른 뷰어에서는 해당 서식이 달라질 수 있습니다. 문단 정렬이나 표의 열 너비, 병합 셀, 셀 안의 여러 문단을 그대로 보존하려면 Tiptap JSON을 선택하세요.
+
+앱에서 저장 형식을 안내할 때만 다음처럼 문서 JSON을 검사할 수 있습니다. 이 예시는 정렬, 열 너비 또는 셀 병합이 있는 경우에만 JSON을 권합니다. 사용자는 계속 Markdown을 선택할 수 있습니다.
+
+```ts
+import type {JSONContent} from '@tiptap/react';
+
+function suggestJson({attrs, content}: JSONContent): boolean {
+  if (attrs?.textAlign || attrs?.colwidth || attrs?.colspan > 1 || attrs?.rowspan > 1) return true;
+  return content?.some(suggestJson) ?? false;
+}
+```
 
 진행 중이거나 실패한 이미지가 남으면 내장 저장과 다른 이름으로 저장이 차단됩니다. 실패 항목을 다시 시도하거나 제외하세요. 저장 요청은 그 시점의 문서로 실행 취소 이력을 나눕니다. 저장 응답을 기다리는 동안 추가로 입력한 내용은 미저장 상태로 남습니다.
 

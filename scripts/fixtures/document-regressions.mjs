@@ -346,3 +346,20 @@ export async function saveHistory(page, fixture) {
   assert.equal((await editor.innerText()).trim(), '');
   assert.equal(await editor.evaluate((el) => el.editor.can().undo()), false);
 }
+
+export async function invalidFileKeepsHistory(page, fixture) {
+  await page.goto(fixture + '?files');
+  const editor = page.locator('.ProseMirror');
+  await editor.press('End');
+  await page.keyboard.insertText('!');
+  for (const [name, buffer] of [['invalid.json', Buffer.from('{"type":"doc","content":[{"type":"unknown"}]}')],
+    ['invalid.md', Buffer.from([255])], ['invalid.html', Buffer.from([255])]]) {
+    await fileInput(page).setInputFiles({name, mimeType: 'application/octet-stream', buffer});
+    await page.getByRole('alert').getByText('Could not open the file.').waitFor();
+    assert.equal(await editor.innerText(), 'Existing content!');
+    await editor.press('Control+z');
+    assert.equal(await editor.innerText(), 'Existing content');
+    await editor.press('Control+Shift+z');
+    assert.equal(await editor.innerText(), 'Existing content!');
+  }
+}

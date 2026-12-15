@@ -5,6 +5,7 @@ import {decodeHTMLStrict} from 'entities/decode';
 import '@tiptap/markdown';
 
 import {isSafeHref} from './functions';
+import {inlineHtmlRanges} from './markdownInline';
 
 const markdownLink = /\[[^\]\r\n]+\][ \t]*(?:\(|\[)|^ {0,3}\[[^\]\r\n]+\]:|<(?:[a-z][a-z\d+.-]*:[^ <>]+|[^ <>@]+@[^ <>@]+)>/im;
 const blockTextMarker = /^( {0,3})(#{1,6}(?=[ \t]|$)|[-+](?=[ \t]|$)|-{2,}(?=[ \t]*$)|=+(?=[ \t]*$)|\d{1,9}[.)](?=[ \t]|$)|:::(?=[\w \t]|$))/gm;
@@ -44,7 +45,7 @@ function renderCodeSpan(text: string) {
   let length = 1;
   for (const run of text.matchAll(/`+/g)) length = Math.max(length, run[0].length + 1);
   const fence = '`'.repeat(length);
-  const pad = /^ +$/.test(text) ? '' : ' ';
+  const pad = !/^ +$/.test(text) && /^[` ]|[` ]$/.test(text) ? ' ' : '';
   return `${fence}${pad}${text}${pad}${fence}`;
 }
 
@@ -82,6 +83,12 @@ export function serializeMarkdownDocument(editor: Editor) {
   }
 
   function escapeText(node: JSONContent, parentType?: string, previous?: JSONContent, next?: JSONContent, inTable = false): JSONContent {
+    if (node.type === 'image' && (node.attrs?.width != null || node.attrs?.height != null)) {
+      const image = DOMSerializer.fromSchema(editor.schema).serializeNode(editor.schema.nodeFromJSON(node));
+      if (image instanceof HTMLElement) {
+        return {type: 'paragraph', content: [{type: 'text', text: reserve(image.outerHTML)}]};
+      }
+    }
     if (node.type === 'codeBlock' || node.marks?.some(({type}) => type === 'code')) return node;
     if (node.type === 'text' && node.text) {
       let text = node.text
@@ -112,23 +119,32 @@ export function serializeMarkdownDocument(editor: Editor) {
     if (!node.content) return node;
     const isInTable = inTable || node.type === 'table';
     const content: JSONContent[] = [];
+    const ranges = inlineHtmlRanges(node.content);
     for (let index = 0; index < node.content.length; index += 1) {
       const child = node.content[index];
+      const endHtml = ranges.get(index);
+      if (endHtml !== undefined) {
+        content.push(inlineHtml(node.content.slice(index, endHtml)));
+        index = endHtml - 1;
+        continue;
+      }
       if (literalCode(child)) {
         let end = index + 1;
         while (literalCode(node.content[end])) end += 1;
         const text = child.text ?? '';
         const marks = child.marks ?? [];
-        const italicLink = marks.some(({type}) => type === 'italic') && marks.some(({type}) => type === 'link');
+        const linked = marks.some(({type}) => type === 'link');
+        const wrapCode = marks.length > 1 || /^\s|\s$/.test(text);
         // Use HTML for code that the Markdown renderer cannot wrap unambiguously.
-        if (end > index + 1 || italicLink || /[\r\n]/.test(text) ||
-            (isInTable && /^\s|\s$/.test(text) && text.includes('|'))) {
+        if (end > index + 1 || /[\r\n]/.test(text) ||
+            (linked && (marks.length > 2 || /[\[\]]/.test(text))) ||
+            (isInTable && wrapCode && text.includes('|'))) {
           content.push(inlineHtml(node.content.slice(index, end)));
           index = end - 1;
           continue;
         }
-        // Render before Tiptap moves the spaces outside the code mark.
-        if (/^\s|\s$/.test(text)) {
+        // Place the code fence inside other marks so ~~ and similar delimiters stay outside.
+        if (wrapCode) {
           content.push({...child, text: reserve(renderCodeSpan(text)), marks: child.marks?.filter(({type}) => type !== 'code')});
           continue;
         }
@@ -175,6 +191,9 @@ export function parseMarkdownDocument(editor: Editor, source: string): JSONConte
 }
 
 function normalizeMarkdownMarks(node: JSONContent, schema: Schema) {
+  for (const mark of node.marks ?? []) {
+    if (mark.type === 'highlight' && mark.attrs?.color === '') mark.attrs = {...mark.attrs, color: null};
+  }
   // Custom schemas may disallow combinations that are valid Markdown (for example link and code).
   if (node.marks && node.marks.length > 1) {
     const marks = node.marks.reduce<readonly Mark[]>((set, mark) => schema.markFromJSON(mark).addToSet(set), []);
