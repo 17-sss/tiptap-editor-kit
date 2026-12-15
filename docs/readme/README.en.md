@@ -86,7 +86,7 @@ When the same internal editor is reused for different records, pass a stable `do
 
 ### Save locally or in your app
 
-Enable `documentToolbar` to show **Open**, **Save**, and **Save as** after undo and redo. The full toolbar scrolls horizontally on narrow screens.
+Enable `documentToolbar` to show **Open**, **Save**, and **Save as** after undo and redo.
 
 ```tsx
 <TiptapEditor
@@ -142,6 +142,10 @@ Serve the host page with `<!doctype html>` so KaTeX renders in standards mode. F
 ## Editor configuration
 
 By default the editor grows with its content and the toolbar sticks to the top while the editor is in view. To scroll only the document, set `style={{height: '400px'}}` or `style={{height: '100dvh'}}` on `TiptapEditor`. This works with or without `documentToolbar`.
+
+The heading menu shows the current level and supports H1 through H6. An external editor can restrict the available levels. When the toolbar overflows, scroll horizontally or use the left and right buttons to reach hidden tools while keeping the text selected.
+
+Select part of a paragraph or heading to turn just that text into a callout, blockquote or code block. The surrounding text keeps its formatting. Code blocks contain plain text. Undo once to restore the original selection and formatting. Selections across separate list items or table cells are left intact.
 
 | Need | Setting |
 | --- | --- |

@@ -56,6 +56,8 @@ export async function smokeSelectedBlocks(browser, url) {
       ['codeBlock', () => page.keyboard.press('ControlOrMeta+Alt+c')],
     ]) {
       await dragSelection(page, editor);
+      const selection = () => editor.evaluate(({editor}) => editor.state.selection.toJSON());
+      const selected = await selection();
       await apply();
       const {content} = await snapshot();
       assert.deepEqual(content.map((node) => node.type), ['paragraph', type, 'paragraph']);
@@ -64,6 +66,7 @@ export async function smokeSelectedBlocks(browser, url) {
       const inner = type === 'codeBlock' ? content[1] : content[1].content[0];
       assert.deepEqual(inner.content, [{type: 'text', text: '선택'}]);
       await checkUndo(original);
+      assert.deepEqual(await selection(), selected, type);
     }
 
     for (const [from, to] of [[3, 3], [1, 7]]) {
