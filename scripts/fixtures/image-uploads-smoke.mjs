@@ -315,6 +315,8 @@ export async function smokeUploadSaves(browser, url) {
   await button('Finish upload').click();
   assert.deepEqual(await blocks(editor), ['여기', '나중 선택']);
 
+  await checkInvalidJSON(page, fixture.href);
+
   for (const format of ['html', 'json', 'json-defaults']) {
     // The reflected snapshot omits the caption placeholder. Preserve the
     // pending retry and history in the live document that still contains it.
@@ -347,6 +349,83 @@ export async function smokeUploadSaves(browser, url) {
     }
   }
   await page.close();
+}
+
+async function checkInvalidJSON(page, fixture) {
+  const editor = page.locator('.ProseMirror');
+  const hint = () => editor.locator(':scope > :first-child').evaluate((el) => getComputedStyle(el, '::before').content);
+  const input = page.locator('.tiptap-editor-file-input');
+  const button = (name) => page.getByRole('button', {name, exact: true});
+  const state = async () => JSON.parse(await page.getByTestId('upload-state').textContent());
+  // Reject a malformed update before it can discard the current draft.
+  await page.goto(fixture + '&json-seed');
+  await editor.locator('p').first().click();
+  await page.keyboard.press('End');
+  await page.keyboard.type('Z');
+  await input.setInputFiles(image('late.png'));
+  const invalidJSON = page.getByRole('alert').filter({hasText: 'JSON'});
+  for (const action of ['Unknown node', 'Nested paragraphs']) {
+    await button(action).click();
+    assert.deepEqual(await blocks(editor), ['여기Z', '나중 선택'], action);
+    assert.deepEqual(await state(), {pending: 1, failed: 0});
+    assert.equal(await editor.evaluate(({editor}) => editor.state.selection.from), 4);
+    assert.ok(await invalidJSON.isVisible());
+    await button('Refresh content').click();
+    assert.equal(await invalidJSON.count(), 0);
+    assert.deepEqual(await blocks(editor), ['여기Z', '나중 선택']);
+  }
+  await editor.press('Control+z');
+  assert.deepEqual(await blocks(editor), ['여기', '나중 선택']);
+  await editor.press('Control+Shift+z');
+  await button('Unknown node').click();
+  await button('Switch document').click();
+  assert.ok(await invalidJSON.isVisible());
+  assert.ok(await editor.evaluate(({editor}) => editor.isEmpty && !editor.can().undo()));
+  assert.equal(await hint(), 'none');
+  assert.deepEqual(await state(), {pending: 0, failed: 0});
+  assert.ok(await button('저장').isDisabled());
+  assert.ok(await button('다른 이름으로 저장').isDisabled());
+  await editor.press('Control+s');
+  await editor.press('Control+Shift+s');
+  assert.equal(await page.getByTestId('saves').textContent(), '[]');
+  await button('Empty document').click();
+  assert.equal(await invalidJSON.count(), 0);
+  assert.ok(await editor.evaluate(({editor}) => editor.isEmpty && editor.isEditable));
+  assert.equal(await hint(), '"내용을 입력하세요."');
+  assert.ok(await button('저장').isEnabled());
+  assert.equal(await page.locator('.tiptap-editor-document-dirty').count(), 0);
+
+  await button('Unknown node').click();
+  await button('Switch document').click();
+  assert.ok(await button('저장').isDisabled());
+  await button('Refresh content').click();
+  assert.deepEqual(await blocks(editor), ['여기', '나중 선택']);
+  assert.equal(await invalidJSON.count(), 0);
+  assert.ok(await button('저장').isEnabled());
+  assert.equal(await page.locator('.tiptap-editor-document-dirty').count(), 0);
+
+  await page.goto(fixture + '&json-seed&invalid-json');
+  await editor.waitFor();
+  assert.ok(await invalidJSON.isVisible());
+  assert.ok(await editor.evaluate(({editor}) => editor.isEmpty && !editor.can().undo() && !editor.isEditable));
+  assert.equal(await hint(), 'none');
+  assert.ok(await button('저장').isDisabled());
+  const openFile = page.waitForEvent('filechooser');
+  await button('열기').click();
+  await (await openFile).setFiles({name: 'recovered.md', mimeType: 'text/markdown', buffer: Buffer.from('Recovered')});
+  await editor.getByText('Recovered').waitFor();
+  assert.equal(await invalidJSON.count(), 0);
+  assert.ok(await editor.evaluate(({editor}) => editor.isEditable && !editor.can().undo()));
+  assert.ok(await button('저장').isEnabled());
+  assert.equal(await page.locator('.tiptap-editor-document-dirty').count(), 0);
+  assert.equal(await page.locator('.tiptap-editor-document-name').innerText(), 'recovered.md');
+  await editor.press('End');
+  await page.keyboard.type('Z');
+  await button('Nested paragraphs').click();
+  assert.ok(await invalidJSON.isVisible());
+  assert.deepEqual(await blocks(editor), ['RecoveredZ']);
+  assert.ok(await editor.evaluate(({editor}) => editor.isEditable && editor.can().undo()));
+  assert.equal(await page.locator('.tiptap-editor-document-dirty').count(), 1);
 }
 
 export async function smokeUploadPanel(browser, url, artifactDir) {

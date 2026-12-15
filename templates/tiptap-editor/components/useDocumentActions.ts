@@ -24,13 +24,14 @@ export interface DocumentActionsOptions extends Pick<TiptapEditorProps, 'documen
   editor: Editor;
   saveSnapshot: {current: DocumentSaveSnapshot | null};
   disabled: boolean;
+  contentUnavailable: boolean;
   saveBlocked: boolean;
   isSaveBlocked: () => boolean;
   untitled: string;
   openContent: (content: JSONContent) => boolean;
 }
 
-export function useDocumentActions({editor, disabled, saveBlocked, isSaveBlocked, documentKey, documentName, onSave, onSaveAs, untitled, openContent, saveSnapshot}: DocumentActionsOptions) {
+export function useDocumentActions({editor, disabled, contentUnavailable, saveBlocked, isSaveBlocked, documentKey, documentName, onSave, onSaveAs, untitled, openContent, saveSnapshot}: DocumentActionsOptions) {
   const inputRef = useRef<HTMLInputElement>(null);
   const savedDoc = useRef(editor.state.doc);
   const session = useRef(0);
@@ -75,9 +76,12 @@ export function useDocumentActions({editor, disabled, saveBlocked, isSaveBlocked
 
   useEffect(() => {
     savedDoc.current = editor.state.doc;
+    setDirty(false);
+  }, [editor, documentKey, contentUnavailable]);
+
+  useEffect(() => {
     inFlight.current = false;
     setLocation(undefined);
-    setDirty(false);
     setBusy(false);
     setNotice(undefined);
     setOpening(undefined);
@@ -100,12 +104,13 @@ export function useDocumentActions({editor, disabled, saveBlocked, isSaveBlocked
     };
   }, [editor, documentKey]);
 
-  function isEditable() {
-    return editable.current && !editor.isDestroyed && editor.isEditable;
+  function canUseFileControls() {
+    // A valid local file can recover a failed initial load.
+    return editable.current && !editor.isDestroyed && (editor.isEditable || contentUnavailable);
   }
 
   function acceptOpen(candidate: OpenCandidate) {
-    if (!isEditable()) return;
+    if (!canUseFileControls()) return;
     try {
       if (!openContent(candidate.content)) throw new Error('Could not replace the document.');
       savedDoc.current = editor.state.doc;
@@ -121,7 +126,7 @@ export function useDocumentActions({editor, disabled, saveBlocked, isSaveBlocked
   }
 
   async function run(action: (isCurrent: () => boolean) => Promise<void>, failure: 'openFailed' | 'saveFailed') {
-    if (!isEditable() || inFlight.current) return;
+    if (!canUseFileControls() || inFlight.current) return;
     const initialSession = session.current;
     const isCurrent = () => session.current === initialSession && !editor.isDestroyed;
     inFlight.current = failure === 'openFailed' ? 'open' : 'save';
@@ -142,14 +147,14 @@ export function useDocumentActions({editor, disabled, saveBlocked, isSaveBlocked
 
   async function prepareOpen(file: File, isCurrent: () => boolean) {
     const next = await readDocumentFile(editor, file);
-    if (!isCurrent() || !isEditable()) return;
+    if (!isCurrent() || !canUseFileControls()) return;
     const candidate = {location: {fileName: file.name, format: next.format}, content: next.content};
     if (isSaveBlocked() || !editor.state.doc.eq(savedDoc.current)) setOpening(candidate);
     else acceptOpen(candidate);
   }
 
   function open() {
-    if (isEditable() && !inFlight.current) inputRef.current?.click();
+    if (canUseFileControls() && !inFlight.current) inputRef.current?.click();
   }
 
   function openFile(file: File) {
@@ -157,7 +162,7 @@ export function useDocumentActions({editor, disabled, saveBlocked, isSaveBlocked
   }
 
   function save(saveAs: boolean, target: FileLocation, form?: SaveForm) {
-    if (isSaveBlocked()) return;
+    if (contentUnavailable || isSaveBlocked()) return;
     setSaveForm(undefined);
     void run(async (isCurrent) => {
       // Split the undo group at the snapshot, never at asynchronous completion.
@@ -186,7 +191,7 @@ export function useDocumentActions({editor, disabled, saveBlocked, isSaveBlocked
           } catch (error) {
             if (!(error instanceof DOMException && error.name === 'SecurityError')) throw error;
           }
-          if (!isCurrent() || !isEditable()) return;
+          if (!isCurrent() || !canUseFileControls()) return;
           if (!handle) {
             setSavePickerBlocked(true);
             setSaveForm(form);
@@ -211,7 +216,7 @@ export function useDocumentActions({editor, disabled, saveBlocked, isSaveBlocked
   }
 
   function requestSave(saveAs: boolean) {
-    if (!isEditable() || editor.view.composing || inFlight.current || isSaveBlocked() || opening || saveForm) return;
+    if (contentUnavailable || !canUseFileControls() || editor.view.composing || inFlight.current || isSaveBlocked() || opening || saveForm) return;
     const handler = saveAs ? onSaveAs : onSave;
     if (handler || (!saveAs && location?.handle)) {
       save(saveAs, location ?? {fileName: makeDocumentFileName(name, format, untitled), format});

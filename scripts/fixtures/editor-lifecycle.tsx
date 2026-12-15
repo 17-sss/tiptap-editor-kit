@@ -48,6 +48,8 @@ function uploadDocument(textAlign?: string | null) {
   };
 }
 
+const unknownDocument = {type: 'doc', content: [{type: 'unknownBlock'}]};
+
 function ReadOnlyUploadFixture() {
   const [viewOnly, setViewOnly] = useState(false);
   const [editable, setEditable] = useState(true);
@@ -59,8 +61,11 @@ function ReadOnlyUploadFixture() {
   const [mounted, setMounted] = useState(true);
   const echoMarkdown = query.has('echo-markdown');
   const echo = query.get('echo');
-  const [content, setContent] = useState<TiptapEditorProps['content']>(() =>
-    query.has('json-seed') ? uploadDocument() : echoMarkdown ? '여기\n\n나중 선택' : '<p>여기</p><p>나중 선택</p>');
+  const [content, setContent] = useState<TiptapEditorProps['content']>(() => {
+    if (query.has('invalid-json')) return unknownDocument;
+    if (query.has('json-seed')) return uploadDocument();
+    return echoMarkdown ? '여기\n\n나중 선택' : '<p>여기</p><p>나중 선택</p>';
+  });
   const onChange = (change: TiptapEditorChangePayload) => {
     if (echoMarkdown) setContent(change.editor.getMarkdown());
     if (echo === 'html' || echo === 'json') setContent(change[echo]);
@@ -109,7 +114,10 @@ function ReadOnlyUploadFixture() {
       <button onClick={() => setContent('<p>Reset</p>')}>Replace content</button>
       {query.has('json-seed') && <>
         <button onClick={() => setContent(uploadDocument(null))}>Refresh content</button>
+        <button onClick={() => setContent({type: 'doc', content: []})}>Empty document</button>
         <button onClick={() => setContent(uploadDocument('right'))}>Align content</button>
+        <button onClick={() => setContent(unknownDocument)}>Unknown node</button>
+        <button onClick={() => setContent({type: 'doc', content: [{type: 'paragraph', content: uploadDocument().content}]})}>Nested paragraphs</button>
       </>}
       <button onClick={() => setMounted(false)}>Unmount</button>
       <button data-testid="finish" disabled={!finish} onClick={() => finish?.()}>Finish upload</button>

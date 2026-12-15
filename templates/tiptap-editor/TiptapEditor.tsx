@@ -167,7 +167,8 @@ export const TiptapEditor = forwardRef<HTMLDivElement, TiptapEditorProps>(functi
     saveBlocked,
     saveSnapshot,
     imageUploads,
-    markdownContentError,
+    contentError,
+    contentUnavailable,
     resolvedTheme,
     themeName,
     themeTokens,
@@ -189,7 +190,7 @@ export const TiptapEditor = forwardRef<HTMLDivElement, TiptapEditorProps>(functi
     imageUploads: {limit, errors: editorErrorMessages, onImageUploadStateChange},
   });
 
-  const editorCanEdit = Boolean(editor && editorEditable);
+  const editorCanEdit = Boolean(editor && editorEditable && !contentUnavailable);
   useStickyCaret(editor, editorCanEdit);
   useScrollableTables(editor, editorCanEdit, t('table.scrollable'));
   const editorEditability = useMemo(() => ({
@@ -198,6 +199,7 @@ export const TiptapEditor = forwardRef<HTMLDivElement, TiptapEditorProps>(functi
     codeBlockOptions,
   } as const), [editorCanEdit, viewOnly, codeBlockOptions]);
   const documentDrop = useDocumentDrop(editor, editorCanEdit, documentKey);
+  const errorMessage = documentDrop.error ? 'document.' + documentDrop.error : contentError;
   const isDisabled = !editorCanEdit;
   const themeToggleLabel = t(
     resolvedTheme === 'dark' ? 'theme.switchToLight' : 'theme.switchToDark',
@@ -212,7 +214,7 @@ export const TiptapEditor = forwardRef<HTMLDivElement, TiptapEditorProps>(functi
     ? ({'--tiptap-min-height': minHeight} as CSSProperties)
     : undefined;
   const placeholderStyle = {
-    '--tiptap-editor-placeholder': !editorState.isLoading && editorState.isEmpty
+    '--tiptap-editor-placeholder': !contentUnavailable && !editorState.isLoading && editorState.isEmpty
       ? JSON.stringify(placeholder ?? t('placeholder'))
       : 'none',
   } as CSSProperties;
@@ -684,7 +686,8 @@ export const TiptapEditor = forwardRef<HTMLDivElement, TiptapEditorProps>(functi
           isSaveBlocked={commands.isSaveBlocked}
           documentKey={documentKey}
           documentName={documentName}
-          disabled={!editorCanEdit || !documentToolbar}
+          disabled={!editorEditable || !documentToolbar}
+          contentUnavailable={contentUnavailable}
           openContent={commands.openDocumentContent}
           onSave={onSave}
           onSaveAs={onSaveAs}
@@ -694,9 +697,9 @@ export const TiptapEditor = forwardRef<HTMLDivElement, TiptapEditorProps>(functi
         </DocumentToolbar>
       ) : !viewOnly && renderToolbar()}
 
-      {markdownContentError || documentDrop.error ? (
+      {errorMessage ? (
         <p className={uploadErrorCn} role="alert">
-          {t(documentDrop.error ? 'document.' + documentDrop.error : 'markdown.invalidContent')}
+          {t(errorMessage)}
         </p>
       ) : null}
 

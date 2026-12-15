@@ -143,6 +143,28 @@ type ExternalContent =
   | {type: TiptapEditorContentType; source: string}
   | {type: 'json'; doc: ProseMirrorNode};
 
+interface ContentError {
+  message: 'markdown.invalidContent' | 'document.invalidJSON';
+  unavailable: boolean;
+}
+
+function parseJSONContent({schema}: Editor, source: JSONContent) {
+  try {
+    // A content prop can also supply a single block or an empty document.
+    let doc = schema.nodeFromJSON(Array.isArray(source) ? {type: 'doc', content: source} : source);
+    if (doc.type !== schema.topNodeType) {
+      const block = doc.isInline ? schema.nodes.paragraph.create(null, doc) : doc;
+      doc = schema.topNodeType.create(null, block);
+    } else if (!doc.childCount) {
+      doc = schema.topNodeType.create(null, schema.nodes.paragraph.create());
+    }
+    doc.check();
+    return doc;
+  } catch {
+    return null;
+  }
+}
+
 // React uses the server snapshot for hydration, but skips it for client-only mounts.
 const subscribeToHydration = () => () => {};
 const clientSnapshot = () => true;
@@ -303,6 +325,15 @@ export function useTiptapEditor({
     editable,
     extensions: tiptapEditorExtensions,
     content: isMarkdownContent ? '' : normalizeTiptapContent(content),
+    onBeforeCreate({editor}) {
+      // Validate initial JSON before the view renders it. Keep Tiptap's
+      // initial selection and autofocus behavior for valid documents.
+      if (!content || typeof content === 'string') return;
+      const doc = parseJSONContent(editor, content);
+      if (!doc || content.type !== 'doc' || !content.content?.length) {
+        editor.setOptions({content: doc?.toJSON() ?? ''});
+      }
+    },
     editorProps: tiptapEditorProps,
   });
 
@@ -317,7 +348,8 @@ export function useTiptapEditor({
   const [linkInputValue, setLinkInputValue] = useState('');
   const uploads = useImageUploads(editor, {...imageUploads, documentKey, onImageUpload});
   const resetImageUploads = uploads.reset;
-  const [markdownContentError, setMarkdownContentError] = useState(false);
+  const [contentError, setContentError] = useState<ContentError>();
+  const contentUnavailable = !externalEditor && !!contentError?.unavailable;
   const [portalContainer, setPortalContainer] = useState<HTMLDivElement | null>(null);
   const [linkSelection, setLinkSelection] = useState<TiptapSelectionRange | null>(null);
   const preference = themeOptions?.value ?? legacyTheme;
@@ -751,15 +783,18 @@ export function useTiptapEditor({
   }, [resetImageUploads]);
 
   const openDocumentContent = useCallback((nextContent: JSONContent) => {
-    if (!editor?.isEditable || editor.isDestroyed) return false;
-    setMarkdownContentError(false);
-    return replaceDocumentContent(editor, nextContent, true);
-  }, [editor, replaceDocumentContent]);
+    if (!editor || editor.isDestroyed || !editable || (!editor.isEditable && !contentUnavailable)) return false;
+    if (!replaceDocumentContent(editor, nextContent, true)) return false;
+    // A file can be the first valid document after an initial load error.
+    lastExternalContent.current ??= {type: 'json', doc: documentForExport(editor.state.doc)};
+    setContentError(undefined);
+    return true;
+  }, [editor, editable, contentUnavailable, replaceDocumentContent]);
 
   useLayoutEffect(() => {
     if (!editor || editor.isDestroyed) return;
-    editor.setEditable(editable);
-    if (!editable) return;
+    editor.setEditable(editable && !contentUnavailable);
+    if (!editable || contentUnavailable) return;
     // The plugin listens on window until mouseup. End any drag before the
     // editor becomes read-only, is replaced, or loses its DOM on unmount.
     return () => {
@@ -769,7 +804,7 @@ export function useTiptapEditor({
         editor.commands.setMeta(columnResizingPluginKey, {setHandle: -1});
       }
     };
-  }, [editable, editor]);
+  }, [editable, editor, contentUnavailable]);
 
   useEffect(
     function syncControlledTheme() {
@@ -791,30 +826,38 @@ export function useTiptapEditor({
       const {doc, schema} = internalEditor.state;
       const source = normalizeTiptapContent(content);
       let nextContent: string | ProseMirrorNode;
-      setMarkdownContentError(false);
+
+      const rejectContent = (message: ContentError['message']) => {
+        // Preserve a current draft, but never expose it under a different key.
+        if (documentChanged) {
+          lastExternalContent.current = null;
+          replaceDocumentContent(internalEditor, '', false);
+        }
+        setContentError({message, unavailable: !previous});
+      };
+
+      setContentError(undefined);
       if (typeof source === 'string') {
         if (previous?.type === contentType && previous.source === source) return;
-        lastExternalContent.current = {type: contentType, source};
-        if (saved?.[contentType] === source) return;
+        const currentMarkdown = isMarkdownContent && !documentChanged && isCurrentMarkdown(internalEditor, source);
+        if (saved?.[contentType] === source || currentMarkdown) {
+          lastExternalContent.current = {type: contentType, source};
+          return;
+        }
         nextContent = source;
         if (isMarkdownContent) {
-          if (!documentChanged && isCurrentMarkdown(internalEditor, source)) return;
           try {
             nextContent = schema.nodeFromJSON(parseMarkdownDocument(internalEditor, source));
           } catch {
-            setMarkdownContentError(true);
-            return;
+            return rejectContent('markdown.invalidContent');
           }
         }
+        lastExternalContent.current = {type: contentType, source};
       } else {
+        const parsed = parseJSONContent(internalEditor, source);
+        if (!parsed) return rejectContent('document.invalidJSON');
         // JSON key order and omitted schema defaults are not document changes.
-        try {
-          nextContent = schema.nodeFromJSON(source);
-        } catch {
-          lastExternalContent.current = null;
-          replaceDocumentContent(internalEditor, source, false);
-          return;
-        }
+        nextContent = parsed;
         if (previous?.type === 'json' && previous.doc.eq(nextContent)) return;
         lastExternalContent.current = {type: 'json', doc: nextContent};
         if (saved?.doc.eq(nextContent)) return;
@@ -847,7 +890,8 @@ export function useTiptapEditor({
     uploading: uploads.pending > 0,
     saveBlocked: uploads.pending + uploads.failed > 0,
     imageUploads: uploads.items,
-    markdownContentError,
+    contentError: externalEditor ? undefined : contentError?.message,
+    contentUnavailable,
     resolvedTheme,
     themeName,
     themeTokens,

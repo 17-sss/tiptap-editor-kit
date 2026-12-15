@@ -21,7 +21,7 @@ export function DocumentToolbar({portalContainer, children, hidden, showControls
   const actions = useDocumentActions({...options, untitled: labels.untitled});
   const markdownEnabled = Boolean(options.editor.markdown);
   const disabled = options.disabled || actions.busy;
-  const saveDisabled = disabled || options.saveBlocked;
+  const saveDisabled = disabled || options.saveBlocked || options.contentUnavailable;
   const error = actions.notice === 'openFailed' || actions.notice === 'saveFailed' || actions.notice === 'unsupported' || actions.notice === 'oversized';
   const restoreFocus = () => options.editor.commands.focus();
 

@@ -158,6 +158,7 @@ export interface TiptapEditorLabels {
     unsupported: string;
     oversized: string;
     openFailed: string;
+    invalidJSON?: string;
     saveFailed: string;
     dismiss?: string;
     dropFailed: string;
