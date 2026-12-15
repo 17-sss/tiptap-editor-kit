@@ -363,3 +363,42 @@ export async function invalidFileKeepsHistory(page, fixture) {
     assert.equal(await editor.innerText(), 'Existing content!');
   }
 }
+
+export async function firstLinePlaceholder(page, fixture, artifactDir) {
+  await page.goto(fixture + '?files');
+  await page.getByText('New blank document').click();
+  await page.addStyleTag({content: `
+    .tiptap-editor-content .ProseMirror { padding: 32px }
+    .tiptap-editor-content .ProseMirror > p { margin: 1.6rem 0; font-size: 1.05rem; line-height: 1.9 }
+  `});
+  const editor = page.locator('.ProseMirror');
+  const first = editor.locator(':scope > :first-child');
+  const hint = () => first.evaluate((el) => getComputedStyle(el, '::before').content);
+  const session = await page.context().newCDPSession(page);
+  for (const tag of ['p', 'h1', 'h6']) {
+    await editor.evaluate(({editor}, tag) => {
+      editor.commands.setContent('<' + tag + '></' + tag + '>');
+      editor.commands.setTextSelection(1);
+      editor.view.focus();
+    }, tag);
+    assert.equal(await hint(), '"Enter content."');
+    assert.equal(await editor.evaluate(({editor}) => editor.getHTML().includes('Enter content.')), false);
+    const {root} = await session.send('DOM.getDocument');
+    const {nodeId} = await session.send('DOM.querySelector', {nodeId: root.nodeId, selector: '.ProseMirror > ' + tag});
+    const {node} = await session.send('DOM.describeNode', {nodeId});
+    const {backendNodeId} = node.pseudoElements.find((node) => node.pseudoType === 'before');
+    const {model} = await session.send('DOM.getBoxModel', {backendNodeId});
+    const caret = await editor.evaluate(({editor}) => editor.view.coordsAtPos(1));
+    const offset = Math.abs((model.content[1] + model.content[5] - caret.top - caret.bottom) / 2);
+    assert.ok(offset < 2, tag + ' placeholder offset: ' + offset);
+    assert.ok(Math.abs(model.content[0] - caret.left) < 2);
+    if (artifactDir) await editor.screenshot({path: artifactDir + '/placeholder-' + tag + '.png'});
+    await page.keyboard.insertText('가');
+    assert.equal(await hint(), 'none');
+  }
+  await session.detach();
+  for (const html of ['<p></p><p>body</p>', '<p> </p>', '<blockquote><p></p></blockquote>']) {
+    await editor.evaluate(({editor}, html) => editor.commands.setContent(html, {parseOptions: {preserveWhitespace: 'full'}}), html);
+    assert.equal(await hint(), 'none', html);
+  }
+}

@@ -208,7 +208,11 @@ export const TiptapEditor = forwardRef<HTMLDivElement, TiptapEditorProps>(functi
   const minHeightStyle = minHeight
     ? ({'--tiptap-min-height': minHeight} as CSSProperties)
     : undefined;
-  const resolvedPlaceholder = placeholder ?? t('placeholder');
+  const placeholderStyle = {
+    '--tiptap-editor-placeholder': !editorState.isLoading && editorState.isEmpty
+      ? JSON.stringify(placeholder ?? t('placeholder'))
+      : 'none',
+  } as CSSProperties;
   const linkControlsLabels = {
     url: t('link.url'),
     open: t('link.open'),
@@ -704,14 +708,11 @@ export const TiptapEditor = forwardRef<HTMLDivElement, TiptapEditorProps>(functi
               contentClassName,
               editorContentClassName,
             )}
-            style={{...contentStyle, ...editorContentStyle}}
+            style={{...placeholderStyle, ...contentStyle, ...editorContentStyle}}
             {...resolvedEditorContentProps}
             data-tiptap-editable={editorCanEdit ? 'true' : 'false'}
           />
         </EditorEditabilityContext.Provider>
-        {!editorState.isLoading && editorState.isEmpty ? (
-          <div className={placeholderCn}>{resolvedPlaceholder}</div>
-        ) : null}
       </div>
 
       {imageUploads.length > 0 && (
@@ -787,7 +788,6 @@ const uploadErrorCn = 'tiptap-editor-upload-error';
 
 const contentBoxCn = 'tiptap-editor-content-box';
 
-const placeholderCn = 'tiptap-editor-placeholder';
 
 const fileInputCn = 'tiptap-editor-file-input';
 

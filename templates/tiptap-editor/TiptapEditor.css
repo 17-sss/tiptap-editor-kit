@@ -927,10 +927,13 @@
   caret-color: transparent;
 }
 
-.tiptap-editor-placeholder {
+.tiptap-editor-content .ProseMirror > :is(p, h1, h2, h3, h4, h5, h6):first-child::before {
+  content: var(--tiptap-editor-placeholder, none);
   position: absolute;
-  inset-block-start: var(--tiptap-editor-content-top, var(--tiptap-editor-content-padding));
-  inset-inline: var(--tiptap-editor-content-padding);
+  max-width: calc(100% - 2 * var(--tiptap-editor-content-padding));
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  overflow: hidden;
   color: var(--tiptap-muted-fg, #b0b0b0);
   pointer-events: none;
   user-select: none;

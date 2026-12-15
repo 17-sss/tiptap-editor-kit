@@ -211,9 +211,10 @@ export async function smokeShowcase(browser, url, artifactDir) {
 
     await page.getByRole('button', {name: 'New document'}).click();
     await editor.getByRole('heading', {name: 'Full editor sample'}).waitFor({state: 'detached'});
-    const placeholder = page.locator('.tiptap-editor-placeholder');
+    const placeholder = editor.locator(':scope > p').first();
     const themeToggle = page.locator('.tiptap-editor-theme-toggle');
     await placeholder.waitFor();
+    assert.notEqual(await placeholder.evaluate((el) => getComputedStyle(el, '::before').content), 'none');
     const placeholderBox = await placeholder.boundingBox();
     const toggleBox = await themeToggle.boundingBox();
     assert.ok(placeholderBox && toggleBox && toggleBox.y + toggleBox.height < placeholderBox.y,
