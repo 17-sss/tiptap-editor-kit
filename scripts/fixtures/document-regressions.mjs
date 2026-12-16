@@ -390,6 +390,19 @@ export async function lateOpen(page, fixture) {
   await page.locator('.ProseMirror h1').getByText('Next', {exact: true}).waitFor();
   await page.evaluate(async () => { window.finishRead(); await new Promise(requestAnimationFrame); });
   assert.equal(await page.locator('.ProseMirror h1').innerText(), 'Next');
+
+  // A completed file read must not redirect text being typed into another control.
+  await page.evaluate(() => { window.finishRead = undefined; });
+  await fileInput(page).setInputFiles({...file, name: 'slow.md', buffer: Buffer.from('# Slow')});
+  await page.waitForFunction(() => Boolean(window.finishRead));
+  const field = page.getByLabel('Markdown source', {exact: true});
+  await field.focus();
+  await page.evaluate(() => window.finishRead());
+  await page.locator('.ProseMirror h1').getByText('Slow', {exact: true}).waitFor();
+  await page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))));
+  await page.keyboard.type('draft');
+  assert.equal(await field.inputValue(), 'draft');
+  assert.equal(await page.locator('.ProseMirror h1').innerText(), 'Slow');
 }
 
 export async function toggleControls(page, fixture) {
@@ -600,6 +613,50 @@ export async function savedContentEcho(page, fixture) {
   assert.equal(await editor.evaluate(({editor}) => editor.state.selection.from), 2);
   await editor.press('Control+z');
   assert.equal(await editor.innerText(), 'Existing content');
+}
+
+export async function dialogFocus(page, fixture) {
+  await page.goto(fixture + '?files');
+  const editor = page.locator('.ProseMirror');
+  const field = page.getByLabel('Markdown source', {exact: true});
+  const dialog = page.getByRole('dialog');
+  const typeInHostOnClose = async (name, close) => {
+    await dialog.waitFor();
+    // Switch to the host input as soon as the dialog disappears.
+    await field.evaluate(input => {
+      const modal = document.querySelector('.tiptap-editor-dialog');
+      const observer = new MutationObserver(() => {
+        if (modal.isConnected) return;
+        observer.disconnect();
+        input.focus();
+      });
+      observer.observe(modal.parentElement, {childList: true});
+    });
+    await close();
+    await dialog.waitFor({state: 'detached'});
+    await page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))));
+    await page.keyboard.type('host');
+    assert.equal(await field.inputValue(), 'host', name + ' took focus back from the host');
+    await field.fill('');
+  };
+  const cancel = () => page.keyboard.press('Escape');
+  for (const name of ['Save as', 'Insert formula']) {
+    const button = page.getByRole('button', {name, exact: true});
+    await editor.locator('p').first().click();
+    const before = await editor.evaluate(({editor}) => editor.getJSON());
+    await button.click();
+    await dialog.waitFor();
+    await cancel();
+    await editor.and(page.locator(':focus')).waitFor();
+    await button.click();
+    await typeInHostOnClose(name, cancel);
+    assert.deepEqual(await editor.evaluate(({editor}) => editor.getJSON()), before);
+  }
+  await editor.press('a');
+  await fileInput(page).setInputFiles(file);
+  await typeInHostOnClose('Open', () => dialog.getByRole('button', {name: 'Discard and open'}).click());
+  assert.equal(await editor.locator('h1').innerText(), 'Next');
+  assert.equal(await editor.evaluate(({editor}) => editor.state.selection.from), 1);
 }
 
 export async function saveViewport(page, fixture, artifactDir) {

@@ -23,7 +23,6 @@ export function DocumentToolbar({portalContainer, children, hidden, showControls
   const disabled = options.disabled || actions.busy;
   const saveDisabled = disabled || options.saveBlocked || options.contentUnavailable;
   const error = actions.notice === 'openFailed' || actions.notice === 'saveFailed' || actions.notice === 'unsupported' || actions.notice === 'oversized';
-  const restoreFocus = () => options.editor.commands.focus();
 
   useEffect(() => {
     if (options.disabled || !options.saveShortcut) return;
@@ -90,7 +89,7 @@ export function DocumentToolbar({portalContainer, children, hidden, showControls
         description={labels.discardDescription}
         open={Boolean(actions.opening) && !options.disabled}
         onClose={actions.cancelOpen}
-        restoreFocus={restoreFocus}
+        editor={options.editor}
         portalContainer={portalContainer}
       >
         <div className="tiptap-editor-dialog-form">
@@ -104,7 +103,7 @@ export function DocumentToolbar({portalContainer, children, hidden, showControls
         title={actions.saveForm?.saveAs ? labels.saveAs : labels.save}
         open={Boolean(actions.saveForm) && !options.disabled}
         onClose={() => actions.setSaveForm(undefined)}
-        restoreFocus={restoreFocus}
+        editor={options.editor}
         portalContainer={portalContainer}
         mobilePresentation="sheet"
       >

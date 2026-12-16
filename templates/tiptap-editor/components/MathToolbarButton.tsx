@@ -108,7 +108,7 @@ export function MathToolbarButton({editor, disabled, documentKey, portalContaine
         title={t(target?.editing ? 'math.edit' : 'math.insert')}
         open={Boolean(target)}
         onClose={() => setTarget(undefined)}
-        restoreFocus={() => editor?.commands.focus()}
+        editor={editor}
         portalContainer={portalContainer}
         mobilePresentation="sheet"
       >

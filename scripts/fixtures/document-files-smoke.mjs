@@ -45,7 +45,7 @@ async function pasteMarkdown(page, editor, markdown) {
   await field.fill(markdown);
   await field.press('ControlOrMeta+a');
   await field.press('ControlOrMeta+c');
-  await page.waitForFunction(async (source) => await navigator.clipboard.readText() === source, markdown);
+  assert.equal((await page.evaluate(() => navigator.clipboard.readText())).replace(/\r\n/g, '\n'), markdown.replace(/\r\n/g, '\n'));
   await page.getByRole('button', {name: 'New blank document'}).click();
   await editor.focus();
   await page.keyboard.press('ControlOrMeta+v');

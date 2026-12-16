@@ -1,6 +1,7 @@
 import {useEffect, useLayoutEffect, useRef, useState} from 'react';
 import type {Editor, EditorEvents, JSONContent} from '@tiptap/core';
 import {closeHistory} from '@tiptap/pm/history';
+import {Selection} from '@tiptap/pm/state';
 
 import {
   DOCUMENT_FILE_TYPES,
@@ -49,6 +50,7 @@ export function useDocumentActions({editor, disabled, contentUnavailable, saveBl
   const editable = useRef(!disabled);
   editable.current = !disabled;
   const [location, setLocation] = useState<FileLocation>();
+  const focusBeforeOpen = useRef<Element | null | undefined>(undefined);
   const [dirty, setDirty] = useState(false);
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState<DocumentNotice>();
@@ -118,7 +120,17 @@ export function useDocumentActions({editor, disabled, contentUnavailable, saveBl
     return editable.current && !editor.isDestroyed && (editor.isEditable || contentUnavailable);
   }
 
-  function acceptOpen(candidate: OpenCandidate) {
+  useEffect(() => {
+    // Wait for the first valid file to re-enable editing. A confirmation dialog
+    // handles its own focus, and a host field selected during the read keeps it.
+    const previous = focusBeforeOpen.current;
+    focusBeforeOpen.current = undefined;
+    if (previous === undefined || editor.isDestroyed || !editor.isEditable) return;
+    const doc = editor.view.dom.ownerDocument;
+    if (doc.activeElement === previous || doc.activeElement === doc.body) editor.view.focus();
+  }, [editor, location]);
+
+  function acceptOpen(candidate: OpenCandidate, previousFocus?: Element | null) {
     if (!canUseFileControls()) return;
     try {
       if (!openContent(candidate.content)) throw new Error('Could not replace the document.');
@@ -127,7 +139,9 @@ export function useDocumentActions({editor, disabled, contentUnavailable, saveBl
       setDirty(false);
       setOpening(undefined);
       setNotice(undefined);
-      editor.commands.focus('start');
+      const {state, view} = editor;
+      view.dispatch(state.tr.setSelection(Selection.atStart(state.doc)).scrollIntoView());
+      focusBeforeOpen.current = previousFocus;
     } catch {
       setOpening(undefined);
       setNotice('openFailed');
@@ -155,11 +169,12 @@ export function useDocumentActions({editor, disabled, contentUnavailable, saveBl
   }
 
   async function prepareOpen(file: File, isCurrent: () => boolean) {
+    const previousFocus = editor.view.dom.ownerDocument.activeElement;
     const next = await readDocumentFile(editor, file);
     if (!isCurrent() || !canUseFileControls()) return;
     const candidate = {location: {fileName: file.name, format: next.format}, content: next.content};
     if (isSaveBlocked() || !editor.state.doc.eq(savedDoc.current)) setOpening(candidate);
-    else acceptOpen(candidate);
+    else acceptOpen(candidate, previousFocus);
   }
 
   function open() {

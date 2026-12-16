@@ -155,7 +155,8 @@ export async function smokeShowcase(browser, url, artifactDir) {
     if (artifactDir) await mermaid.screenshot({path: artifactDir + '/showcase-mermaid-no-header.png'});
     await page.evaluate(() => navigator.clipboard.writeText(''));
     await copySource.click();
-    await page.waitForFunction(async (code) => await navigator.clipboard.readText() === code, await source.locator('code').textContent());
+    await mermaid.getByRole('status').filter({hasText: /^Copied$/}).waitFor();
+    assert.equal(await page.evaluate(() => navigator.clipboard.readText()), await source.locator('code').textContent());
     await mermaidDisplay.selectOption('interactive');
     assert.equal(await viewSelect.inputValue(), 'split');
     await source.waitFor({state: 'visible'});
