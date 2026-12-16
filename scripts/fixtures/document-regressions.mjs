@@ -383,6 +383,37 @@ async function pauseSlowFile(page) {
   });
 }
 
+export async function dropBoundaries(page, fixture) {
+  await page.goto(fixture);
+  const editor = page.locator('.ProseMirror');
+  const snapshot = () => editor.evaluate(({editor}) => editor.getJSON().content);
+  const drop = (target, offset) => dropFiles(target, [{name: 'plain.md', source: 'added'}], offset);
+  for (const [target, block] of [
+    ['hr', '<hr>'],
+    ['[data-type=block-math]', '<div data-type="block-math" data-latex="x"></div>'],
+    ['img', '<img src="data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///ywAAAAAAQABAAACAUwAOw==" width="60" height="40" alt="Example">'],
+  ]) {
+    await editor.evaluate(({editor}, block) => editor.commands.setContent('<p>before</p>' + block + '<p>after</p>'), block);
+    await editor.locator('p').last().click();
+    const original = await snapshot();
+    assert.equal(await drop(editor.locator(target).first()), true);
+    await editor.getByText('added', {exact: true}).waitFor();
+    const nodes = await snapshot();
+    const index = nodes.findIndex(node => node.type === 'paragraph' && node.content?.[0].text === 'added');
+    assert.ok(index === 1 || index === 2, target);
+    nodes.splice(index, 1);
+    assert.deepEqual(nodes, original, target);
+    await page.keyboard.press('ControlOrMeta+z');
+    assert.deepEqual(await snapshot(), original);
+  }
+
+  // A plain file dropped inside a link must not acquire the destination URL.
+  await editor.evaluate(({editor}) => editor.commands.setContent('<p><a href="/docs">ABCD</a></p>'));
+  assert.equal(await drop(editor.locator('a'), 2), true);
+  await editor.getByText('ABaddedCD').waitFor();
+  assert.deepEqual(await editor.locator('a').allTextContents(), ['AB', 'CD']);
+}
+
 export async function lateDrop(page, fixture) {
   await page.goto(fixture);
   await pauseSlowFile(page);
