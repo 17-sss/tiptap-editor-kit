@@ -51,13 +51,16 @@ li::marker { color: var(--tiptap-list-marker); font-weight: 700 }
 li p,table p { margin-bottom: 0 }
 ul[data-type=taskList] { padding-left: 0 }
 ul[data-type=taskList] > li {
-  display: flex; list-style: none; align-items: center;
+  display: flex; list-style: none; align-items: flex-start;
   gap: calc(.5rem * var(--gap)); padding: calc(.125rem * var(--gap)) 0;
 }
-li > label { display: inline-flex }
-li > div { min-width: 0 }
+ul[data-type=taskList] > li > label {
+  display: inline-flex; align-items: center; justify-content: center; flex-shrink: 0;
+  font-size: calc(1.0625rem * var(--font)); min-height: 1lh;
+}
+ul[data-type=taskList] > li > div { flex: 1; min-width: 0 }
 input[type=checkbox] {
-  appearance: none; position: relative; margin: 0;
+  appearance: none; position: relative; flex-shrink: 0; margin: 0;
   width: calc(1.125rem * var(--size)); height: calc(1.125rem * var(--size));
   border: calc(2px * var(--size)) solid var(--tiptap-control-active-fg);
   border-radius: calc(9999px * var(--size));

@@ -149,6 +149,51 @@ export async function htmlImageSizes(page, fixture, artifactDir) {
   assert.deepEqual(await editor.evaluate(({editor}) => editor.getJSON()), original);
 }
 
+export async function htmlTaskAlignment(page, fixture, artifactDir) {
+  await page.goto(fixture + '?files');
+  const editor = page.locator('.ProseMirror');
+  await editor.evaluate(({editor}) => editor.commands.setContent(
+    '<ul data-type="taskList">' +
+    '<li data-type="taskItem" data-checked="true"><p>Finished</p></li>' +
+    '<li data-type="taskItem" data-checked="false"><p>Next</p></li>' +
+    '<li data-type="taskItem" data-checked="false"><p>Parent</p>' +
+    '<ul data-type="taskList"><li data-type="taskItem"><p>' + 'nested'.repeat(24) + '</p></li></ul></li></ul>',
+  ));
+  for (const [label, action] of [['Finished', 'Align right'], ['Next', 'Align center']]) {
+    await editor.getByText(label, {exact: true}).click();
+    await page.getByRole('button', {name: action, exact: true}).click();
+  }
+  const original = await editor.evaluate(({editor}) => editor.getJSON());
+  const check = async root => {
+    const offsets = await root.locator('ul[data-type=taskList] > li').evaluateAll(items => items.map(li => {
+      const {right} = li.getBoundingClientRect();
+      const label = li.querySelector('label').getBoundingClientRect();
+      const start = label.right + parseFloat(getComputedStyle(li).columnGap);
+      const range = document.createRange();
+      range.selectNodeContents(li.querySelector('p'));
+      const text = range.getBoundingClientRect();
+      const first = range.getClientRects()[0];
+      const vertical = (label.top + label.bottom - first.top - first.bottom) / 2;
+      return {right: right - text.right, center: text.right + text.left - start - right, width: label.width, vertical};
+    }));
+    assert.ok(Math.abs(offsets[0].right) < 2 && Math.abs(offsets[1].center) < 2, JSON.stringify(offsets));
+    assert.deepEqual(offsets.map(item => item.width), [18, 18, 18, 18]);
+    assert.ok(offsets.every(item => Math.abs(item.vertical) < 2), JSON.stringify(offsets));
+  };
+  await check(editor);
+  const file = await downloadDocument(page);
+  await standalone(page, file, async (viewer, root) => {
+    await check(root);
+    if (artifactDir) await root.screenshot({path: artifactDir + '/html-tasks.png'});
+    await viewer.setViewportSize({width: 320, height: 650});
+    await check(root);
+    assert.equal(await viewer.evaluate(() => document.documentElement.scrollWidth), 320);
+  });
+  await openFile(page, file);
+  await editor.getByText('Finished', {exact: true}).waitFor();
+  assert.deepEqual(await editor.evaluate(({editor}) => editor.getJSON()), original);
+}
+
 export async function htmlLayout(page, fixture, artifactDir) {
   await page.setViewportSize({width: 984, height: 1024});
   await page.goto(fixture + '?files');
