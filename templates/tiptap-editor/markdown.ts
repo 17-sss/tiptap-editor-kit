@@ -13,7 +13,7 @@ const blockTextMarker = /^( {0,3})(#{1,6}(?=[ \t]|$)|[-+](?=[ \t]|$)|-{2,}(?=[ \
 export const markdownInlineHtmlStart = '<samp data-tiptap-markdown-inline>';
 export const markdownInlineHtmlEnd = '</samp>';
 // Only compact blocks emitted by this editor use the whitespace-preserving HTML parser.
-export const markdownBlockHtml = /^<(?:p|h[1-6]|table|img) data-tiptap-markdown-block(?=[ >])[^\r\n]*>(?=\r?\n|$)/;
+export const markdownBlockHtml = /^<(?:p|h[1-6]|pre|table|img) data-tiptap-markdown-block(?=[ >])[^\r\n]*>(?=\r?\n|$)/;
 const preservedBlockLine = new RegExp(markdownBlockHtml.source, 'm');
 const encodedWhitespaceLine = /^(?:&#(?:9|32|160);)+\r?$/m;
 const markdownEntity = /&(?:[a-z][a-z\d]{1,31}|#\d{1,7}|#x[\da-f]{1,6});/i;
@@ -63,6 +63,10 @@ function needsHtmlBlock(node: JSONContent, parentType?: string, previous?: JSONC
     if (parentType === 'listItem' || parentType === 'taskItem' || parentType === 'callout') return Boolean(previous || next);
     return previous?.type === 'paragraph' && !previous.content?.length;
   }
+  // Indented Markdown blocks can expand tabs or trim whitespace-only lines inside a fence.
+  if (node.type === 'codeBlock' && parentType !== 'doc') {
+    return node.content?.some(child => /\t|^ +$/m.test(child.text ?? ''));
+  }
   if (node.type === 'image') return node.attrs?.width != null || node.attrs?.height != null;
   if (node.type !== 'table') return false;
   // A pipe table has one header row and a single alignment for each column.
@@ -103,6 +107,7 @@ export function serializeMarkdownDocument(editor: Editor) {
     protectedCharacters.set(character, placeholder);
     return placeholder;
   };
+  const protectWhitespace = (spaces: string) => spaces.replace(/./gs, protect);
   const literalCode = (node?: JSONContent) => node?.type === 'text' && node.marks?.some(({type}) => type === 'code');
   const inlineAtom = (node?: JSONContent) => node?.type === 'inlineImage' || node?.type === 'inlineMath';
   let serializer: DOMSerializer | undefined;
@@ -113,7 +118,7 @@ export function serializeMarkdownDocument(editor: Editor) {
       Fragment.from(nodes.map((node) => editor.schema.nodeFromJSON(node))), {document}, element,
     );
     includeMathText(element);
-    const html = element.innerHTML.replace(/[|\r\n]/g, (character) => `&#${character.charCodeAt(0)};`);
+    const html = element.innerHTML.replace(/[|\t\r\n]/g, (character) => `&#${character.charCodeAt(0)};`);
     return {type: 'text', text: reserve(markdownInlineHtmlStart + html + markdownInlineHtmlEnd)};
   }
 
@@ -124,7 +129,7 @@ export function serializeMarkdownDocument(editor: Editor) {
       if (block instanceof HTMLElement) {
         includeMathText(block);
         const html = block.outerHTML.replace(/^<\w+/, '$& data-tiptap-markdown-block')
-          .replace(/[\r\n]/g, (character) => `&#${character.charCodeAt(0)};`);
+          .replace(/[\t\r\n]/g, (character) => `&#${character.charCodeAt(0)};`);
         return {type: 'paragraph', content: [{type: 'text', text: reserve(html)}]};
       }
     }
@@ -132,21 +137,22 @@ export function serializeMarkdownDocument(editor: Editor) {
     if (node.type === 'text' && node.text) {
       let text = node.text
         .replace(/[$[|\u00a0]/g, protect)
-        .replace(/\r|\n[ \t]*\n(?:[ \t]*\n)*|^\n+|\n+$/g, (spaces) => spaces.replace(/./gs, protect))
+        .replace(/\r|\n[ \t]*\n(?:[ \t]*\n)*|^\n+|\n+$| {2}(?=\n)/g, protectWhitespace)
         .replace(/^[ \t]+/gm, (spaces, offset: number) =>
-          offset > 0 || !previous || previous.type === 'hardBreak' ? spaces.replace(/./g, protect) : spaces)
+          offset > 0 || !previous || previous.type === 'hardBreak' ? protectWhitespace(spaces) : spaces)
         .replace(/==+/g, (match) => match.replace(/=/g, protect))
         .replace(blockTextMarker, (_match, indent: string, marker: string) => {
           if (/^\d/.test(marker)) return indent + marker.slice(0, -1) + protect(marker.slice(-1));
           return indent + protect(marker[0]) + marker.slice(1);
         });
-      if (parentType === 'heading') text = text.replace(/\n/g, protect).replace(/#+(?=[ \t]*$)/, (match) => protect('#') + match.slice(1));
       const linked = node.marks?.some(({type}) => type === 'link');
-      if (node.marks?.length) {
-        // Tiptap splits marks around inline atoms and moves edge spaces outside the mark.
-        if (linked || inlineAtom(previous)) text = text.replace(/^[ \t]+/, (spaces) => spaces.replace(/./g, protect));
-        if (linked || inlineAtom(next)) text = text.replace(/[ \t]+$/, (spaces) => spaces.replace(/./g, protect));
-      }
+      // Escaping the final space protects the entire run from trimming.
+      if (!next || linked || (node.marks?.length && inlineAtom(next))) text = text.replace(/[ \t]$/, protect);
+      // Lists expand tabs and pipe tables fold whitespace.
+      text = text.replace(inTable ? /[^\S ]| {2,}/g : /\t/g, protectWhitespace);
+      if (parentType === 'heading') text = text.replace(/\n/g, protect).replace(/#+(?=[ \t]*$)/, (match) => protect('#') + match.slice(1));
+      // Tiptap splits marks around inline atoms and moves edge spaces outside the mark.
+      if (linked || (node.marks?.length && inlineAtom(previous))) text = text.replace(/^ +/, protectWhitespace);
       if (!linked) {
         text = text.replace(/\b(?:https?:\/\/|www\.)|@(?=[\w-]+\.[a-z\d])/gi, (match) => {
           if (match === '@') return protect('@');
@@ -173,9 +179,9 @@ export function serializeMarkdownDocument(editor: Editor) {
         const text = child.text ?? '';
         const marks = child.marks ?? [];
         const linked = marks.some(({type}) => type === 'link');
-        const wrapCode = marks.length > 1 || /^\s|\s$/.test(text);
+        const wrapCode = marks.length > 1 || /^\s|\s$/.test(text) || (isInTable && text.includes('  '));
         // Use HTML for code that the Markdown renderer cannot wrap unambiguously.
-        if (end > index + 1 || /[\r\n]/.test(text) ||
+        if (end > index + 1 || /[\t\r\n]/.test(text) ||
             (linked && (marks.length > 2 || /[\[\]]/.test(text))) ||
             (isInTable && wrapCode && text.includes('|'))) {
           content.push(inlineHtml(node.content.slice(index, end)));

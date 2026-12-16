@@ -176,7 +176,8 @@ async function exerciseNestedTasks(page, fixture) {
   await ui.editor.evaluate(({editor}) => editor.commands.setContent(
     '<p>Start</p><p></p>' +
     '<ul data-type="taskList"><li data-type="taskItem" data-checked="true"><p>First</p>' +
-    '<ol start="20"><li><p>Twenty</p></li><li><p>Twenty-one</p></li></ol></li>' +
+    '<ol start="20"><li><p>Twenty</p></li><li><p>Twenty-one</p></li></ol>' +
+    '<pre><code class="language-js">\tlet value = 1\n\t\tvalue++</code></pre></li>' +
     '<li data-type="taskItem"><p>Second</p><ul><li><p></p></li><li><p>List</p></li></ul></li>' +
     '<li data-type="taskItem"><p>Third</p>' +
     '<ul data-type="taskList"><li data-type="taskItem"><p>Child A</p></li></ul>' +
@@ -467,6 +468,9 @@ async function exerciseStructuredTables(page, fixture) {
   ].join('');
   const snapshot = () => ui.editor.evaluate(({editor}) => editor.getJSON());
   await loadFile(page, ui, {name: 'table.html', mimeType: 'text/html', buffer: Buffer.from(html)});
+  await ui.editor.getByText('Cell', {exact: true}).click();
+  await page.keyboard.press('End');
+  await page.keyboard.insertText('   a\tb ');
   await ui.editor.getByText('둘째').click();
   await page.keyboard.press('Home');
   await page.keyboard.insertText('  ');
@@ -487,6 +491,7 @@ async function exerciseStructuredTables(page, fixture) {
   assert.equal(table.content[1].content[1].content[0].type, 'bulletList');
   const alignment = table => table.content.map(row => row.content.map(cell => cell.attrs.align));
   assert.deepEqual(alignment(original.content[2]), [['right'], ['right']]);
+  assert.equal(original.content[2].content[1].content[0].content[0].content[0].text, 'Cell   a\tb ');
   assert.deepEqual(alignment(original.content[4]), [['left', null], ['right', 'center']]);
   await previewAndResume(page, ui);
   for (const format of ['markdown', 'json', 'html']) {

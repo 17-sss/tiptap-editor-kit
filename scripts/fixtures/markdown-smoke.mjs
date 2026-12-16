@@ -59,6 +59,15 @@ async function checkLongMarkdown(editor) {
 }
 
 const markdownRegressions = [
+  ['tabs in nested code', '- Label\n\n  <pre data-tiptap-markdown-block><code class="language-js">a&#9;b</code></pre>',
+    [/<code class="language-js">a\tb<\/code>/]],
+  ['spaces on a blank line of quoted code', '> ~~~js\n> first\n>    \n> last\n> ~~~',
+    [/first\n   \nlast/]],
+  ['significant whitespace in headings and lists', '## Title&#32;\n\n- One&#9;two&#32;&#32;\n- <samp data-tiptap-markdown-inline><code>a&#9;b</code></samp>',
+    [/<h2>Title <\/h2>/, /One\ttwo  <\/p>/, /<code>a\tb<\/code>/]],
+  ['literal soft break after spaces', 'Before&#32;&#32;&#10;after', [/<p>Before  \nafter<\/p>/]],
+  ['whitespace inside pipe tables', '| A | B |\n| --- | --- |\n| One&#32;&#32;two&#10;three | `a  b` |',
+    [/One  two\nthree<\/p>/, /<code>a  b<\/code>/]],
   ['blank paragraphs around a task list', 'Before\n\n\n\n- [x] Item\n\n\n\nAfter',
     [/<p>Before<\/p><p><\/p><ul/, /<\/ul><p><\/p><p>After<\/p>/]],
   ['empty blockquote and multiline list item', '# Start\n\n>\n\n-\n  List text\n\nEnd', [/^<h1>Start<\/h1>/, /<blockquote>/, /<li><p>List text<\/p><\/li>/, /<p>End<\/p>/]],
