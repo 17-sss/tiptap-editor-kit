@@ -324,6 +324,47 @@ export async function htmlColors(page, fixture, artifactDir) {
   }
 }
 
+export async function htmlTranslucentHighlights(page, fixture, artifactDir) {
+  await page.goto(fixture + '?files');
+  const editor = page.locator('.ProseMirror');
+  const tint = (text, color = 'rgba(0,0,0,0.1)') => `<mark data-color="${color}">${text}</mark>`;
+  const mist = text => tint(text, 'rgba(255,255,255,0.1)');
+  await editor.evaluate(({editor}, source) => editor.commands.setContent(source), [
+    `<p>${tint('Tint')} <a href="/help">${tint('Clear', 'transparent')}</a> ${tint('Deep', '#000000cc')}</p>`,
+    '<p><span style="color:#ffffff80">Soft white</span></p>',
+    `<p><span style="color:#10204f">${tint('Blue')}</span> <span style="color:#fff">${tint('White')}</span></p>`,
+    `<p><span style="color:rgba(16,28,79,0.15)">${tint('Pale', '#ffffdd')}</span></p>`,
+    `<blockquote><p>${mist('Quote')}</p></blockquote>`,
+    `<table><tr><th>${mist('Header')}</th></tr><tr><td>${mist('Cell')}</td></tr></table>`,
+    `<callout data-background-color="#182130"><p>${mist('Night')} ${tint('Day', 'rgba(255,255,255,0.8)')}</p></callout>`,
+    `<callout data-background-color="#eeeeee"><p>${tint('Cloud')}</p></callout>`,
+    '<p>End</p>',
+  ].join(''));
+  const original = await editor.evaluate(({editor}) => editor.getJSON());
+  for (const theme of ['dark', 'light']) {
+    if (theme === 'light') await page.getByTitle('Switch to light theme').click();
+    await waitForStyles(editor);
+    const file = await downloadDocument(page);
+    await standalone(page, file, async (viewer, root) => {
+      const dark = 'rgb(17, 17, 17)';
+      const light = 'rgb(255, 255, 255)';
+      const surface = theme === 'dark' ? light : dark;
+      assert.equal(await root.getByText('Soft white').evaluate(node => getComputedStyle(node).backgroundColor), 'rgb(39, 52, 69)');
+      assert.equal(await root.locator('a').evaluate(node => getComputedStyle(node).textDecorationLine), 'underline');
+      const colors = await root.locator('mark').evaluateAll(nodes =>
+        Object.fromEntries(nodes.map(node => [node.textContent, getComputedStyle(node).color])));
+      assert.deepEqual(colors, {
+        Tint: dark, Clear: dark, Deep: light, Blue: 'rgb(16, 32, 79)', White: light, Pale: dark,
+        Quote: surface, Header: light, Cell: surface, Night: light, Day: dark, Cloud: dark,
+      });
+      if (artifactDir) await root.screenshot({path: artifactDir + '/html-tints-' + theme + '.png'});
+    });
+    await openFile(page, file);
+    await editor.getByText('End', {exact: true}).waitFor();
+    assert.deepEqual(await editor.evaluate(({editor}) => editor.getJSON()), original);
+  }
+}
+
 export async function htmlHostStyles(page, fixture) {
   await page.goto(fixture + '?files&host=ok');
   const editor = page.locator('.ProseMirror');

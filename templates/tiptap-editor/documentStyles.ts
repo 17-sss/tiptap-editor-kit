@@ -1,5 +1,7 @@
 import {getTiptapDynamicValues} from './palette';
 
+const lightInkBackground = '#273445';
+
 // A saved file has semantic HTML, not the editor's React node views. Keep the
 // rules independent of the consumer's CSS loader and its other stylesheets.
 const documentStyles = String.raw`
@@ -38,11 +40,11 @@ h6 { margin: calc(1rem * var(--gap)) 0 calc(.5rem * var(--gap)); color: var(--ti
 p { margin: calc(.5rem * var(--gap)) 0; font-size: calc(1.0625rem * var(--font)); line-height: 1.75 }
 :is(p,h1,h2,h3,h4,h5,h6):is(:empty,:has(> br:last-child))::after { content: "\200b" }
 a { color: var(--tiptap-link); font-weight: 500; text-decoration: none }
-a:hover { text-decoration: underline }
+a:hover, a:has(mark[data-ink]) { text-decoration: underline }
 strong { color: var(--tiptap-strong-text) }
 em { color: var(--tiptap-em-text) }
 mark { padding: 0 calc(2px * var(--gap)); border-radius: calc(2px * var(--size)) }
-[data-light-ink] { background-color: #273445; border-radius: 2px }
+[data-light-ink] { background-color: ${lightInkBackground}; border-radius: 2px }
 hr { margin: calc(.75rem * var(--gap)) 0; height: calc(2px * var(--size)); border: 0; background: var(--tiptap-hr-bg) }
 
 ul,ol { margin: calc(.75rem * var(--gap)) 0; padding-left: calc(1.125rem * var(--gap)) }
@@ -197,12 +199,32 @@ export function styleDocument(doc: Document, editor: HTMLElement) {
   }
 }
 
-// Resolve CSS colors locally without inserting untrusted content into the live page.
-function luminance(context: CanvasRenderingContext2D, color: string) {
-  context.fillStyle = '#000';
-  context.fillStyle = color;
+function highlightSurface(node: HTMLElement) {
+  const surface = node.parentElement?.closest<HTMLElement>('[data-light-ink],callout,emphasize-box,blockquote,tr');
+  if (!surface) return '#fff';
+  if (surface.hasAttribute('data-light-ink')) return lightInkBackground;
+  if (surface.dataset.backgroundColor) return surface.dataset.backgroundColor;
+
+  const {style} = node.ownerDocument.body;
+  const token = (name: string) => style.getPropertyValue('--tiptap-' + name).trim();
+  if (surface.matches('callout,emphasize-box')) return token('callout-background-color') || token('control-active-bg');
+  const header = surface.matches('thead > tr, tbody > tr:first-child:has(th)');
+  if (!header && surface.matches('tr')) {
+    return token(surface.matches('tr:nth-child(even)') ? 'table-row-even' : 'content-bg');
+  }
+  const background = token(header ? 'table-bg' : 'blockquote-bg');
+  // The bundled gradients use two similar shades. Sample their first stop.
+  return background.includes('gradient(') ? background.match(/#[a-f\d]{6}\b/i)?.[0] || token('content-bg') : background;
+}
+
+// Composite the colors in paint order without adding document content to the live page.
+function luminance(context: CanvasRenderingContext2D, layers: string[]) {
   context.clearRect(0, 0, 1, 1);
-  context.fillRect(0, 0, 1, 1);
+  for (const color of layers) {
+    context.fillStyle = '#000';
+    context.fillStyle = color;
+    context.fillRect(0, 0, 1, 1);
+  }
   const [r, g, b] = context.getImageData(0, 0, 1, 1).data;
   const linear = (v: number) => v <= 10 ? v / 3294.6 : ((v / 255 + .055) / 1.055) ** 2.4;
   return .2126 * linear(r) + .7152 * linear(g) + .0722 * linear(b);
@@ -216,23 +238,26 @@ function styleDocumentColors(content: HTMLElement) {
   const context = canvas.getContext('2d', {willReadFrequently: true});
   if (!context) return;
   const colors = new Map<string, number>();
-  const brightness = (color: string) => {
-    if (!colors.has(color)) colors.set(color, luminance(context, color));
-    return colors.get(color)!;
+  const brightness = (...layers: string[]) => {
+    const key = layers.join('\0');
+    if (!colors.has(key)) colors.set(key, luminance(context, layers));
+    return colors.get(key)!;
   };
   for (const node of nodes) {
     if (node.matches('span')) {
+      // Choose a backing from the text color itself, before applying its opacity.
       if (node.style.color && brightness(node.style.color) > .3 && !node.closest('mark')) node.dataset.lightInk = '';
       continue;
     }
     const color = node.dataset.backgroundColor || node.style.backgroundColor;
     if (!color) continue;
-    const bg = brightness(color);
+    const surface = highlightSurface(node);
+    const bg = brightness('#fff', surface, color);
     // Preserve an explicit foreground when it is legible on the highlight.
     // Change only the display CSS, leaving the marks intact for reopening.
     const foreground = node.closest<HTMLSpanElement>('span[style]')?.style.color;
     if (foreground) {
-      const fg = brightness(foreground);
+      const fg = brightness('#fff', surface, color, foreground);
       if ((Math.max(fg, bg) + .05) / (Math.min(fg, bg) + .05) >= 3) continue;
     }
     node.dataset.ink = bg > .18 ? 'dark' : 'light';
