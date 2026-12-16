@@ -261,7 +261,9 @@ export async function htmlLayout(page, fixture, artifactDir) {
       await viewer.setViewportSize({width: 360, height: 780});
       const scroll = root.getByRole('region', {name: 'Scrollable table'}).last();
       assert.deepEqual(await scroll.locator('td').evaluateAll(cells => cells.map(cell => cell.clientWidth)), [360, 400]);
-      assert.ok(await scroll.evaluate(el => el.scrollWidth === 760 && el.clientWidth < 360));
+      assert.ok(await scroll.evaluate(el => el.scrollWidth === 760 && el.clientWidth < 360 && el.scrollLeft === 0));
+      // Capture the initial layout before keyboard scrolling starts animating.
+      if (artifactDir) await viewer.screenshot({path: artifactDir + '/html-mobile-' + theme + '.png', fullPage: true});
       await scroll.focus();
       await viewer.keyboard.press('ArrowRight');
       await viewer.waitForFunction(() => document.activeElement.scrollLeft > 0);
@@ -272,7 +274,6 @@ export async function htmlLayout(page, fixture, artifactDir) {
         }), type + ' scrolls inside the page');
       }
       assert.equal(await viewer.evaluate(() => document.documentElement.scrollWidth), 360);
-      if (artifactDir) await viewer.screenshot({path: artifactDir + '/html-mobile-' + theme + '.png', fullPage: true});
     });
     await toggle.click();
     await openFile(page, file);
