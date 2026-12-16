@@ -47,6 +47,7 @@ em { color: var(--tiptap-em-text) }
 mark { padding: 0 calc(2px * var(--gap)); border-radius: calc(2px * var(--size)) }
 [data-ink-bg] { background-color: white; border-radius: 2px }
 [data-ink-bg=dark] { background-color: ${darkBacking} }
+mark[data-ink-bg=light] { background-color: white !important }
 hr { margin: calc(.75rem * var(--gap)) 0; height: calc(2px * var(--size)); border: 0; background: var(--tiptap-hr-bg) }
 
 ul,ol { margin: calc(.75rem * var(--gap)) 0; padding-left: calc(1.125rem * var(--gap)) }
@@ -214,9 +215,16 @@ function textSurface(node: HTMLElement) {
   if (!header && surface.matches('tr')) {
     return token(surface.matches('tr:nth-child(even)') ? 'table-row-even' : 'content-bg');
   }
-  const background = token(header ? 'table-bg' : 'blockquote-bg');
-  // The bundled gradients use two similar shades. Sample their first stop.
-  return background.includes('gradient(') ? background.match(/#[a-f\d]{6}\b/i)?.[0] || token('content-bg') : background;
+  return token(header ? 'table-bg' : 'blockquote-bg');
+}
+
+function surfaceColors(background: string) {
+  if (!/gradient\(/i.test(background)) return [background];
+  // Theme tokens may use hex, named or functional colors and optional stop positions.
+  const args = background.slice(background.indexOf('(') + 1);
+  const tokens = args.match(/#[\da-f]+\b|[a-z][\w-]*\([^()]*\)|[a-z]+/gi);
+  const colors = tokens?.filter(value => CSS.supports('color', value));
+  return colors?.length ? colors : ['#fff', '#000'];
 }
 
 // Composite the colors in paint order without adding document content to the live page.
@@ -232,10 +240,6 @@ function luminance(context: CanvasRenderingContext2D, layers: string[]) {
   return .2126 * linear(r) + .7152 * linear(g) + .0722 * linear(b);
 }
 
-function contrastRatio(first: number, second: number) {
-  return (Math.max(first, second) + .05) / (Math.min(first, second) + .05);
-}
-
 function styleDocumentColors(content: HTMLElement) {
   const nodes = content.querySelectorAll<HTMLElement>('span[style],mark[style],callout[data-background-color]');
   if (!nodes.length) return;
@@ -249,32 +253,52 @@ function styleDocumentColors(content: HTMLElement) {
     if (!colors.has(key)) colors.set(key, luminance(context, layers));
     return colors.get(key)!;
   };
+  const contrast = (surfaces: string[], ink: string, tint = 'transparent') => {
+    let min = Infinity;
+    let max = 0;
+    for (const surface of surfaces) {
+      const bg = brightness('#fff', surface, tint);
+      const fg = brightness('#fff', surface, tint, ink);
+      const ratio = (fg + .05) / (bg + .05);
+      min = Math.min(min, ratio);
+      max = Math.max(max, ratio);
+    }
+    // Ink darker at one stop and lighter at another disappears somewhere between them.
+    return min >= 1 ? min : max <= 1 ? 1 / max : 1;
+  };
+  const backgrounds = new Map<string, string[]>();
   for (const node of nodes) {
+    const surface = textSurface(node);
+    if (!backgrounds.has(surface)) backgrounds.set(surface, surfaceColors(surface));
+    let surfaces = backgrounds.get(surface)!;
     if (node.matches('span')) {
       const ink = node.style.color;
       if (!ink || node.closest('mark')) continue;
       // Keep the author's ink. Add a backing only where it improves contrast.
-      const contrastOn = (bg: string) => contrastRatio(brightness('#fff', bg), brightness('#fff', bg, ink));
-      const current = contrastOn(textSurface(node));
+      const current = contrast(surfaces, ink);
       if (current < minInkContrast) {
-        const light = contrastOn('#fff');
-        const dark = contrastOn(darkBacking);
+        const light = contrast(['#fff'], ink);
+        const dark = contrast([darkBacking], ink);
         if (Math.max(light, dark) > current) node.dataset.inkBg = light > dark ? 'light' : 'dark';
       }
       continue;
     }
     const color = node.dataset.backgroundColor || node.style.backgroundColor;
     if (!color) continue;
-    const surface = textSurface(node);
-    const bg = brightness('#fff', surface, color);
+    const needsDarkInk = (bg: string) => brightness('#fff', bg, color) > .18;
+    let darkInk = needsDarkInk(surfaces[0]);
+    if (surfaces.length > 1 && node.matches('mark') && surfaces.some(bg => needsDarkInk(bg) !== darkInk)) {
+      // Composite the same translucent tint over paper. Keep the original inline color for import.
+      node.dataset.inkBg = 'light';
+      node.style.backgroundImage = `linear-gradient(${color}, ${color})`;
+      surfaces = ['#fff'];
+      darkInk = needsDarkInk('#fff');
+    }
     // Preserve an explicit foreground when it is legible on the highlight.
     // Change only the display CSS, leaving the marks intact for reopening.
     const foreground = node.closest<HTMLSpanElement>('span[style]')?.style.color;
-    if (foreground) {
-      const fg = brightness('#fff', surface, color, foreground);
-      if (contrastRatio(fg, bg) >= minInkContrast) continue;
-    }
-    node.dataset.ink = bg > .18 ? 'dark' : 'light';
+    if (foreground && contrast(surfaces, foreground, color) >= minInkContrast) continue;
+    node.dataset.ink = darkInk ? 'dark' : 'light';
   }
 }
 

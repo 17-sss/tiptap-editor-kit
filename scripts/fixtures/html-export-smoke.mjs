@@ -328,6 +328,36 @@ export async function htmlColors(page, fixture, artifactDir) {
   }
 }
 
+export async function htmlGradientInk(page, fixture, artifactDir) {
+  await page.goto(fixture + '?files');
+  const editor = page.locator('.ProseMirror');
+  const text = '<span style="color:#000">Black</span> <mark data-color="rgba(255,255,255,0.1)">Mist</mark>';
+  const source = '<blockquote><p style="text-align:right">' + text + ' <span style="color:#777">Gray</span></p></blockquote>' +
+    '<table><tr><th>' + text + '</th></tr></table><p>End</p>';
+  await editor.evaluate((el, html) => {
+    el.style.setProperty('--tiptap-blockquote-bg', 'linear-gradient(90deg, white 5%, black 25%)');
+    el.style.setProperty('--tiptap-table-bg', 'linear-gradient(90deg, rgb(0,0,0), #111)');
+    el.editor.commands.setContent(html);
+  }, source);
+  const original = await editor.evaluate(({editor}) => editor.getJSON());
+  const file = await downloadDocument(page);
+  await standalone(page, file, async (viewer, root) => {
+    const white = 'rgb(255, 255, 255)';
+    assert.deepEqual(await root.locator('span').evaluateAll(nodes => nodes.map(el =>
+      getComputedStyle(el).backgroundColor)), [white, white, white]);
+    const [quote, header] = await root.locator('mark').evaluateAll(nodes => nodes.map(el => {
+      const {color, backgroundColor, backgroundImage} = getComputedStyle(el);
+      return {color, backgroundColor, layered: backgroundImage !== 'none'};
+    }));
+    assert.deepEqual(quote, {color: 'rgb(17, 17, 17)', backgroundColor: white, layered: true});
+    assert.deepEqual(header, {color: white, backgroundColor: 'rgba(255, 255, 255, 0.1)', layered: false});
+    if (artifactDir) await root.screenshot({path: artifactDir + '/html-gradient-ink.png'});
+  });
+  await openFile(page, file);
+  await editor.getByText('End').waitFor();
+  assert.deepEqual(await editor.evaluate(({editor}) => editor.getJSON()), original);
+}
+
 export async function htmlTranslucentHighlights(page, fixture, artifactDir) {
   await page.goto(fixture + '?files');
   const editor = page.locator('.ProseMirror');
