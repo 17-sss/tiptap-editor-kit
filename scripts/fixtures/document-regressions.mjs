@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import {dropFiles} from './markdown-smoke.mjs';
 
 const file = {name: 'next.md', mimeType: 'text/markdown', buffer: Buffer.from('# Next')};
 const fileInput = (page) => page.locator('input[type=file][accept*=md]');
@@ -372,8 +373,7 @@ export async function mathOverflow(page, fixture) {
   }
 }
 
-export async function lateOpen(page, fixture) {
-  await page.goto(fixture + '?files');
+async function pauseSlowFile(page) {
   await page.evaluate(() => {
     const read = File.prototype.arrayBuffer;
     File.prototype.arrayBuffer = async function () {
@@ -381,6 +381,73 @@ export async function lateOpen(page, fixture) {
       return read.call(this);
     };
   });
+}
+
+export async function lateDrop(page, fixture) {
+  await page.goto(fixture);
+  await pauseSlowFile(page);
+  const editor = page.locator('.ProseMirror');
+  const field = page.getByLabel('Markdown source', {exact: true});
+  const first = editor.locator('p').first();
+  const last = editor.locator('p').last();
+  async function startDrop(source = 'demo ') {
+    await editor.evaluate(({editor}) => editor.commands.setContent('<p>insert here</p><p>other line</p>'));
+    await first.click();
+    await page.keyboard.press('Home');
+    await page.evaluate(() => { window.finishRead = undefined; });
+    assert.equal(await dropFiles(first, [{name: 'slow.md', source}], 7), true);
+    await page.waitForFunction(() => Boolean(window.finishRead));
+  }
+  async function finishDrop() {
+    await page.evaluate(() => window.finishRead());
+    await editor.getByText(/insert demo here/).waitFor();
+    await page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))));
+    await page.keyboard.insertText('draft');
+  }
+
+  await startDrop();
+  await field.focus();
+  await finishDrop();
+  assert.equal(await field.inputValue(), 'draft');
+
+  await startDrop();
+  await last.click();
+  await page.keyboard.press('End');
+  await page.keyboard.press('Shift+Home');
+  await page.waitForFunction(() => getSelection().toString() === 'other line');
+  await finishDrop();
+  assert.equal(await last.textContent(), 'draft');
+
+  await startDrop();
+  await last.click();
+  await page.keyboard.press('End');
+  await page.keyboard.press('ControlOrMeta+b');
+  await finishDrop();
+  assert.equal(await first.locator('strong').count(), 0);
+  assert.equal(await last.locator('strong').textContent(), 'draft');
+
+  await startDrop('**demo** ');
+  await finishDrop();
+  assert.equal(await first.textContent(), 'insert demo drafthere');
+  await page.keyboard.press('ControlOrMeta+z');
+  assert.equal(await first.textContent(), 'insert demo here');
+  await page.keyboard.press('ControlOrMeta+z');
+  assert.equal(await first.textContent(), 'insert here');
+  await page.keyboard.press('ControlOrMeta+Shift+z');
+  assert.equal(await first.textContent(), 'insert demo here');
+
+  await startDrop();
+  await last.click();
+  await page.keyboard.press('End');
+  await page.keyboard.insertText(' changed');
+  await page.evaluate(() => window.finishRead());
+  await page.getByRole('alert').getByText('The document changed. The dropped file was not inserted.').waitFor();
+  assert.deepEqual(await editor.locator('p').allTextContents(), ['insert here', 'other line changed']);
+}
+
+export async function lateOpen(page, fixture) {
+  await page.goto(fixture + '?files');
+  await pauseSlowFile(page);
   await fileInput(page).setInputFiles({...file, name: 'slow.md', buffer: Buffer.from('# Stale')});
   await page.waitForFunction(() => Boolean(window.finishRead));
   const toggle = page.getByText('Toggle view only');

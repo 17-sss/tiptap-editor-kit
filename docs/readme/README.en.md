@@ -74,7 +74,7 @@ The CLI walks upward from the destination to `--cwd` and uses the closest `packa
 | File dropped into the editor | Inserts UTF-8 Markdown, Tiptap JSON, or HTML near the drop point, or at the current selection if no drop position is found. The limit is 32 MiB per drop across all supported files. Relative links and images are not rewritten. |
 | **Open** in the document toolbar | Replaces the document, clears undo history, and confirms before discarding unsaved changes. Supports UTF-8 Markdown, Tiptap JSON, and HTML up to 64 MiB. |
 
-Open and drop accept `.md`, `.markdown`, `.json`, `.html`, and `.htm`.
+Open and drop accept `.md`, `.markdown`, `.json`, `.html`, and `.htm`. Moving the selection or focusing another field while a dropped file loads preserves the new selection or focus. Editing the document during the read cancels the insertion. You can undo a drop separately from typing.
 
 Markdown supports common CommonMark syntax plus tables, task lists, bare links, and `~~strikethrough~~`. Callouts (`:::callout`), body math, and Mermaid previews are editor extensions. HTML imports are sanitized and only elements and attributes supported by the editor are retained.
 

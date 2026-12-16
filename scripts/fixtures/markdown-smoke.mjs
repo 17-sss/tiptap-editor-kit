@@ -193,7 +193,7 @@ async function copyMarkdown(page, source) {
   assert.equal((await page.evaluate(() => navigator.clipboard.readText())).replace(/\r\n/g, '\n'), source.replace(/\r\n/g, '\n'));
 }
 
-async function dropFiles(target, files, offset) {
+export async function dropFiles(target, files, offset) {
   await target.scrollIntoViewIfNeeded();
   return target.evaluate((element, {files, offset}) => {
     const transfer = new DataTransfer();
