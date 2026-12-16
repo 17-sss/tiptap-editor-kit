@@ -75,7 +75,7 @@ blockquote {
   margin: calc(.75rem * var(--gap)) 0; padding: calc(.375rem * var(--gap)) calc(.875rem * var(--gap));
   border-left: calc(4px * var(--size)) solid var(--tiptap-blockquote-border);
   border-radius: 0 calc(.25rem * var(--size)) calc(.25rem * var(--size)) 0;
-  background: var(--tiptap-blockquote-bg); color: var(--surface-text);
+  background: var(--tiptap-blockquote-bg); color: var(--tiptap-fg);
   box-shadow: var(--tiptap-blockquote-shadow); font-style: italic;
 }
 blockquote p { margin: calc(.375rem * var(--gap)) 0; font-size: calc(1rem * var(--font)) }
@@ -90,10 +90,8 @@ callout,emphasize-box {
   padding: calc(.5rem * var(--gap)) calc(1rem * var(--gap));
   border: var(--tiptap-callout-border-width, 1px) solid var(--tiptap-callout-border-color, var(--tiptap-blockquote-border));
   border-radius: .5rem; background: var(--tiptap-callout-background-color, var(--tiptap-control-active-bg));
-  color: var(--surface-text); line-height: 1.3;
+  color: var(--tiptap-fg); line-height: 1.3;
 }
-[data-dark] :where(blockquote,callout,emphasize-box,table) :is(strong,em,a) { color: inherit }
-[data-dark] blockquote strong { color: var(--tiptap-blockquote-strong) }
 
 img { max-width: 100%; height: auto; border-radius: calc(.375rem * var(--size)); box-shadow: var(--tiptap-img-shadow) }
 img:where(:not([data-tiptap-inline-image])) { display: block; margin: calc(.75rem * var(--gap)) auto calc(.75rem * var(--gap)) 0 }
@@ -105,7 +103,7 @@ img:where(:not([data-tiptap-inline-image])) { display: block; margin: calc(.75re
 [data-align=center] { margin-left: auto }
 [data-align=right] { margin-left: auto; margin-right: 0 }
 [data-align=justify], [data-align=justify] > table { width: 100% }
-table { border-collapse: collapse; text-align: left; background: var(--tiptap-content-bg); color: var(--surface-text) }
+table { border-collapse: collapse; text-align: left; background: var(--tiptap-content-bg); color: var(--tiptap-fg) }
 th,td { padding: calc(1rem * var(--gap)) calc(1.25rem * var(--gap)); text-align: left }
 th { font-weight: 600; white-space: nowrap }
 td {
@@ -116,6 +114,16 @@ td {
 thead,tbody > tr:first-child:has(th),
 [data-experimental] :is(thead,tbody > tr:first-child) th { background: var(--tiptap-table-bg); color: var(--tiptap-table-text) }
 tbody > tr:nth-child(even) { background: var(--tiptap-table-row-even) }
+td code:not(pre code) { background-color: var(--tiptap-table-inline-code-bg); padding-inline: calc(.375rem * var(--gap)); white-space: nowrap }
+
+/* The highlight mark sets color: inherit inline. */
+[data-ink=light] { color: white !important }
+[data-ink=dark] { color: #111 !important }
+:where(thead,tbody > tr:first-child) th :is(strong,em,h1,h2,h3,h4,h5,h6),
+[data-ink] :is(strong,em,h1,h2,h3,h4,h5,h6),
+span[style*="color"] :is(strong,em) { color: inherit }
+body:not([data-dark]) :where(thead,tbody > tr:first-child) th a,
+callout[data-ink] a { color: inherit; text-decoration: underline }
 
 code {
   font-size: calc(.875rem * var(--font)); font-family: var(--tiptap-editor-monospace, monospace);
@@ -146,6 +154,7 @@ pre[data-diagram] > img { margin: auto; box-shadow: none; border-radius: 0 }
   h2 { font-size: calc(1.5rem * var(--font)) }
   table { font-size: calc(.875rem * var(--font)) }
   th,td { padding: calc(.5rem * var(--gap)) calc(.75rem * var(--gap)) }
+  td code:not(pre code) { display: block; max-width: calc(12.5rem * var(--size)); overflow-x: auto; white-space: pre-wrap }
 }
 `;
 
@@ -158,33 +167,70 @@ const paperTokens = new Set([
 export function styleDocument(doc: Document, editor: HTMLElement) {
   const style = doc.createElement('style');
   style.textContent = documentStyles;
-  doc.head.append(style);
 
   const classes = editor.closest('.tiptap-editor-content')?.classList;
   if (classes?.contains('tiptap-editor-content--disable-default-margin')) doc.body.dataset.compact = '';
   if (classes?.contains('tiptap-editor-content--experimental-style')) doc.body.dataset.experimental = '';
   const resolved = getComputedStyle(editor);
   const dark = editor.closest('.tiptap-editor-root')?.getAttribute('data-theme') === 'dark';
-  if (dark) doc.body.dataset.dark = '';
+  if (dark) {
+    doc.body.dataset.dark = '';
+    const ink = Array.from(paperTokens, key => `${key}:var(${key}-surface)`).join(';');
+    style.textContent += `\nblockquote,callout,emphasize-box,table { ${ink} }`;
+  }
+  doc.head.append(style);
   const light = getTiptapDynamicValues('light') as Record<string, string>;
   // Keep the page transparent, pairing dark colors only with their own
   // backgrounds. Never copy the app's stylesheets or unrelated variables.
   for (const key of styleTokens) {
-    const value = dark && paperTokens.has(key) ? light[key] : resolved.getPropertyValue(key) || light[key];
-    if (value) doc.body.style.setProperty(key, value);
+    const value = resolved.getPropertyValue(key) || light[key];
+    if (dark && paperTokens.has(key)) {
+      doc.body.style.setProperty(key + '-surface', value);
+      doc.body.style.setProperty(key, light[key]);
+    } else if (value) doc.body.style.setProperty(key, value);
   }
-  doc.body.style.setProperty('--surface-text', resolved.getPropertyValue('--tiptap-fg') || light['--tiptap-fg']);
 }
 
 // Resolve CSS colors locally without inserting untrusted content into the live page.
-function needsBacking(context: CanvasRenderingContext2D, color: string) {
+function luminance(context: CanvasRenderingContext2D, color: string) {
   context.fillStyle = '#000';
   context.fillStyle = color;
   context.clearRect(0, 0, 1, 1);
   context.fillRect(0, 0, 1, 1);
   const [r, g, b] = context.getImageData(0, 0, 1, 1).data;
   const linear = (v: number) => v <= 10 ? v / 3294.6 : ((v / 255 + .055) / 1.055) ** 2.4;
-  return .2126 * linear(r) + .7152 * linear(g) + .0722 * linear(b) > .3;
+  return .2126 * linear(r) + .7152 * linear(g) + .0722 * linear(b);
+}
+
+function styleDocumentColors(content: HTMLElement) {
+  const nodes = content.querySelectorAll<HTMLElement>('span[style],mark[style],callout[data-background-color]');
+  if (!nodes.length) return;
+  const canvas = document.createElement('canvas');
+  canvas.width = canvas.height = 1;
+  const context = canvas.getContext('2d', {willReadFrequently: true});
+  if (!context) return;
+  const colors = new Map<string, number>();
+  const brightness = (color: string) => {
+    if (!colors.has(color)) colors.set(color, luminance(context, color));
+    return colors.get(color)!;
+  };
+  for (const node of nodes) {
+    if (node.matches('span')) {
+      if (node.style.color && brightness(node.style.color) > .3 && !node.closest('mark')) node.dataset.lightInk = '';
+      continue;
+    }
+    const color = node.dataset.backgroundColor || node.style.backgroundColor;
+    if (!color) continue;
+    const bg = brightness(color);
+    // Preserve an explicit foreground when it is legible on the highlight.
+    // Change only the display CSS, leaving the marks intact for reopening.
+    const foreground = node.closest<HTMLSpanElement>('span[style]')?.style.color;
+    if (foreground) {
+      const fg = brightness(foreground);
+      if ((Math.max(fg, bg) + .05) / (Math.min(fg, bg) + .05) >= 3) continue;
+    }
+    node.dataset.ink = bg > .18 ? 'dark' : 'light';
+  }
 }
 
 export function styleDocumentBlocks(content: HTMLElement, tableLabel?: string) {
@@ -215,14 +261,5 @@ export function styleDocumentBlocks(content: HTMLElement, tableLabel?: string) {
   }
   for (const input of content.querySelectorAll<HTMLInputElement>('input[type=checkbox]')) input.disabled = true;
 
-  const colors = new Map<string, boolean>();
-  let context: CanvasRenderingContext2D | null | undefined;
-  for (const span of content.querySelectorAll<HTMLSpanElement>('span[style]')) {
-    const color = span.style.color;
-    if (!color || span.closest('mark')) continue;
-    context ??= document.createElement('canvas').getContext('2d', {willReadFrequently: true});
-    if (!context) break;
-    if (!colors.has(color)) colors.set(color, needsBacking(context, color));
-    if (colors.get(color)) span.dataset.lightInk = '';
-  }
+  styleDocumentColors(content);
 }

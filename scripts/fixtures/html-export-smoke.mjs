@@ -31,6 +31,10 @@ async function openFile(page, file) {
   await chooser.setFiles(file);
 }
 
+async function waitForStyles(editor) {
+  await editor.evaluate(el => Promise.allSettled(el.getAnimations({subtree: true}).map(animation => animation.finished)));
+}
+
 export async function htmlLayout(page, fixture, artifactDir) {
   await page.setViewportSize({width: 984, height: 1024});
   await page.goto(fixture + '?files');
@@ -77,7 +81,7 @@ export async function htmlLayout(page, fixture, artifactDir) {
     const toggle = page.getByText('Toggle view only');
     await toggle.click();
     await page.locator('.ProseMirror[contenteditable=false]').waitFor();
-    await editor.evaluate(el => Promise.allSettled(el.getAnimations({subtree: true}).map(animation => animation.finished)));
+    await waitForStyles(editor);
     const expected = await styles(editor);
     await standalone(page, file, async (viewer, root) => {
       assert.deepEqual(await styles(root), expected, theme);
@@ -111,6 +115,47 @@ export async function htmlLayout(page, fixture, artifactDir) {
     await toggle.click();
     await openFile(page, file);
     await editor.getByText('Saved page').waitFor();
+    assert.deepEqual(await editor.evaluate(({editor}) => editor.getJSON()), original);
+  }
+}
+
+export async function htmlColors(page, fixture, artifactDir) {
+  await page.goto(fixture + '?files');
+  const editor = page.locator('.ProseMirror');
+  await editor.evaluate(({editor}) => editor.commands.setContent([
+    '<p><span style="color: rgb(255, 255, 255)"><strong>White</strong> <em>ink</em></span></p>',
+    '<p><mark data-color="#202020">Dark highlight</mark> <mark data-color="#ffff00">Yellow</mark></p>',
+    '<p><span style="color: rgb(36, 49, 165)"><mark data-color="#ffff00">Blue on yellow</mark></span></p>',
+    '<blockquote><h2>Section</h2><p><strong>Quote</strong> <a href="https://example.com">Link</a></p></blockquote>',
+    '<table><tr><th><strong>Header</strong></th></tr><tr><td><h3>Cell</h3><p><code>inline</code></p></td></tr></table>',
+    '<callout data-background-color="#222222"><p><strong>Dark note</strong></p></callout>',
+    '<callout data-background-color="#ffffaa"><p>Light note</p></callout>',
+    '<p>End</p>',
+  ].join('')));
+  const original = await editor.evaluate(({editor}) => editor.getJSON());
+  const colors = root => root.locator('blockquote h2, blockquote strong, blockquote a, td h3, td code')
+    .evaluateAll(nodes => nodes.map(el => {
+      const {color, backgroundColor} = getComputedStyle(el);
+      return [color, backgroundColor];
+    }));
+  for (const theme of ['dark', 'light']) {
+    if (theme === 'light') await page.getByTitle('Switch to light theme').click();
+    await waitForStyles(editor);
+    const file = await downloadHtml(page);
+    await standalone(page, file, async (viewer, root) => {
+      assert.deepEqual(await colors(root), await colors(editor));
+      assert.deepEqual(await root.locator('span strong, span em').evaluateAll(nodes =>
+        nodes.map(el => getComputedStyle(el).color)), ['rgb(255, 255, 255)', 'rgb(255, 255, 255)']);
+      assert.equal(await root.getByText('Blue on yellow').evaluate(el => getComputedStyle(el).color), 'rgb(36, 49, 165)');
+      for (const [selector, light] of [['th strong', true], ['p > mark:first-child', true], ['p > mark:last-child', false],
+        ['callout strong', true], ['callout:last-of-type p', false]]) {
+        const color = await root.locator(selector).evaluate(el => getComputedStyle(el).color);
+        assert.ok(color.match(/\d+/g).every(channel => (Number(channel) > 150) === light), theme + ' ' + selector + ' ' + color);
+      }
+      if (artifactDir) await viewer.screenshot({path: artifactDir + '/html-colors-' + theme + '.png'});
+    });
+    await openFile(page, file);
+    await editor.getByText('End', {exact: true}).waitFor();
     assert.deepEqual(await editor.evaluate(({editor}) => editor.getJSON()), original);
   }
 }
