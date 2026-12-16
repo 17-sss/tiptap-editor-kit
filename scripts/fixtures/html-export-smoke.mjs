@@ -1,0 +1,131 @@
+import assert from 'node:assert/strict';
+import {readFile} from 'node:fs/promises';
+
+async function downloadHtml(page) {
+  await page.getByRole('button', {name: 'Save as', exact: true}).click();
+  const dialog = page.getByRole('dialog', {name: 'Save as'});
+  await dialog.getByLabel('Format').selectOption('html');
+  const [file] = await Promise.all([
+    page.waitForEvent('download'),
+    dialog.getByRole('button', {name: 'Download', exact: true}).click(),
+  ]);
+  return {name: file.suggestedFilename(), buffer: await readFile(await file.path()), mimeType: 'text/html'};
+}
+
+async function standalone(page, file, check) {
+  const viewer = await page.context().browser().newPage({viewport: page.viewportSize(), offline: true});
+  try {
+    viewer.setDefaultTimeout(5000);
+    await viewer.setContent(file.buffer.toString());
+    assert.equal(await viewer.locator('script, link[rel=stylesheet], [contenteditable], button').count(), 0);
+    await check(viewer, viewer.locator('[data-tiptap-document]'));
+  } finally {
+    await viewer.close();
+  }
+}
+
+async function openFile(page, file) {
+  await page.reload();
+  const open = page.getByRole('button', {name: 'Open', exact: true});
+  const [chooser] = await Promise.all([page.waitForEvent('filechooser'), open.click()]);
+  await chooser.setFiles(file);
+}
+
+export async function htmlLayout(page, fixture, artifactDir) {
+  await page.setViewportSize({width: 984, height: 1024});
+  await page.goto(fixture + '?files');
+  const editor = page.locator('.ProseMirror');
+  const source = [
+    '<h1>Saved page</h1><h2>Details</h2>',
+    '<p>  leading   spaces  </p><p></p>',
+    '<p><span style="color:rgb(255, 255, 255)">Light ink</span></p>',
+    '<ul data-type="taskList"><li data-type="taskItem" data-checked="true"><p>Checked</p></li></ul>',
+    '<blockquote><p>Quote</p></blockquote>',
+    '<callout data-border-width="3px" data-border-color="#4680cf"><p>Note</p></callout>',
+    '<table style="text-align:right"><tr><th colwidth="160">Name</th><th colwidth="140">Status</th></tr>',
+    '<tr><td colwidth="160">Apple</td><td colwidth="140">Ready</td></tr></table>',
+    '<img width="100" alt="Center" style="text-align:center" src="data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///ywAAAAAAQABAAACAUwAOw==">',
+    '<table><tr><td colwidth="360">Left</td><td colwidth="400">Right</td></tr></table>',
+  ].join('');
+  await editor.evaluate(({editor}, html) => editor.commands.setContent(html, {parseOptions: {preserveWhitespace: 'full'}}), source);
+  const original = await editor.evaluate(({editor}) => editor.getJSON());
+  const styles = (root) => root.evaluate(el => {
+    function css(selector, ...keys) {
+      const style = getComputedStyle(el.querySelector(selector));
+      return keys.map(key => style[key]);
+    }
+    return {
+      title: css('h1', 'fontWeight', 'fontSize', 'borderBottomWidth'),
+      subtitle: css('h2', 'fontSize', 'lineHeight'),
+      spaces: el.querySelector('p').innerText,
+      blank: el.querySelector('p:empty, p:has(> br:only-child)').getBoundingClientRect().height,
+      task: css('li', 'display', 'listStyleType'),
+      checked: css('input:checked', 'borderRadius', 'width'),
+      quote: css('blockquote', 'borderLeftWidth', 'backgroundImage'),
+      callout: css('callout, [data-tiptap-custom-node="callout"]', 'borderWidth', 'borderColor', 'borderRadius', 'backgroundColor'),
+      table: css('th', 'padding', 'color'),
+      image: css('img[alt="Center"]', 'borderRadius', 'width'),
+    };
+  });
+  for (const theme of ['dark', 'light']) {
+    if (theme === 'light') await page.getByTitle('Switch to light theme').click();
+    await page.locator('.tiptap-editor-root[data-theme="' + theme + '"]').waitFor();
+    const file = await downloadHtml(page);
+    const toggle = page.getByText('Toggle view only');
+    await toggle.click();
+    await page.locator('.ProseMirror[contenteditable=false]').waitFor();
+    await editor.evaluate(el => Promise.allSettled(el.getAnimations({subtree: true}).map(animation => animation.finished)));
+    const expected = await styles(editor);
+    await standalone(page, file, async (viewer, root) => {
+      assert.deepEqual(await styles(root), expected, theme);
+      assert.ok(await root.evaluate(el => {
+        const ink = el.querySelector('p span');
+        const image = el.querySelector('img[alt="Center"]').getBoundingClientRect();
+        const bounds = el.querySelector('h1').getBoundingClientRect();
+        const table = el.querySelector('table').getBoundingClientRect();
+        return [document.body, el].every(node => getComputedStyle(node).backgroundColor === 'rgba(0, 0, 0, 0)') &&
+          getComputedStyle(ink).backgroundColor !== 'rgba(0, 0, 0, 0)' &&
+          Math.abs(image.left + image.right - bounds.left - bounds.right) < 2 &&
+          Math.abs(table.right - bounds.right) < 2 && table.width === 300;
+      }), theme + ' paper, light text and object alignment');
+      if (artifactDir) await viewer.screenshot({path: artifactDir + '/html-' + theme + '.png', fullPage: true});
+      await viewer.setViewportSize({width: 360, height: 780});
+      assert.equal(await viewer.evaluate(() => document.documentElement.scrollWidth), 360);
+      const scroll = root.locator('table').last().locator('..');
+      assert.ok(await scroll.evaluate(el => el.scrollWidth >= 760 && el.clientWidth < 360));
+      await scroll.focus();
+      await viewer.keyboard.press('ArrowRight');
+      await viewer.waitForFunction(() => document.activeElement.scrollLeft > 0);
+      if (artifactDir) await viewer.screenshot({path: artifactDir + '/html-mobile-' + theme + '.png', fullPage: true});
+    });
+    await toggle.click();
+    await openFile(page, file);
+    await editor.getByText('Saved page').waitFor();
+    assert.deepEqual(await editor.evaluate(({editor}) => editor.getJSON()), original);
+  }
+}
+
+export async function htmlHostStyles(page, fixture) {
+  await page.goto(fixture + '?files&host=ok');
+  const editor = page.locator('.ProseMirror');
+  await editor.evaluate(el => {
+    const root = el.closest('.tiptap-editor-root');
+    root.style.setProperty('--tiptap-editor-font-scale', '0.875');
+    root.style.setProperty('--tiptap-heading-border-primary', '#123456');
+    root.style.setProperty('--tiptap-toolbar-bg', '#fedcba');
+    root.style.setProperty('--app-only', 'unrelated');
+    el.editor.commands.setContent('<h1>Snapshot</h1><p>Plain text</p>');
+  });
+  await page.getByRole('button', {name: 'Save', exact: true}).click();
+  await page.waitForFunction(() => document.querySelector('[data-testid=document-host-save]').textContent);
+  const {data} = JSON.parse(await page.getByTestId('document-host-save').textContent());
+  assert.doesNotMatch(data.html, /unrelated|--tiptap-toolbar-bg/);
+  assert.equal(await page.getByTestId('markdown-html').textContent(), '<h1>Snapshot</h1><p>Plain text</p>');
+  await standalone(page, {buffer: Buffer.from(data.html)}, async (_, root) => {
+    const heading = el => {
+      const {fontSize, borderBottomColor} = getComputedStyle(el);
+      return {fontSize, borderBottomColor};
+    };
+    assert.deepEqual(await root.locator('h1').evaluate(heading), await editor.locator('h1').evaluate(heading));
+  });
+}

@@ -4,6 +4,7 @@ import katex from 'katex';
 
 import {createChangePayload} from './changePayload';
 import {sanitizeDocumentHtml} from './documentHtml';
+import {styleDocument, styleDocumentBlocks} from './documentStyles';
 import {parseMarkdownDocument} from './markdown';
 
 export type TiptapDocumentFormat = 'markdown' | 'json' | 'html';
@@ -71,7 +72,7 @@ export async function readDocumentFile(editor: Editor, file: File) {
   return {format, content: parseDocumentFile(editor, format, source)};
 }
 
-export function serializeDocumentFile(editor: Editor, format: TiptapDocumentFormat, fileName: string): string {
+export function serializeDocumentFile(editor: Editor, format: TiptapDocumentFormat, fileName: string, tableLabel: string): string {
   if (format === 'json') return JSON.stringify(createChangePayload(editor).json, null, 2) + '\n';
   if (format === 'markdown') {
     if (!editor.markdown) throw new Error('Markdown is not enabled for this editor.');
@@ -88,13 +89,12 @@ export function serializeDocumentFile(editor: Editor, format: TiptapDocumentForm
   viewport.name = 'viewport';
   viewport.content = 'width=device-width, initial-scale=1';
   doc.head.append(viewport);
-  const style = doc.createElement('style');
-  style.textContent = 'body{max-width:70ch;margin:2rem auto;padding:0 1rem;font:1rem/1.6 system-ui,sans-serif;overflow-wrap:break-word}code{white-space:break-spaces}pre{overflow:auto;padding:1rem;background:#f1f3f5}pre code{white-space:inherit}img{max-width:100%;height:auto}table{border-collapse:collapse}th,td{border:1px solid #adb5bd;padding:.25rem .5rem}callout,emphasize-box{display:block;border:var(--tiptap-callout-border-width,1px) solid var(--tiptap-callout-border-color,#adb5bd);background:var(--tiptap-callout-background-color,transparent);padding:0 .75rem}';
-  doc.head.append(style);
+  styleDocument(doc, editor.view.dom);
   const content = doc.createElement('div');
   content.setAttribute(htmlDocumentMarker, '1');
   content.append(sanitizeDocumentHtml(createChangePayload(editor).html));
   doc.body.append(content);
+  styleDocumentBlocks(content, tableLabel);
 
   // Native MathML keeps the downloaded file readable without CSS, scripts, or a CDN.
   for (const node of doc.body.querySelectorAll<HTMLElement>('[data-type="inline-math"],[data-type="block-math"]')) {

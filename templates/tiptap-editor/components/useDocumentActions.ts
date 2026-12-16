@@ -13,6 +13,7 @@ import {
   type DocumentSaveHandle,
 } from '../documentLocalFiles';
 import {documentForExport, hasContentChange} from '../extensions/EditorTrailingNode';
+import {useTiptapTranslation} from '../labels';
 import type {DocumentSaveSnapshots, TiptapEditorProps} from '../types';
 
 type FileLocation = {fileName: string; format: TiptapDocumentFormat; handle?: DocumentSaveHandle};
@@ -33,6 +34,7 @@ export interface DocumentActionsOptions extends Pick<TiptapEditorProps, 'documen
 
 export function useDocumentActions({editor, disabled, contentUnavailable, saveBlocked, isSaveBlocked, documentKey, documentName, onSave, onSaveAs, untitled, openContent, saveSnapshots}: DocumentActionsOptions) {
   const inputRef = useRef<HTMLInputElement>(null);
+  const {t} = useTiptapTranslation();
   const savedDoc = useRef(editor.state.doc);
   const session = useRef(0);
   const inFlight = useRef<false | 'open' | 'save'>(false);
@@ -168,6 +170,7 @@ export function useDocumentActions({editor, disabled, contentUnavailable, saveBl
       editor.view.dispatch(closeHistory(editor.state.tr));
       const revision = editor.state.doc;
       const handler = saveAs ? onSaveAs : onSave;
+      const serialize = (format: TiptapDocumentFormat) => serializeDocumentFile(editor, format, target.fileName, t('table.scrollable'));
       let next = target;
       let downloaded = false;
       if (handler) {
@@ -175,8 +178,8 @@ export function useDocumentActions({editor, disabled, contentUnavailable, saveBl
         const data = {
           fileName: target.fileName,
           format: target.format,
-          markdown: editor.markdown ? serializeDocumentFile(editor, 'markdown', target.fileName) : null,
-          html: serializeDocumentFile(editor, 'html', target.fileName),
+          markdown: editor.markdown ? serialize('markdown') : null,
+          html: serialize('html'),
           json: doc.toJSON(),
         };
         // A later save can start before React commits the previous result.
@@ -190,7 +193,7 @@ export function useDocumentActions({editor, disabled, contentUnavailable, saveBl
           delete snapshots.pending;
         }
       } else {
-        const source = serializeDocumentFile(editor, target.format, target.fileName);
+        const source = serialize(target.format);
         let handle = target.handle;
         if (form && canChooseLocation) {
           try {

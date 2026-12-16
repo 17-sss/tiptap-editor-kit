@@ -1,0 +1,213 @@
+import {getTiptapDynamicValues} from './palette';
+
+// A saved file has semantic HTML, not the editor's React node views. Keep the
+// rules independent of the consumer's CSS loader and its other stylesheets.
+const documentStyles = String.raw`
+* { box-sizing: border-box }
+body {
+  --font: var(--tiptap-editor-font-scale, 1);
+  --gap: var(--tiptap-editor-spacing-scale, 1);
+  --size: var(--tiptap-editor-component-scale, 1);
+  margin: 0 auto;
+  max-width: 69rem;
+  padding: calc(1.5rem * var(--gap));
+  color: var(--tiptap-fg);
+  font: calc(.9375rem * var(--font))/1.6 var(--tiptap-editor-font-family, system-ui, sans-serif);
+  font-variant-ligatures: none;
+  overflow-wrap: anywhere;
+  white-space: break-spaces;
+}
+h1,h2,h3,h4,h5,h6 { font-weight: 800; line-height: 1.25 }
+h1,h2 {
+  color: var(--tiptap-heading);
+  margin: calc(2rem * var(--gap)) 0 calc(1rem * var(--gap));
+  padding-bottom: calc(.5rem * var(--gap));
+  border-bottom: calc(2px * var(--size)) solid var(--tiptap-heading-border-secondary);
+  font-size: calc(1.75rem * var(--font));
+}
+h1 {
+  margin: calc(2.5rem * var(--gap)) 0 calc(1.5rem * var(--gap));
+  padding-bottom: calc(1rem * var(--gap));
+  border-bottom: calc(3px * var(--size)) solid var(--tiptap-heading-border-primary);
+  font-size: calc(2rem * var(--font));
+}
+h3 { margin: calc(1.5rem * var(--gap)) 0 calc(1rem * var(--gap)); color: var(--tiptap-heading-secondary); font-size: calc(1.5rem * var(--font)) }
+h4 { margin: calc(1.25rem * var(--gap)) 0 calc(.75rem * var(--gap)); color: var(--tiptap-heading-tertiary); font-size: calc(1.25rem * var(--font)) }
+h5 { margin: calc(1rem * var(--gap)) 0 calc(.5rem * var(--gap)); color: var(--tiptap-heading-quaternary); font-size: calc(1.125rem * var(--font)) }
+h6 { margin: calc(1rem * var(--gap)) 0 calc(.5rem * var(--gap)); color: var(--tiptap-heading-quinary); font-size: calc(1rem * var(--font)) }
+p { margin: calc(.5rem * var(--gap)) 0; font-size: calc(1.0625rem * var(--font)); line-height: 1.75 }
+:is(p,h1,h2,h3,h4,h5,h6):is(:empty,:has(> br:last-child))::after { content: "\200b" }
+a { color: var(--tiptap-link); font-weight: 500; text-decoration: none }
+a:hover { text-decoration: underline }
+strong { color: var(--tiptap-strong-text) }
+em { color: var(--tiptap-em-text) }
+mark { padding: 0 calc(2px * var(--gap)); border-radius: calc(2px * var(--size)) }
+[data-light-ink] { background-color: #273445; border-radius: 2px }
+hr { margin: calc(.75rem * var(--gap)) 0; height: calc(2px * var(--size)); border: 0; background: var(--tiptap-hr-bg) }
+
+ul,ol { margin: calc(.75rem * var(--gap)) 0; padding-left: calc(1.125rem * var(--gap)) }
+li { margin: calc(.125rem * var(--gap)) 0; line-height: 1.75 }
+li::marker { color: var(--tiptap-list-marker); font-weight: 700 }
+li p,table p { margin-bottom: 0 }
+ul[data-type=taskList] { padding-left: 0 }
+ul[data-type=taskList] > li {
+  display: flex; list-style: none; align-items: center;
+  gap: calc(.5rem * var(--gap)); padding: calc(.125rem * var(--gap)) 0;
+}
+li > label { display: inline-flex }
+li > div { min-width: 0 }
+input[type=checkbox] {
+  appearance: none; position: relative; margin: 0;
+  width: calc(1.125rem * var(--size)); height: calc(1.125rem * var(--size));
+  border: calc(2px * var(--size)) solid var(--tiptap-control-active-fg);
+  border-radius: calc(9999px * var(--size));
+}
+input:checked { background-color: var(--tiptap-control-active-fg) }
+input:checked::after {
+  content: ""; position: absolute; left: 50%; top: 45%;
+  width: calc(.375rem * var(--size)); height: calc(.625rem * var(--size));
+  border: solid var(--tiptap-bg); border-width: 0 calc(2px * var(--size)) calc(2px * var(--size)) 0;
+  transform: translate(-50%, -50%) rotate(45deg);
+}
+
+blockquote {
+  position: relative;
+  margin: calc(.75rem * var(--gap)) 0; padding: calc(.375rem * var(--gap)) calc(.875rem * var(--gap));
+  border-left: calc(4px * var(--size)) solid var(--tiptap-blockquote-border);
+  border-radius: 0 calc(.25rem * var(--size)) calc(.25rem * var(--size)) 0;
+  background: var(--tiptap-blockquote-bg); color: var(--surface-text);
+  box-shadow: var(--tiptap-blockquote-shadow); font-style: italic;
+}
+blockquote p { margin: calc(.375rem * var(--gap)) 0; font-size: calc(1rem * var(--font)) }
+blockquote strong { color: var(--tiptap-blockquote-strong); font-style: normal }
+[data-experimental] blockquote::before {
+  content: "\201C"; position: absolute; opacity: .2;
+  top: calc(-.5rem * var(--gap)); left: calc(.5rem * var(--gap));
+  color: var(--tiptap-blockquote-border); font-family: Georgia, serif; font-size: calc(3rem * var(--font));
+}
+callout,emphasize-box {
+  display: block; margin: calc(.5rem * var(--gap)) 0;
+  padding: calc(.5rem * var(--gap)) calc(1rem * var(--gap));
+  border: var(--tiptap-callout-border-width, 1px) solid var(--tiptap-callout-border-color, var(--tiptap-blockquote-border));
+  border-radius: .5rem; background: var(--tiptap-callout-background-color, var(--tiptap-control-active-bg));
+  color: var(--surface-text); line-height: 1.3;
+}
+[data-dark] :where(blockquote,callout,emphasize-box,table) :is(strong,em,a) { color: inherit }
+[data-dark] blockquote strong { color: var(--tiptap-blockquote-strong) }
+
+img { max-width: 100%; height: auto; border-radius: calc(.375rem * var(--size)); box-shadow: var(--tiptap-img-shadow) }
+img:where(:not([data-tiptap-inline-image])) { display: block; margin: calc(.75rem * var(--gap)) auto calc(.75rem * var(--gap)) 0 }
+[data-table] {
+  width: fit-content; max-width: 100%; overflow-x: auto; overscroll-behavior-x: contain;
+  margin: 0 auto calc(1.5rem * var(--gap)) 0;
+  border-radius: calc(.5rem * var(--size)); box-shadow: var(--tiptap-table-shadow);
+}
+[data-align=center] { margin-left: auto }
+[data-align=right] { margin-left: auto; margin-right: 0 }
+[data-align=justify], [data-align=justify] > table { width: 100% }
+table { border-collapse: collapse; text-align: left; background: var(--tiptap-content-bg); color: var(--surface-text) }
+th,td { padding: calc(1rem * var(--gap)) calc(1.25rem * var(--gap)); text-align: left }
+th { font-weight: 600; white-space: nowrap }
+td {
+  min-width: calc(5rem * var(--size)); vertical-align: top;
+  padding-block: calc(.75rem * var(--gap));
+  border-bottom: calc(1px * var(--size)) solid var(--tiptap-table-border);
+}
+thead,tbody > tr:first-child:has(th),
+[data-experimental] :is(thead,tbody > tr:first-child) th { background: var(--tiptap-table-bg); color: var(--tiptap-table-text) }
+tbody > tr:nth-child(even) { background: var(--tiptap-table-row-even) }
+
+code {
+  font-size: calc(.875rem * var(--font)); font-family: var(--tiptap-editor-monospace, monospace);
+  color: var(--tiptap-code-text); background: var(--tiptap-code-bg);
+  padding: calc(3px * var(--gap)) calc(.5rem * var(--gap));
+  border: calc(1px * var(--size)) solid var(--tiptap-code-border); border-radius: calc(.25rem * var(--size));
+}
+pre {
+  margin: calc(.75rem * var(--gap)) 0; border-radius: calc(.375rem * var(--size));
+  background: var(--tiptap-pre-bg); box-shadow: var(--tiptap-pre-shadow);
+}
+pre code {
+  display: block; padding: calc(.625rem * var(--gap)) calc(.875rem * var(--gap)); overflow-x: auto;
+  white-space: pre-wrap; border: none; background: transparent; color: var(--tiptap-pre-code-text);
+  font-size: calc(.9375rem * var(--font)); line-height: 1.5;
+}
+[data-type=block-math] { overflow-x: auto; margin-block: 8px; padding: 4px }
+[data-type=inline-math] { display: inline-block; max-width: 100% }
+
+:is(h1,h2,h3,h4,h5,h6,p,ul,ol,blockquote,pre,[data-table],callout,emphasize-box):first-child { margin-top: 0 }
+[data-compact] :is(h1,h2,h3,h4,h5,h6,p,ul,ol,blockquote,pre,[data-table]) { margin-block: 0 }
+@media (max-width: 768px) {
+  body { padding: calc(1rem * var(--gap)) }
+  h1 { font-size: calc(1.75rem * var(--font)) }
+  h2 { font-size: calc(1.5rem * var(--font)) }
+  table { font-size: calc(.875rem * var(--font)) }
+  th,td { padding: calc(.5rem * var(--gap)) calc(.75rem * var(--gap)) }
+}
+`;
+
+const styleTokens = new Set(documentStyles.match(/--tiptap-[a-z-]+/g));
+const paperTokens = new Set([
+  '--tiptap-fg', '--tiptap-strong-text', '--tiptap-em-text', '--tiptap-link', '--tiptap-heading',
+  '--tiptap-heading-secondary', '--tiptap-heading-tertiary', '--tiptap-heading-quaternary', '--tiptap-heading-quinary',
+]);
+
+export function styleDocument(doc: Document, editor: HTMLElement) {
+  const style = doc.createElement('style');
+  style.textContent = documentStyles;
+  doc.head.append(style);
+
+  const classes = editor.closest('.tiptap-editor-content')?.classList;
+  if (classes?.contains('tiptap-editor-content--disable-default-margin')) doc.body.dataset.compact = '';
+  if (classes?.contains('tiptap-editor-content--experimental-style')) doc.body.dataset.experimental = '';
+  const resolved = getComputedStyle(editor);
+  const dark = editor.closest('.tiptap-editor-root')?.getAttribute('data-theme') === 'dark';
+  if (dark) doc.body.dataset.dark = '';
+  const light = getTiptapDynamicValues('light') as Record<string, string>;
+  // Keep the page transparent, pairing dark colors only with their own
+  // backgrounds. Never copy the app's stylesheets or unrelated variables.
+  for (const key of styleTokens) {
+    const value = dark && paperTokens.has(key) ? light[key] : resolved.getPropertyValue(key) || light[key];
+    if (value) doc.body.style.setProperty(key, value);
+  }
+  doc.body.style.setProperty('--surface-text', resolved.getPropertyValue('--tiptap-fg') || light['--tiptap-fg']);
+}
+
+// Resolve CSS colors locally without inserting untrusted content into the live page.
+function needsBacking(context: CanvasRenderingContext2D, color: string) {
+  context.fillStyle = '#000';
+  context.fillStyle = color;
+  context.clearRect(0, 0, 1, 1);
+  context.fillRect(0, 0, 1, 1);
+  const [r, g, b] = context.getImageData(0, 0, 1, 1).data;
+  const linear = (v: number) => v <= 10 ? v / 3294.6 : ((v / 255 + .055) / 1.055) ** 2.4;
+  return .2126 * linear(r) + .7152 * linear(g) + .0722 * linear(b) > .3;
+}
+
+export function styleDocumentBlocks(content: HTMLElement, tableLabel: string) {
+  for (const table of content.querySelectorAll('table')) {
+    const wrapper = content.ownerDocument.createElement('div');
+    wrapper.dataset.table = '';
+    wrapper.dataset.align = table.style.textAlign;
+    wrapper.tabIndex = 0;
+    wrapper.setAttribute('role', 'region');
+    wrapper.setAttribute('aria-label', tableLabel);
+    table.replaceWith(wrapper);
+    wrapper.append(table);
+  }
+  for (const image of content.querySelectorAll('img')) {
+    if (image.style.textAlign) image.dataset.align = image.style.textAlign;
+  }
+  for (const input of content.querySelectorAll<HTMLInputElement>('input[type=checkbox]')) input.disabled = true;
+
+  const colors = new Map<string, boolean>();
+  let context: CanvasRenderingContext2D | null | undefined;
+  for (const span of content.querySelectorAll<HTMLSpanElement>('span[style]')) {
+    const color = span.style.color;
+    if (!color || span.closest('mark')) continue;
+    context ??= document.createElement('canvas').getContext('2d', {willReadFrequently: true});
+    if (!context) break;
+    if (!colors.has(color)) colors.set(color, needsBacking(context, color));
+    if (colors.get(color)) span.dataset.lightInk = '';
+  }
+}
