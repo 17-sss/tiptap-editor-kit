@@ -174,20 +174,21 @@ async function exerciseNestedTasks(page, fixture) {
   const ui = documentUI(page);
   const snapshot = () => ui.editor.evaluate(({editor}) => editor.getJSON());
   await ui.editor.evaluate(({editor}) => editor.commands.setContent(
+    '<p>Start</p><p></p>' +
     '<ul data-type="taskList"><li data-type="taskItem" data-checked="true"><p>First</p>' +
     '<ol start="20"><li><p>Twenty</p></li><li><p>Twenty-one</p></li></ol></li>' +
     '<li data-type="taskItem"><p>Second</p><ul><li><p></p></li><li><p>List</p></li></ul></li>' +
     '<li data-type="taskItem"><p>Third</p>' +
     '<ul data-type="taskList"><li data-type="taskItem"><p>Child A</p></li></ul>' +
     '<ul data-type="taskList"><li data-type="taskItem"><p>Child B</p></li></ul></li></ul>' +
-    '<ol><li><p>Parent</p><ul data-type="taskList"><li data-type="taskItem">' +
+    '<p></p><ol><li><p>Parent</p><ul data-type="taskList"><li data-type="taskItem">' +
     '<p style="text-align:right"><strong>Nested</strong></p><p>Another paragraph</p></li></ul></li></ol>' +
     '<p>End</p>',
   ));
   const original = await snapshot();
   const file = await saveAsFile(page, ui, 'nested', 'markdown');
   const source = file.buffer.toString();
-  assert.match(source, /^- \[x\] First/);
+  assert.match(source, /^Start\n{4}- \[x\] First/);
   await page.reload();
   await loadFile(page, ui, {...file, mimeType: 'text/markdown'});
   await ui.bar.getByText(file.name, {exact: true}).waitFor();

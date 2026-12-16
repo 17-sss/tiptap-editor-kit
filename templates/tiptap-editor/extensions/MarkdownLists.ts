@@ -12,7 +12,13 @@ export const MarkdownTaskList = taskTokenizer ? TaskList.extend({
       // Marked can invoke tokenize directly. Reuse the extension's prefix test
       // before its indented block parser splits the entire remaining source.
       if (typeof taskTokenizer.start === 'function' && taskTokenizer.start(source) === -1) return;
-      return taskTokenizer.tokenize(source, tokens, lexer);
+      // Leave complete paragraph separators on either side for the block lexer.
+      if (/^[ \t]*\n/.test(source)) return;
+      const token = taskTokenizer.tokenize(source, tokens, lexer);
+      if (token?.raw?.endsWith('\n') && source[token.raw.length] === '\n') {
+        return {...token, raw: token.raw.slice(0, -1)};
+      }
+      return token;
     },
   },
 }) : TaskList;

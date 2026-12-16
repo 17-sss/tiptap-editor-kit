@@ -59,6 +59,8 @@ async function checkLongMarkdown(editor) {
 }
 
 const markdownRegressions = [
+  ['blank paragraphs around a task list', 'Before\n\n\n\n- [x] Item\n\n\n\nAfter',
+    [/<p>Before<\/p><p><\/p><ul/, /<\/ul><p><\/p><p>After<\/p>/]],
   ['empty blockquote and multiline list item', '# Start\n\n>\n\n-\n  List text\n\nEnd', [/^<h1>Start<\/h1>/, /<blockquote>/, /<li><p>List text<\/p><\/li>/, /<p>End<\/p>/]],
   ['headings and code in ordered lists', '0. # Heading\n\n   ```bash\n   npm run dev\n   ```\n\n1. Next', [/<ol start="0">/, /<h1>Heading<\/h1>/, />npm run dev<\/code>/, /<li><p>Next<\/p><\/li>/]],
   ['separate lists with identical items', '- First\n\n+ Second', [/<\/ul><ul>/]],
