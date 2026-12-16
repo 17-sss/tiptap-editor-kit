@@ -1,5 +1,8 @@
 import type {JSONContent, MarkdownParseHelpers, MarkdownRendererHelpers, MarkdownToken} from '@tiptap/core';
-import {TaskList} from '@tiptap/extension-list';
+import {TaskItem, TaskList} from '@tiptap/extension-list';
+
+import {markdownBlockHtml} from '../markdown';
+import {preservedBlockHtml} from './EditorMarkdown';
 
 const taskTokenizer = TaskList.config.markdownTokenizer;
 export const MarkdownTaskList = taskTokenizer ? TaskList.extend({
@@ -14,10 +17,35 @@ export const MarkdownTaskList = taskTokenizer ? TaskList.extend({
   },
 }) : TaskList;
 
-export function parseListItem(token: MarkdownToken, helpers: MarkdownParseHelpers): JSONContent {
+function listBlocks(tokens: MarkdownToken[] = []) {
   // Marked uses text tokens for paragraphs in tight lists.
-  const blocks = (token.tokens ?? []).map((child) => child.type === 'text' ? {...child, type: 'paragraph'} : child);
-  const content = helpers.parseChildren(blocks);
+  return tokens.map((child) => child.type === 'text' ? {...child, type: 'paragraph'} : child);
+}
+
+export const MarkdownTaskItem = TaskItem.extend({
+  parseMarkdown(token, helpers) {
+    // Checkbox labels are tokenized inline, even when the first line is a saved paragraph.
+    const text = token.text;
+    const blocks = text?.startsWith('<p ') && markdownBlockHtml.test(text)
+      ? helpers.parseChildren([{type: preservedBlockHtml, raw: text, text}]) : [];
+    const first = blocks.length === 1 && blocks[0].type === 'paragraph'
+      ? blocks[0] : {type: 'paragraph', content: helpers.parseInline(token.tokens ?? [])};
+    const nested = token.nestedTokens ? helpers.parseChildren(listBlocks(token.nestedTokens)) : [];
+    return {type: 'taskItem', attrs: {checked: Boolean(token.checked)}, content: [first, ...nested]};
+  },
+  renderMarkdown(node, helpers) {
+    const prefix = node.attrs?.checked ? '- [x] ' : '- [ ] ';
+    const content = (node.content ?? []).map((block, index) => {
+      // Separate siblings and lists that cannot interrupt a paragraph (empty bullets, 2., etc.).
+      const separator = index === 0 ? '' : index === 1 && block.type === 'taskList' ? '\n' : '\n\n';
+      return separator + (helpers.renderChild?.(block, index) ?? helpers.renderChildren([block]));
+    }).join('');
+    return prefix + content.replace(/\n(?=.)/g, '\n  ');
+  },
+});
+
+export function parseListItem(token: MarkdownToken, helpers: MarkdownParseHelpers): JSONContent {
+  const content = helpers.parseChildren(listBlocks(token.tokens));
   if (content[0]?.type !== 'paragraph') content.unshift({type: 'paragraph'});
   return {type: 'listItem', content};
 }

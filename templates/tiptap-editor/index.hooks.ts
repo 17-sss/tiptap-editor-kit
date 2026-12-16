@@ -3,7 +3,6 @@ import {useCallback, useEffect, useLayoutEffect, useRef, useState, useSyncExtern
 import {getHTMLFromFragment, mergeAttributes, type EditorEvents, type JSONContent} from '@tiptap/core';
 import {Highlight} from '@tiptap/extension-highlight';
 import {HorizontalRule} from '@tiptap/extension-horizontal-rule';
-import {TaskItem} from '@tiptap/extension-list';
 import {Subscript} from '@tiptap/extension-subscript';
 import {Superscript} from '@tiptap/extension-superscript';
 import {Table, TableKit} from '@tiptap/extension-table';
@@ -31,7 +30,7 @@ import {EditorMarkdown, isCurrentMarkdown} from './extensions/EditorMarkdown';
 import {EditorBlockMath, EditorInlineMath} from './extensions/EditorMath';
 import {EditorStarterKit} from './extensions/EditorStarterKit';
 import {documentForExport, EditorTrailingNode, hasContentChange} from './extensions/EditorTrailingNode';
-import {MarkdownTaskList} from './extensions/MarkdownLists';
+import {MarkdownTaskItem, MarkdownTaskList} from './extensions/MarkdownLists';
 import {PasteMarkdown} from './extensions/PasteMarkdown';
 import {
   canUseLinkHref,
@@ -228,7 +227,7 @@ const tiptapEditorExtensions = [
   HorizontalRule,
   TextAlign.configure({types: ['heading', 'paragraph', 'image', 'table']}),
   MarkdownTaskList,
-  TaskItem.configure({nested: true}),
+  MarkdownTaskItem.configure({nested: true}),
   Highlight.configure({multicolor: true}),
   AlignableImage.configure({
     allowBase64: true,

@@ -167,6 +167,36 @@ async function exerciseMarkdownRoundTrip(page, fixture) {
   assert.deepEqual(savedFromClipboard, savedFromFile);
 }
 
+async function exerciseNestedTasks(page, fixture) {
+  const url = fixture + '?files';
+  await page.context().grantPermissions(['clipboard-read', 'clipboard-write'], {origin: new URL(url).origin});
+  await page.goto(url);
+  const ui = documentUI(page);
+  const snapshot = () => ui.editor.evaluate(({editor}) => editor.getJSON());
+  await ui.editor.evaluate(({editor}) => editor.commands.setContent(
+    '<ul data-type="taskList"><li data-type="taskItem" data-checked="true"><p>First</p>' +
+    '<ol start="20"><li><p>Twenty</p></li><li><p>Twenty-one</p></li></ol></li>' +
+    '<li data-type="taskItem"><p>Second</p><ul><li><p></p></li><li><p>List</p></li></ul></li>' +
+    '<li data-type="taskItem"><p>Third</p>' +
+    '<ul data-type="taskList"><li data-type="taskItem"><p>Child A</p></li></ul>' +
+    '<ul data-type="taskList"><li data-type="taskItem"><p>Child B</p></li></ul></li></ul>' +
+    '<ol><li><p>Parent</p><ul data-type="taskList"><li data-type="taskItem">' +
+    '<p style="text-align:right"><strong>Nested</strong></p><p>Another paragraph</p></li></ul></li></ol>' +
+    '<p>End</p>',
+  ));
+  const original = await snapshot();
+  const file = await saveAsFile(page, ui, 'nested', 'markdown');
+  const source = file.buffer.toString();
+  assert.match(source, /^- \[x\] First/);
+  await page.reload();
+  await loadFile(page, ui, {...file, mimeType: 'text/markdown'});
+  await ui.bar.getByText(file.name, {exact: true}).waitFor();
+  assert.deepEqual(await snapshot(), original);
+  await pasteMarkdown(page, ui.editor, source);
+  await ui.editor.getByText('End', {exact: true}).waitFor();
+  assert.deepEqual(await snapshot(), original);
+}
+
 async function exerciseExtendedFormatting(page, fixture) {
   const ui = documentUI(page);
   const url = fixture + '?files';
@@ -834,7 +864,7 @@ async function exerciseExternalDocumentSaves(page, fixture) {
 
 export async function smokeDocumentFiles(browser, url, artifactDir) {
   const fixture = new URL('markdown-editor.html', url).href;
-  for (const test of [...Object.values(regressions), ...Object.values(htmlExport), exerciseOfflineFiles, exerciseDownloads, exerciseExtendedFormatting, exerciseMarkdownRoundTrip, exerciseMixedDocumentRoundTrip, exerciseStructuredTables, exerciseHeadingLinks, exerciseOverlappingLinks, exerciseDesktopSave, exerciseSaveDestination, exerciseHostSaves, exerciseExternalDocumentSaves]) {
+  for (const test of [...Object.values(regressions), ...Object.values(htmlExport), exerciseOfflineFiles, exerciseDownloads, exerciseExtendedFormatting, exerciseNestedTasks, exerciseMarkdownRoundTrip, exerciseMixedDocumentRoundTrip, exerciseStructuredTables, exerciseHeadingLinks, exerciseOverlappingLinks, exerciseDesktopSave, exerciseSaveDestination, exerciseHostSaves, exerciseExternalDocumentSaves]) {
     const page = await browser.newPage({acceptDownloads: true});
     page.setDefaultTimeout(10000);
     try {

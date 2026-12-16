@@ -189,9 +189,12 @@ export async function htmlTaskAlignment(page, fixture, artifactDir) {
     await check(root);
     assert.equal(await viewer.evaluate(() => document.documentElement.scrollWidth), 320);
   });
-  await openFile(page, file);
-  await editor.getByText('Finished', {exact: true}).waitFor();
-  assert.deepEqual(await editor.evaluate(({editor}) => editor.getJSON()), original);
+  for (const saved of [file, await downloadDocument(page, 'markdown')]) {
+    await openFile(page, saved);
+    await editor.getByText('Finished', {exact: true}).waitFor();
+    assert.deepEqual(await editor.evaluate(({editor}) => editor.getJSON()), original);
+    await check(editor);
+  }
 }
 
 export async function htmlLayout(page, fixture, artifactDir) {

@@ -6,7 +6,7 @@ import {Marked, type marked} from 'marked';
 import {sanitizeDocumentHtml} from '../documentHtml';
 import {markdownBlockHtml, markdownInlineHtmlEnd, markdownInlineHtmlStart, serializeMarkdownDocument, tokenizeMarkdownEntity} from '../markdown';
 
-const preservedBlockHtml = 'tiptapPreservedBlockHtml';
+export const preservedBlockHtml = 'tiptapPreservedBlockHtml';
 const PreservedBlockHtml = Extension.create<{schema?: Schema}>({
   name: preservedBlockHtml,
   markdownTokenizer: {
