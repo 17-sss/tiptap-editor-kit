@@ -2,7 +2,15 @@ import {useEffect, useLayoutEffect, useRef, useState} from 'react';
 import type {Editor, EditorEvents, JSONContent} from '@tiptap/core';
 import {closeHistory} from '@tiptap/pm/history';
 
-import {DocumentReadError, getDocumentFileFormat, readDocumentFile, serializeDocumentFile, type TiptapDocumentFormat} from '../documentFiles';
+import {
+  DOCUMENT_FILE_TYPES,
+  DocumentReadError,
+  getDocumentFileFormat,
+  MAX_DOCUMENT_FILE_SIZE,
+  readDocumentFile,
+  serializeDocumentFile,
+  type TiptapDocumentFormat,
+} from '../documentFiles';
 import {
   canPickSaveDocumentFile,
   downloadDocumentFile,
@@ -194,6 +202,12 @@ export function useDocumentActions({editor, disabled, contentUnavailable, saveBl
         }
       } else {
         const source = serialize(target.format);
+        // Check UTF-8 bytes before choosing a destination or overwriting a file.
+        const file = new File([source], target.fileName, {type: DOCUMENT_FILE_TYPES[target.format].mime + ';charset=utf-8'});
+        if (file.size > MAX_DOCUMENT_FILE_SIZE) {
+          setNotice('oversized');
+          return;
+        }
         let handle = target.handle;
         if (form && canChooseLocation) {
           try {
@@ -212,7 +226,7 @@ export function useDocumentActions({editor, disabled, contentUnavailable, saveBl
           await writeDocumentFile(handle, source);
           next = {...target, fileName: handle.name, handle};
         } else {
-          downloadDocumentFile(target.fileName, target.format, source);
+          downloadDocumentFile(file);
           downloaded = true;
         }
       }

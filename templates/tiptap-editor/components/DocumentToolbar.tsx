@@ -1,6 +1,6 @@
 import {useEffect, type ReactNode} from 'react';
 
-import {getDocumentFileAccept, type TiptapDocumentFormat} from '../documentFiles';
+import {getDocumentFileAccept, MAX_DOCUMENT_FILE_SIZE, type TiptapDocumentFormat} from '../documentFiles';
 import {ClearIcon} from '../icons';
 import {DocumentOpenIcon, DocumentSaveAsIcon, DocumentSaveIcon} from '../icons/DocumentFileIcons';
 import {useTiptapTranslation} from '../labels';
@@ -73,7 +73,7 @@ export function DocumentToolbar({portalContainer, children, hidden, showControls
         </div>,
         actions.notice && (
           <div className="tiptap-editor-document-notice" role={error ? 'alert' : 'status'}>
-            {t('document.' + actions.notice)}
+            {t('document.' + actions.notice, {max: MAX_DOCUMENT_FILE_SIZE / 1024 ** 2})}
             <ToolbarButton
               icon={<ClearIcon aria-hidden="true" />}
               label={t('document.dismiss')}

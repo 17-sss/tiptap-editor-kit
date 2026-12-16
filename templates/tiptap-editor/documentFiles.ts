@@ -16,7 +16,9 @@ export const DOCUMENT_FILE_TYPES = {
   html: {extension: '.html', accept: ['.html', '.htm'], mime: 'text/html'},
 } as const;
 
-export const MAX_DOCUMENT_FILE_SIZE = 32 * 1024 * 1024;
+// Opening replaces a document. A drop can insert several files into an existing draft.
+export const MAX_DOCUMENT_FILE_SIZE = 64 * 1024 * 1024;
+export const MAX_DOCUMENT_DROP_SIZE = 32 * 1024 * 1024;
 
 const documentFormats = Object.keys(DOCUMENT_FILE_TYPES) as TiptapDocumentFormat[];
 const htmlDocumentMarker = 'data-tiptap-document';

@@ -643,6 +643,58 @@ export async function saveViewport(page, fixture, artifactDir) {
   }
 }
 
+export async function documentSizeLimits(page, fixture) {
+  await page.goto(fixture + '?files');
+  const editor = page.locator('.ProseMirror');
+  const dirty = page.locator('.tiptap-editor-document-dirty');
+  const alert = page.getByRole('alert');
+  const MiB = 1024 ** 2;
+  // Keep the parsed document small while exercising a real, padded UTF-8 file.
+  const open = size => fileInput(page).evaluate((input, size) => {
+    const json = '{"type":"doc","content":[{"type":"paragraph","content":[{"type":"text","text":"Opened"}]}]}';
+    const transfer = new DataTransfer();
+    transfer.items.add(new File([json.padEnd(size)], 'large.json'));
+    input.files = transfer.files;
+    input.dispatchEvent(new Event('change', {bubbles: true}));
+  }, size);
+  await open(64 * MiB);
+  await editor.getByText('Opened', {exact: true}).waitFor();
+  await editor.press('End');
+  await page.keyboard.insertText('!');
+  await open(64 * MiB + 1);
+  await alert.filter({hasText: '64 MiB'}).waitFor();
+  await page.getByRole('button', {name: 'Dismiss notification'}).click();
+  assert.equal(await editor.innerText(), 'Opened!');
+  await dirty.waitFor();
+
+  // The save limit applies to encoded bytes, before choosing or writing a file.
+  await editor.evaluate(({editor}, size) => {
+    editor.getMarkdown = () => '가'.repeat(Math.ceil(size / 3));
+    window.showSaveFilePicker = () => { window.pickerOpened = true; };
+  }, 64 * MiB);
+  await page.getByRole('button', {name: 'Save as', exact: true}).click();
+  const dialog = page.getByRole('dialog', {name: 'Save as'});
+  await dialog.getByLabel('Format').selectOption('markdown');
+  await dialog.getByRole('button', {name: 'Choose save location'}).click();
+  await alert.filter({hasText: '64 MiB'}).waitFor();
+  assert.equal(await page.evaluate(() => Boolean(window.pickerOpened)), false);
+  await dirty.waitFor();
+  await editor.press('Control+z');
+  assert.equal(await editor.innerText(), 'Opened');
+  await dirty.waitFor({state: 'detached'});
+  await page.getByRole('button', {name: 'Dismiss notification'}).click();
+
+  await editor.evaluate(el => {
+    const dataTransfer = new DataTransfer();
+    const chunk = new Blob([new Uint8Array(16 * 1024 ** 2)]);
+    dataTransfer.items.add(new File([chunk], 'first.md'));
+    dataTransfer.items.add(new File([chunk, 'x'], 'second.md'));
+    el.dispatchEvent(new DragEvent('drop', {bubbles: true, cancelable: true, dataTransfer}));
+  });
+  await alert.filter({hasText: '32 MiB'}).waitFor();
+  assert.equal(await editor.innerText(), 'Opened');
+}
+
 export async function invalidFileKeepsHistory(page, fixture) {
   await page.goto(fixture + '?files');
   const editor = page.locator('.ProseMirror');

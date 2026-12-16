@@ -2,7 +2,7 @@ import {useEffect, useRef, useState} from 'react';
 import type {Editor} from '@tiptap/core';
 
 import {insertDocumentBlocks} from '../documentBlocks';
-import {getDocumentFileFormat, MAX_DOCUMENT_FILE_SIZE, readDocumentFile} from '../documentFiles';
+import {getDocumentFileFormat, MAX_DOCUMENT_DROP_SIZE, readDocumentFile} from '../documentFiles';
 import type {TiptapEditorProps} from '../types';
 
 export function useDocumentDrop(editor: Editor | null, editable: boolean, documentKey: TiptapEditorProps['documentKey']) {
@@ -21,7 +21,7 @@ export function useDocumentDrop(editor: Editor | null, editable: boolean, docume
 
     const id = ++request.current;
     setError(undefined);
-    if (documents.reduce((bytes, file) => bytes + file.size, 0) > MAX_DOCUMENT_FILE_SIZE) {
+    if (documents.reduce((bytes, file) => bytes + file.size, 0) > MAX_DOCUMENT_DROP_SIZE) {
       setError('oversized');
       return true;
     }

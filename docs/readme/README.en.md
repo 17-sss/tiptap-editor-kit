@@ -72,7 +72,7 @@ The CLI walks upward from the destination to `--cwd` and uses the closest `packa
 | `content` prop | Accepts HTML strings or Tiptap JSON. Use `contentType="markdown"` for Markdown strings. |
 | Clipboard | Plain-text Markdown is parsed when recognized. Rich HTML takes priority; a paste inside a code block stays literal. |
 | File dropped into the editor | Inserts UTF-8 Markdown, Tiptap JSON, or HTML near the drop point, or at the current selection if no drop position is found. The limit is 32 MiB per drop across all supported files. Relative links and images are not rewritten. |
-| **Open** in the document toolbar | Replaces the document, clears undo history, and confirms before discarding unsaved changes. Supports UTF-8 Markdown, Tiptap JSON, and HTML up to 32 MiB. |
+| **Open** in the document toolbar | Replaces the document, clears undo history, and confirms before discarding unsaved changes. Supports UTF-8 Markdown, Tiptap JSON, and HTML up to 64 MiB. |
 
 Open and drop accept `.md`, `.markdown`, `.json`, `.html`, and `.htm`.
 
@@ -112,6 +112,7 @@ By default, the editor embeds selected images as data URLs and saves files on th
 - The `editor` in `onChange` is live. Each of `html` and `json` is computed once, on first access, from the document at the time of the change. For long documents, read only the fields you need. For example, `onChange={({json}) => setDraft(json)}` skips HTML serialization.
 - When a document ends with a block such as an image or table, the editor adds an empty paragraph for typing. Built-in saves and the document data in `onChange`, `onSave` and `onSaveAs` omit this temporary paragraph and keep blank paragraphs written by the author. The live `editor.getJSON()` and `editor.getHTML()` methods may include the typing paragraph.
 - An external `editor` without the Markdown extension supports HTML and JSON file actions. Its save callbacks receive `markdown: null`.
+- If the final file exceeds 64 MiB including embedded images and formatting, the built-in save skips the write or download and keeps any changes marked as unsaved. Custom save callbacks set their own limits.
 - Without a handler, the first **Save** and each **Save as** ask for a name and format, then open the browser's destination picker when available. If the picker is unavailable or blocked, the editor asks the user to download a copy explicitly. Later saves can reuse a chosen destination. Opening a file does not grant write access to it.
 - HTML files and the `html` field in save callbacks include document styles and static MathML. They open without the editor or a CDN. External images still load from their original URLs. Passing the complete saved HTML back as `content` preserves repeated spaces and code indentation. The `html` field in `onChange` contains only the body fragment.
 - The page background stays transparent. For readability on light paper, dark-theme exports use dark body text and add a dark backing behind explicitly chosen light text. Tables and quotes keep the theme colors at save time. The export adjusts text colors for contrast on custom callout backgrounds and highlights. Reopening keeps the original colors.

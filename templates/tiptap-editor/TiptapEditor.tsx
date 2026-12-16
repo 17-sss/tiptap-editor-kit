@@ -88,6 +88,7 @@ import {
   TIPTAP_CODE_BLOCK_LANGUAGE_OPTIONS,
   TIPTAP_HEADING_LEVELS,
 } from './constants';
+import {MAX_DOCUMENT_DROP_SIZE} from './documentFiles';
 import {useTiptapEditor} from './index.hooks';
 import {
   DEFAULT_TIPTAP_CALLOUT_BORDER_COLOR,
@@ -699,7 +700,7 @@ export const TiptapEditor = forwardRef<HTMLDivElement, TiptapEditorProps>(functi
 
       {errorMessage ? (
         <p className={uploadErrorCn} role="alert">
-          {t(errorMessage)}
+          {t(errorMessage, {max: MAX_DOCUMENT_DROP_SIZE / 1024 ** 2})}
         </p>
       ) : null}
 
