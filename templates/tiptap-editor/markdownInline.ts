@@ -1,26 +1,6 @@
 import type {JSONContent} from '@tiptap/core';
-import {DOMSerializer, type Schema} from '@tiptap/pm/model';
 
 import {needsAnchorAlias} from './documentHtml';
-
-export function inlineHtmlSerializer(schema: Schema) {
-  const base = DOMSerializer.fromSchema(schema);
-  if (!base.marks.textStyle) return base;
-  return new DOMSerializer(base.nodes, {
-    ...base.marks,
-    textStyle(mark, inline) {
-      const spec = base.marks.textStyle(mark, inline);
-      // DOMSerializer sets cssText, which converts the color picker's hex value to rgb().
-      // Keep the schema's output for anything other than a plain hex color span.
-      if (!Array.isArray(spec) || spec.length !== 3 || spec[0] !== 'span' || spec[2] !== 0) return spec;
-      const style = spec[1]?.style;
-      if (typeof style !== 'string' || !/^color: #[a-f\d]{6}$/i.test(style) || Object.keys(spec[1]).length !== 1) return spec;
-      const span = document.createElement('span');
-      span.setAttribute('style', style);
-      return span;
-    },
-  });
-}
 
 const wordBefore = /[^\s\p{P}\p{S}]$/u;
 const wordAfter = /^[^\s\p{P}\p{S}]/u;

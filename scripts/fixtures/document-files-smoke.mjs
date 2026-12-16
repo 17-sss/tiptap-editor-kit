@@ -282,12 +282,14 @@ async function exerciseExtendedFormatting(page, fixture) {
   });
   const colored = await snapshot();
   assert.equal(colored.content[0].content[1].marks.find((mark) => mark.type === 'textStyle').attrs.color, '#1a2b3c');
-  const saved = await saveAsFile(page, ui, 'colored', 'markdown');
-  await open(saved.name, saved.buffer);
-  await selectColor();
-  await ui.toolbar.getByRole('button', {name: 'Clear text color'}).waitFor();
-  assert.equal(await picker.inputValue(), '#1a2b3c');
-  assert.deepEqual(await snapshot(), colored);
+  for (const format of ['markdown', 'html', 'json']) {
+    const saved = await saveAsFile(page, ui, 'colored', format);
+    await open(saved.name, saved.buffer);
+    await selectColor();
+    await ui.toolbar.getByRole('button', {name: 'Clear text color'}).waitFor();
+    assert.equal(await picker.inputValue(), '#1a2b3c', format + ' changed the text color picker');
+    assert.deepEqual(await snapshot(), colored);
+  }
 
   // Empty paragraphs made with Enter are distinct from a typed non-breaking space.
   await open('spaces.html', Buffer.from(

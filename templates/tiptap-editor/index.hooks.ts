@@ -1,6 +1,6 @@
 import {useCallback, useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore} from 'react';
 
-import {getHTMLFromFragment, type EditorEvents, type JSONContent} from '@tiptap/core';
+import {getHTMLFromFragment, mergeAttributes, type EditorEvents, type JSONContent} from '@tiptap/core';
 import {Highlight} from '@tiptap/extension-highlight';
 import {HorizontalRule} from '@tiptap/extension-horizontal-rule';
 import {TaskItem} from '@tiptap/extension-list';
@@ -210,7 +210,20 @@ const tiptapEditorExtensions = [
     },
   }),
 
-  TextStyle,
+  TextStyle.extend({
+    renderHTML({HTMLAttributes}) {
+      const attrs = mergeAttributes(this.options.HTMLAttributes, HTMLAttributes);
+      // DOMSerializer uses cssText, which turns the color picker's hex value into rgb().
+      // Keep the original color in both HTML and Markdown, including inline nested marks.
+      if (typeof document !== 'undefined' && Object.keys(attrs).length === 1 &&
+          typeof attrs.style === 'string' && /^color: [^;{}]+$/i.test(attrs.style)) {
+        const span = document.createElement('span');
+        span.setAttribute('style', attrs.style);
+        return span;
+      }
+      return ['span', attrs, 0];
+    },
+  }),
   Color.configure({types: [TextStyle.name]}),
   HorizontalRule,
   TextAlign.configure({types: ['heading', 'paragraph', 'image', 'table']}),

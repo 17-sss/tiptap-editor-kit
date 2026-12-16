@@ -284,7 +284,7 @@ export async function htmlColors(page, fixture, artifactDir) {
   await editor.evaluate(({editor}) => editor.commands.setContent([
     '<p><span style="color: rgb(255, 255, 255)"><strong>White</strong> <em>ink</em></span></p>',
     '<p><mark data-color="#202020">Dark highlight</mark> <mark data-color="#ffff00">Yellow</mark></p>',
-    '<p><span style="color: rgb(36, 49, 165)"><mark data-color="#ffff00">Blue on yellow</mark></span></p>',
+    '<p><span style="color: rgb(36,49,165)"><mark data-color="#ff0">Blue on yellow</mark></span></p>',
     '<blockquote><h2>Section</h2><p><strong>Quote</strong> <a href="https://example.com">Link</a></p></blockquote>',
     '<table><tr><th><strong>Header</strong></th></tr><tr><td><h3>Cell</h3><p><code>inline</code></p></td></tr></table>',
     '<callout data-background-color="#222222"><p><strong>Dark note</strong></p></callout>',
@@ -292,6 +292,11 @@ export async function htmlColors(page, fixture, artifactDir) {
     '<p>End</p>',
   ].join('')));
   const original = await editor.evaluate(({editor}) => editor.getJSON());
+  // Earlier HTML exports normalized the color picker's hex value to rgb().
+  await editor.getByText('Blue on yellow').click();
+  await page.getByRole('button', {name: 'Clear text color'}).waitFor();
+  assert.equal(await page.getByLabel('Text color', {exact: true}).inputValue(), '#2431a5');
+  assert.equal(await page.getByLabel('Highlight', {exact: true}).inputValue(), '#ffff00');
   const colors = root => root.locator('blockquote h2, blockquote strong, blockquote a, td h3, td code')
     .evaluateAll(nodes => nodes.map(el => {
       const {color, backgroundColor} = getComputedStyle(el);
