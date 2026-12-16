@@ -1,6 +1,7 @@
 import {getTiptapDynamicValues} from './palette';
 
-const lightInkBackground = '#273445';
+const darkBacking = '#273445';
+const minInkContrast = 3;
 
 // A saved file has semantic HTML, not the editor's React node views. Keep the
 // rules independent of the consumer's CSS loader and its other stylesheets.
@@ -44,7 +45,8 @@ a:hover, a:has(mark[data-ink]) { text-decoration: underline }
 strong { color: var(--tiptap-strong-text) }
 em { color: var(--tiptap-em-text) }
 mark { padding: 0 calc(2px * var(--gap)); border-radius: calc(2px * var(--size)) }
-[data-light-ink] { background-color: ${lightInkBackground}; border-radius: 2px }
+[data-ink-bg] { background-color: white; border-radius: 2px }
+[data-ink-bg=dark] { background-color: ${darkBacking} }
 hr { margin: calc(.75rem * var(--gap)) 0; height: calc(2px * var(--size)); border: 0; background: var(--tiptap-hr-bg) }
 
 ul,ol { margin: calc(.75rem * var(--gap)) 0; padding-left: calc(1.125rem * var(--gap)) }
@@ -199,10 +201,10 @@ export function styleDocument(doc: Document, editor: HTMLElement) {
   }
 }
 
-function highlightSurface(node: HTMLElement) {
-  const surface = node.parentElement?.closest<HTMLElement>('[data-light-ink],callout,emphasize-box,blockquote,tr');
+function textSurface(node: HTMLElement) {
+  const surface = node.parentElement?.closest<HTMLElement>('[data-ink-bg],callout,emphasize-box,blockquote,tr');
   if (!surface) return '#fff';
-  if (surface.hasAttribute('data-light-ink')) return lightInkBackground;
+  if (surface.dataset.inkBg) return surface.dataset.inkBg === 'dark' ? darkBacking : '#fff';
   if (surface.dataset.backgroundColor) return surface.dataset.backgroundColor;
 
   const {style} = node.ownerDocument.body;
@@ -230,6 +232,10 @@ function luminance(context: CanvasRenderingContext2D, layers: string[]) {
   return .2126 * linear(r) + .7152 * linear(g) + .0722 * linear(b);
 }
 
+function contrastRatio(first: number, second: number) {
+  return (Math.max(first, second) + .05) / (Math.min(first, second) + .05);
+}
+
 function styleDocumentColors(content: HTMLElement) {
   const nodes = content.querySelectorAll<HTMLElement>('span[style],mark[style],callout[data-background-color]');
   if (!nodes.length) return;
@@ -245,20 +251,28 @@ function styleDocumentColors(content: HTMLElement) {
   };
   for (const node of nodes) {
     if (node.matches('span')) {
-      // Choose a backing from the text color itself, before applying its opacity.
-      if (node.style.color && brightness(node.style.color) > .3 && !node.closest('mark')) node.dataset.lightInk = '';
+      const ink = node.style.color;
+      if (!ink || node.closest('mark')) continue;
+      // Keep the author's ink. Add a backing only where it improves contrast.
+      const contrastOn = (bg: string) => contrastRatio(brightness('#fff', bg), brightness('#fff', bg, ink));
+      const current = contrastOn(textSurface(node));
+      if (current < minInkContrast) {
+        const light = contrastOn('#fff');
+        const dark = contrastOn(darkBacking);
+        if (Math.max(light, dark) > current) node.dataset.inkBg = light > dark ? 'light' : 'dark';
+      }
       continue;
     }
     const color = node.dataset.backgroundColor || node.style.backgroundColor;
     if (!color) continue;
-    const surface = highlightSurface(node);
+    const surface = textSurface(node);
     const bg = brightness('#fff', surface, color);
     // Preserve an explicit foreground when it is legible on the highlight.
     // Change only the display CSS, leaving the marks intact for reopening.
     const foreground = node.closest<HTMLSpanElement>('span[style]')?.style.color;
     if (foreground) {
       const fg = brightness('#fff', surface, color, foreground);
-      if ((Math.max(fg, bg) + .05) / (Math.min(fg, bg) + .05) >= 3) continue;
+      if (contrastRatio(fg, bg) >= minInkContrast) continue;
     }
     node.dataset.ink = bg > .18 ? 'dark' : 'light';
   }

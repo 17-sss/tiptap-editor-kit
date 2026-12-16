@@ -332,14 +332,16 @@ export async function htmlTranslucentHighlights(page, fixture, artifactDir) {
   const editor = page.locator('.ProseMirror');
   const tint = (text, color = 'rgba(0,0,0,0.1)') => `<mark data-color="${color}">${text}</mark>`;
   const mist = text => tint(text, 'rgba(255,255,255,0.1)');
+  const ink = text => `<span style="color:#182130">${text}</span>`;
   await editor.evaluate(({editor}, source) => editor.commands.setContent(source), [
     `<p>${tint('Tint')} <a href="/help">${tint('Clear', 'transparent')}</a> ${tint('Deep', '#000000cc')}</p>`,
     '<p><span style="color:#ffffff80">Soft white</span></p>',
     `<p><span style="color:#10204f">${tint('Blue')}</span> <span style="color:#fff">${tint('White')}</span></p>`,
     `<p><span style="color:rgba(16,28,79,0.15)">${tint('Pale', '#ffffdd')}</span></p>`,
-    `<blockquote><p>${mist('Quote')}</p></blockquote>`,
-    `<table><tr><th>${mist('Header')}</th></tr><tr><td>${mist('Cell')}</td></tr></table>`,
-    `<callout data-background-color="#182130"><p>${mist('Night')} ${tint('Day', 'rgba(255,255,255,0.8)')}</p></callout>`,
+    `<blockquote><p>${mist('Quote')} ${ink('Author')}</p></blockquote>`,
+    `<table><tr><th>${mist('Header')} ${ink('Title')}</th></tr><tr><td>${mist('Cell')} ${ink('Row')}</td></tr></table>`,
+    `<callout data-background-color="#182130"><p>${mist('Night')} ${tint('Day', 'rgba(255,255,255,0.8)')}</p>` +
+    `<p>${ink('Same color')} <span style="color:#fff">Already legible</span></p></callout>`,
     `<callout data-background-color="#eeeeee"><p>${tint('Cloud')}</p></callout>`,
     '<p>End</p>',
   ].join(''));
@@ -353,6 +355,15 @@ export async function htmlTranslucentHighlights(page, fixture, artifactDir) {
       const light = 'rgb(255, 255, 255)';
       const surface = theme === 'dark' ? light : dark;
       assert.equal(await root.getByText('Soft white').evaluate(node => getComputedStyle(node).backgroundColor), 'rgb(39, 52, 69)');
+      const clear = 'rgba(0, 0, 0, 0)';
+      const panel = theme === 'dark' ? light : clear;
+      for (const [text, background] of [['Same color', light], ['Author', panel], ['Title', light], ['Row', panel]]) {
+        assert.deepEqual(await root.getByText(text, {exact: true}).evaluate(el => {
+          const {color, backgroundColor} = getComputedStyle(el);
+          return [color, backgroundColor];
+        }), ['rgb(24, 33, 48)', background], theme + ' ' + text);
+      }
+      assert.equal(await root.getByText('Already legible').evaluate(node => getComputedStyle(node).backgroundColor), clear);
       assert.equal(await root.locator('a').evaluate(node => getComputedStyle(node).textDecorationLine), 'underline');
       const colors = await root.locator('mark').evaluateAll(nodes =>
         Object.fromEntries(nodes.map(node => [node.textContent, getComputedStyle(node).color])));
