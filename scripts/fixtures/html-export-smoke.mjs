@@ -129,3 +129,35 @@ export async function htmlHostStyles(page, fixture) {
     assert.deepEqual(await root.locator('h1').evaluate(heading), await editor.locator('h1').evaluate(heading));
   });
 }
+
+export async function htmlCode(page, fixture, artifactDir) {
+  await page.goto(fixture + '?files');
+  const editor = page.locator('.ProseMirror');
+  await editor.evaluate(el => {
+    el.closest('.tiptap-editor-root').style.setProperty('--tiptap-syntax-keyword', '#a86ac1');
+    el.editor.commands.setContent([
+      '<pre><code class="language-ts">const x: string = "&lt;b&gt;&amp;&lt;/b&gt;";\n  console.log(x);\n</code></pre>',
+      '<pre><code class="language-html">&lt;span&gt;hello&lt;/span&gt;</code></pre>',
+      '<pre><code class="language-plaintext">  exact   spacing </code></pre>',
+      '<p>End</p>',
+    ].join(''), {parseOptions: {preserveWhitespace: 'full'}});
+  });
+  await editor.locator('pre .hljs-keyword').first().waitFor();
+  const original = await editor.evaluate(({editor}) => editor.getJSON());
+  const tokens = root => root.locator('pre code span[class*="hljs-"]').evaluateAll(spans =>
+    spans.map(span => [span.textContent, getComputedStyle(span).color]));
+  for (const theme of ['dark', 'light']) {
+    if (theme === 'light') await page.getByTitle('Switch to light theme').click();
+    const file = await downloadHtml(page);
+    await standalone(page, file, async (viewer, root) => {
+      assert.deepEqual(await tokens(root), await tokens(editor));
+      assert.equal(await root.locator('pre b, pre button, pre [data-node-view-content]').count(), 0);
+      assert.equal(await root.locator('code.language-ts').textContent(), original.content[0].content[0].text);
+      assert.equal(await root.locator('code.language-plaintext').textContent(), '  exact   spacing ');
+      if (artifactDir) await viewer.screenshot({path: artifactDir + '/html-code-' + theme + '.png'});
+    });
+    await openFile(page, file);
+    await editor.getByText('End', {exact: true}).waitFor();
+    assert.deepEqual(await editor.evaluate(({editor}) => editor.getJSON()), original);
+  }
+}

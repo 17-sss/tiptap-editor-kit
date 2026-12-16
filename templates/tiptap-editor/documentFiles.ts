@@ -3,6 +3,7 @@ import {DOMParser as ProseMirrorDOMParser} from '@tiptap/pm/model';
 import katex from 'katex';
 
 import {createChangePayload} from './changePayload';
+import {styleDocumentCode} from './documentCode';
 import {sanitizeDocumentHtml} from './documentHtml';
 import {styleDocument, styleDocumentBlocks} from './documentStyles';
 import {parseMarkdownDocument} from './markdown';
@@ -95,6 +96,7 @@ export function serializeDocumentFile(editor: Editor, format: TiptapDocumentForm
   content.append(sanitizeDocumentHtml(createChangePayload(editor).html));
   doc.body.append(content);
   styleDocumentBlocks(content, tableLabel);
+  styleDocumentCode(content, editor.view.dom);
 
   // Native MathML keeps the downloaded file readable without CSS, scripts, or a CDN.
   for (const node of doc.body.querySelectorAll<HTMLElement>('[data-type="inline-math"],[data-type="block-math"]')) {
