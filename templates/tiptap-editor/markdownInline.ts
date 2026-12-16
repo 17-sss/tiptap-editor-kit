@@ -1,6 +1,8 @@
 import type {JSONContent} from '@tiptap/core';
 import {DOMSerializer, type Schema} from '@tiptap/pm/model';
 
+import {needsAnchorAlias} from './documentHtml';
+
 export function inlineHtmlSerializer(schema: Schema) {
   const base = DOMSerializer.fromSchema(schema);
   if (!base.marks.textStyle) return base;
@@ -26,6 +28,8 @@ const punctuationStart = /^[\p{P}\p{S}]/u;
 const punctuationEnd = /[\p{P}\p{S}]$/u;
 
 function needsInlineHtml(node: JSONContent, previous?: JSONContent, next?: JSONContent) {
+  // A heading with an aliased id is emitted as HTML. Its link must use the same target.
+  if (node.marks?.some(mark => mark.type === 'link' && needsAnchorAlias('href', mark.attrs?.href))) return true;
   if (node.type === 'inlineImage') return node.attrs?.width != null || node.attrs?.height != null;
   if (node.type !== 'text' || !node.marks?.length) return false;
   const {marks, text = ''} = node;

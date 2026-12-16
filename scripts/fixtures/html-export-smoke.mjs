@@ -1,15 +1,15 @@
 import assert from 'node:assert/strict';
 import {readFile} from 'node:fs/promises';
 
-async function downloadHtml(page) {
+async function downloadDocument(page, format = 'html') {
   await page.getByRole('button', {name: 'Save as', exact: true}).click();
   const dialog = page.getByRole('dialog', {name: 'Save as'});
-  await dialog.getByLabel('Format').selectOption('html');
+  await dialog.getByLabel('Format').selectOption(format);
   const [file] = await Promise.all([
     page.waitForEvent('download'),
     dialog.getByRole('button', {name: 'Download', exact: true}).click(),
   ]);
-  return {name: file.suggestedFilename(), buffer: await readFile(await file.path()), mimeType: 'text/html'};
+  return {name: file.suggestedFilename(), buffer: await readFile(await file.path()), mimeType: 'application/octet-stream'};
 }
 
 async function standalone(page, file, check) {
@@ -33,6 +33,44 @@ async function openFile(page, file) {
 
 async function waitForStyles(editor) {
   await editor.evaluate(el => Promise.allSettled(el.getAnimations({subtree: true}).map(animation => animation.finished)));
+}
+
+export async function htmlHeadingAnchors(page, fixture) {
+  await page.goto(fixture + '?files');
+  const editor = page.locator('.ProseMirror');
+  const ids = ['title', 'head', 'body', 'name', 'links', 'location', 'forms', 'action', 'images', 'style', 'id',
+    'tiptap-heading-title', '한글.2', 'contents'];
+  const hrefs = ids.map(id => id === 'title' ? '#%74itle' : '#' + encodeURIComponent(id));
+  const source = '<p>' + hrefs.map((href, i) => `<a href="${href}">jump ${i}</a>`).join(' ') + '</p>' +
+    ids.map(id => `<h2 id="${id}">${id}</h2>`).join('') + '<p>End</p>';
+  const verify = async () => {
+    await editor.getByText('End', {exact: true}).waitFor();
+    const doc = await editor.evaluate(({editor}) => editor.getJSON());
+    assert.deepEqual(doc.content.filter(n => n.type === 'heading').map(n => n.attrs.id), ids);
+    assert.deepEqual(doc.content[0].content.filter(n => n.marks).map(n => n.marks[0].attrs.href), hrefs);
+  };
+  await openFile(page, {name: 'anchors.html', mimeType: 'text/html', buffer: Buffer.from(source)});
+  await verify();
+  for (const format of ['markdown', 'html', 'json', 'html']) {
+    const file = await downloadDocument(page, format);
+    if (format === 'markdown') {
+      const source = file.buffer.toString();
+      assert.match(source, /href="#tiptap-heading-%74itle"/);
+      assert.match(source, /id="tiptap-heading-title"/);
+      assert.ok(source.includes('[jump 13](#contents)'));
+    }
+    if (format === 'html') await standalone(page, file, async (viewer, root) => {
+      const targets = await root.locator('a').evaluateAll(links => links.map(link =>
+        document.getElementById(decodeURIComponent(link.hash.slice(1)))?.textContent));
+      assert.deepEqual(targets, ids);
+      assert.equal(await root.locator('h2#title, h2#head').count(), 0);
+      assert.equal(await root.locator('h2#contents').count(), 1);
+      await root.getByText('jump 0', {exact: true}).click();
+      assert.equal(await viewer.locator(':target').textContent(), 'title');
+    });
+    await openFile(page, file);
+    await verify();
+  }
 }
 
 export async function htmlLayout(page, fixture, artifactDir) {
@@ -77,7 +115,7 @@ export async function htmlLayout(page, fixture, artifactDir) {
   for (const theme of ['dark', 'light']) {
     if (theme === 'light') await page.getByTitle('Switch to light theme').click();
     await page.locator('.tiptap-editor-root[data-theme="' + theme + '"]').waitFor();
-    const file = await downloadHtml(page);
+    const file = await downloadDocument(page);
     const toggle = page.getByText('Toggle view only');
     await toggle.click();
     await page.locator('.ProseMirror[contenteditable=false]').waitFor();
@@ -141,7 +179,7 @@ export async function htmlColors(page, fixture, artifactDir) {
   for (const theme of ['dark', 'light']) {
     if (theme === 'light') await page.getByTitle('Switch to light theme').click();
     await waitForStyles(editor);
-    const file = await downloadHtml(page);
+    const file = await downloadDocument(page);
     await standalone(page, file, async (viewer, root) => {
       assert.deepEqual(await colors(root), await colors(editor));
       assert.deepEqual(await root.locator('span strong, span em').evaluateAll(nodes =>
@@ -234,7 +272,7 @@ export async function htmlCode(page, fixture, artifactDir) {
     spans.map(span => [span.textContent, getComputedStyle(span).color]));
   for (const theme of ['dark', 'light']) {
     if (theme === 'light') await page.getByTitle('Switch to light theme').click();
-    const file = await downloadHtml(page);
+    const file = await downloadDocument(page);
     await standalone(page, file, async (viewer, root) => {
       assert.deepEqual(await tokens(root), await tokens(editor));
       assert.equal(await root.locator('pre b, pre button, pre [data-node-view-content]').count(), 0);
@@ -264,7 +302,7 @@ export async function htmlMermaid(page, fixture, artifactDir) {
   await editor.locator('.tiptap-mermaid-preview svg').getByText('검토').waitFor();
   await editor.locator('.tiptap-mermaid-error').waitFor();
   const original = await editor.evaluate(({editor}) => editor.getJSON());
-  const file = await downloadHtml(page);
+  const file = await downloadDocument(page);
   await standalone(page, file, async (viewer, root) => {
     assert.equal(await root.locator('svg, iframe, object, embed').count(), 0);
     const preview = root.locator('img');

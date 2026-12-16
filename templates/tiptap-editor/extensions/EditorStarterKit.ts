@@ -3,6 +3,7 @@ import {closeHistory} from '@tiptap/pm/history';
 import {Plugin} from '@tiptap/pm/state';
 import {StarterKit} from '@tiptap/starter-kit';
 
+import {headingAnchor} from '../documentHtml';
 import {applySelectedBlock} from '../selectedBlock';
 import {parseListItem, parseOrderedList, renderList} from './MarkdownLists';
 
@@ -30,7 +31,7 @@ function renderStandaloneInlineImage(node: JSONContent) {
 
 export const EditorStarterKit = StarterKit.extend({
   addGlobalAttributes() {
-    return [{types: ['heading'], attributes: {id: {default: null, keepOnSplit: false}}}];
+    return [{types: ['heading'], attributes: {id: {default: null, keepOnSplit: false, ...headingAnchor('id')}}}];
   },
 
   addProseMirrorPlugins() {
