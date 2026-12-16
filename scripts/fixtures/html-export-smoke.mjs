@@ -73,6 +73,43 @@ export async function htmlHeadingAnchors(page, fixture) {
   }
 }
 
+export async function htmlImageSizes(page, fixture, artifactDir) {
+  await page.goto(fixture + '?files');
+  const editor = page.locator('.ProseMirror');
+  const src = 'data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///ywAAAAAAQABAAACAUwAOw==';
+  await editor.evaluate(({editor}, src) => editor.commands.setContent([
+    `<img src="${src}" width="210" height="105" alt="Resized">`,
+    `<img src="${src}" height="72" style="text-align:right" alt="Height only">`,
+    `<img src="${src}" width="600" height="180" alt="Wide">`,
+    `<p>Inline <img src="${src}" width="28" alt="Inline"> end</p>`,
+  ].join('')), src);
+  await editor.locator('img[alt="Resized"]').click();
+  await page.getByRole('button', {name: 'Justify', exact: true}).click();
+  await editor.locator('img[style*="justify"]').waitFor();
+  await waitForStyles(editor);
+  const original = await editor.evaluate(({editor}) => editor.getJSON());
+  const sizes = root => root.locator('img').evaluateAll(async images => {
+    await Promise.all(images.map(image => image.decode()));
+    return images.map(image => [image.width, image.height]);
+  });
+  const expected = await sizes(editor);
+  assert.deepEqual(expected, [[210, 105], [72, 72], [600, 180], [28, 28]]);
+  const file = await downloadDocument(page);
+  await standalone(page, file, async (viewer, root) => {
+    assert.deepEqual(await sizes(root), expected);
+    assert.equal(await root.locator('img[alt="Resized"]').evaluate(img => getComputedStyle(img).objectFit), 'contain');
+    await viewer.setViewportSize({width: 320, height: 720});
+    const narrow = await sizes(root);
+    assert.deepEqual(narrow.slice(0, 2), expected.slice(0, 2));
+    assert.ok(narrow[2][0] <= 288 && Math.abs(narrow[2][1] - narrow[2][0] * .3) < 1);
+    assert.equal(await viewer.evaluate(() => document.documentElement.scrollWidth), 320);
+    if (artifactDir) await viewer.screenshot({path: artifactDir + '/html-image-sizes.png'});
+  });
+  await openFile(page, file);
+  await editor.getByText('Inline', {exact: false}).first().waitFor();
+  assert.deepEqual(await editor.evaluate(({editor}) => editor.getJSON()), original);
+}
+
 export async function htmlLayout(page, fixture, artifactDir) {
   await page.setViewportSize({width: 984, height: 1024});
   await page.goto(fixture + '?files');

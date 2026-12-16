@@ -93,8 +93,11 @@ callout,emphasize-box {
   color: var(--tiptap-fg); line-height: 1.3;
 }
 
-img { max-width: 100%; height: auto; border-radius: calc(.375rem * var(--size)); box-shadow: var(--tiptap-img-shadow) }
-img:where(:not([data-tiptap-inline-image])) { display: block; margin: calc(.75rem * var(--gap)) auto calc(.75rem * var(--gap)) 0 }
+img { max-width: 100%; border-radius: calc(.375rem * var(--size)); box-shadow: var(--tiptap-img-shadow) }
+img[width], img[data-tiptap-inline-image] { height: auto }
+img:where(:not([data-tiptap-inline-image])) {
+  display: block; object-fit: contain; margin: calc(.75rem * var(--gap)) auto calc(.75rem * var(--gap)) 0;
+}
 [data-table] {
   width: fit-content; max-width: 100%; overflow-x: auto; overscroll-behavior-x: contain;
   margin: 0 auto calc(1.5rem * var(--gap)) 0;
@@ -102,7 +105,7 @@ img:where(:not([data-tiptap-inline-image])) { display: block; margin: calc(.75re
 }
 [data-align=center] { margin-left: auto }
 [data-align=right] { margin-left: auto; margin-right: 0 }
-[data-align=justify], [data-align=justify] > table { width: 100% }
+[data-table][data-align=justify], [data-align=justify] > table { width: 100% }
 table { border-collapse: collapse; text-align: left; background: var(--tiptap-content-bg); color: var(--tiptap-fg) }
 th,td { padding: calc(1rem * var(--gap)) calc(1.25rem * var(--gap)); text-align: left }
 th { font-weight: 600; white-space: nowrap }
@@ -258,6 +261,12 @@ export function styleDocumentBlocks(content: HTMLElement, tableLabel?: string) {
   }
   for (const image of content.querySelectorAll('img')) {
     if (image.style.textAlign) image.dataset.align = image.style.textAlign;
+    // Scale the authored resize box on narrow pages, even if its aspect differs from the source.
+    const width = Number(image.getAttribute('width'));
+    const height = Number(image.getAttribute('height'));
+    if (width > 0 && height > 0 && !image.hasAttribute('data-tiptap-inline-image')) {
+      image.style.aspectRatio = width + ' / ' + height;
+    }
   }
   for (const input of content.querySelectorAll<HTMLInputElement>('input[type=checkbox]')) input.disabled = true;
 
