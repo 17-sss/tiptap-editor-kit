@@ -136,7 +136,7 @@ pre[data-diagram] { background: var(--tiptap-mermaid-preview-bg); padding: calc(
 pre[data-diagram] > code { display: none }
 pre[data-diagram] > img { margin: auto; box-shadow: none; border-radius: 0 }
 [data-type=block-math] { overflow-x: auto; margin-block: 8px; padding: 4px }
-[data-type=inline-math] { display: inline-block; max-width: 100% }
+[data-type=inline-math] { display: inline-block; max-width: 100%; overflow-x: auto; vertical-align: middle }
 
 :is(h1,h2,h3,h4,h5,h6,p,ul,ol,blockquote,pre,[data-table],callout,emphasize-box):first-child { margin-top: 0 }
 [data-compact] :is(h1,h2,h3,h4,h5,h6,p,ul,ol,blockquote,pre,[data-table]) { margin-block: 0 }
@@ -187,14 +187,26 @@ function needsBacking(context: CanvasRenderingContext2D, color: string) {
   return .2126 * linear(r) + .7152 * linear(g) + .0722 * linear(b) > .3;
 }
 
-export function styleDocumentBlocks(content: HTMLElement, tableLabel: string) {
+export function styleDocumentBlocks(content: HTMLElement, tableLabel?: string) {
   for (const table of content.querySelectorAll('table')) {
+    // Tiptap emits the alignment instead of the overall width when a table
+    // has a text-align style. The colgroup still contains the pixel sizes.
+    if (!table.style.width && !table.style.minWidth) {
+      const columns = Array.from(table.querySelectorAll<HTMLTableColElement>(':scope > colgroup > col'));
+      const width = columns.reduce((sum, {style}) => sum + parseFloat(style.width || style.minWidth), 0);
+      if (width > 0) {
+        const property = columns.every(col => col.style.width) ? 'width' : 'minWidth';
+        table.style[property] = width + 'px';
+      }
+    }
     const wrapper = content.ownerDocument.createElement('div');
     wrapper.dataset.table = '';
     wrapper.dataset.align = table.style.textAlign;
     wrapper.tabIndex = 0;
-    wrapper.setAttribute('role', 'region');
-    wrapper.setAttribute('aria-label', tableLabel);
+    if (tableLabel) {
+      wrapper.setAttribute('role', 'region');
+      wrapper.setAttribute('aria-label', tableLabel);
+    }
     table.replaceWith(wrapper);
     wrapper.append(table);
   }

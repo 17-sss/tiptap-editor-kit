@@ -45,7 +45,10 @@ export async function htmlLayout(page, fixture, artifactDir) {
     '<table style="text-align:right"><tr><th colwidth="160">Name</th><th colwidth="140">Status</th></tr>',
     '<tr><td colwidth="160">Apple</td><td colwidth="140">Ready</td></tr></table>',
     '<img width="100" alt="Center" style="text-align:center" src="data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///ywAAAAAAQABAAACAUwAOw==">',
-    '<table><tr><td colwidth="360">Left</td><td colwidth="400">Right</td></tr></table>',
+    '<table style="text-align:center"><tr><th colspan="2" colwidth="360,400">Wide</th></tr>',
+    '<tr><td colwidth="360">Left</td><td colwidth="400">Right</td></tr></table>',
+    '<p>Inline <span data-type="inline-math" data-latex="' + 'x^2+'.repeat(35) + '1"></span> tail</p>',
+    '<div data-type="block-math" data-latex="' + 'x^2+'.repeat(35) + '1"></div>',
   ].join('');
   await editor.evaluate(({editor}, html) => editor.commands.setContent(html, {parseOptions: {preserveWhitespace: 'full'}}), source);
   const original = await editor.evaluate(({editor}) => editor.getJSON());
@@ -90,12 +93,19 @@ export async function htmlLayout(page, fixture, artifactDir) {
       }), theme + ' paper, light text and object alignment');
       if (artifactDir) await viewer.screenshot({path: artifactDir + '/html-' + theme + '.png', fullPage: true});
       await viewer.setViewportSize({width: 360, height: 780});
-      assert.equal(await viewer.evaluate(() => document.documentElement.scrollWidth), 360);
-      const scroll = root.locator('table').last().locator('..');
-      assert.ok(await scroll.evaluate(el => el.scrollWidth >= 760 && el.clientWidth < 360));
+      const scroll = root.getByRole('region', {name: 'Scrollable table'}).last();
+      assert.deepEqual(await scroll.locator('td').evaluateAll(cells => cells.map(cell => cell.clientWidth)), [360, 400]);
+      assert.ok(await scroll.evaluate(el => el.scrollWidth === 760 && el.clientWidth < 360));
       await scroll.focus();
       await viewer.keyboard.press('ArrowRight');
       await viewer.waitForFunction(() => document.activeElement.scrollLeft > 0);
+      for (const type of ['inline-math', 'block-math']) {
+        assert.ok(await root.locator('[data-type="' + type + '"]').evaluate(el => {
+          el.scrollLeft = 100;
+          return el.scrollLeft > 0 && el.clientWidth < 360;
+        }), type + ' scrolls inside the page');
+      }
+      assert.equal(await viewer.evaluate(() => document.documentElement.scrollWidth), 360);
       if (artifactDir) await viewer.screenshot({path: artifactDir + '/html-mobile-' + theme + '.png', fullPage: true});
     });
     await toggle.click();

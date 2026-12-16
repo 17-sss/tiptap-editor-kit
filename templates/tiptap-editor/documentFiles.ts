@@ -73,7 +73,7 @@ export async function readDocumentFile(editor: Editor, file: File) {
   return {format, content: parseDocumentFile(editor, format, source)};
 }
 
-export function serializeDocumentFile(editor: Editor, format: TiptapDocumentFormat, fileName: string, tableLabel: string): string {
+export function serializeDocumentFile(editor: Editor, format: TiptapDocumentFormat, fileName: string, tableLabel?: string): string {
   if (format === 'json') return JSON.stringify(createChangePayload(editor).json, null, 2) + '\n';
   if (format === 'markdown') {
     if (!editor.markdown) throw new Error('Markdown is not enabled for this editor.');
