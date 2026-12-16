@@ -1897,6 +1897,8 @@
 .tiptap-editor-content [data-node="image"] img {
   display: block;
   object-fit: contain;
+  /* The resize handle commits the rendered dimensions on pointer release. */
+  transition-property: box-shadow;
 }
 
 .tiptap-editor-content [data-node="image"][data-tiptap-text-align="left"],

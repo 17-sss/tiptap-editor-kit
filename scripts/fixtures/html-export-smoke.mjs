@@ -73,6 +73,45 @@ export async function htmlHeadingAnchors(page, fixture) {
   }
 }
 
+export async function htmlImageResize(page, fixture) {
+  await page.goto(fixture + '?files');
+  const editor = page.locator('.ProseMirror');
+  const image = editor.locator('img[alt="Drag"]');
+  await editor.evaluate(({editor}) => {
+    const src = 'data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///ywAAAAAAQABAAACAUwAOw==';
+    editor.commands.setContent(`<img src="${src}" width="480" height="240" alt="Drag"><p>End</p>`);
+    editor.commands.closeHistoryGroup();
+  });
+  const dimensions = () => editor.evaluate(({editor}) => {
+    const {width, height} = editor.state.doc.firstChild.attrs;
+    return [width, height];
+  });
+  await image.click();
+  const handle = editor.locator('[data-resize-handle="bottom-right"]');
+  await handle.hover();
+  const {x, y, width, height} = await handle.boundingBox();
+  await page.mouse.down();
+  await page.mouse.move(x + width / 2 - 100, y + height / 2 - 50);
+  await page.mouse.up();
+  assert.deepEqual(await dimensions(), [380, 190]);
+  await editor.press('ControlOrMeta+z');
+  assert.deepEqual(await dimensions(), [480, 240]);
+  await editor.press('ControlOrMeta+Shift+z');
+  assert.deepEqual(await dimensions(), [380, 190]);
+  const file = await downloadDocument(page);
+  await openFile(page, file);
+  await image.waitFor();
+  assert.deepEqual(await dimensions(), [380, 190]);
+  await page.setViewportSize({width: 320, height: 740});
+  for (const editable of [true, false]) {
+    if (!editable) await page.getByText('Toggle view only').click();
+    await waitForStyles(editor);
+    const box = await image.boundingBox();
+    assert.ok(box.width < 320 && Math.abs(box.height - box.width / 2) < 1, 'resize box scales to the viewport');
+    assert.deepEqual(await dimensions(), [380, 190]);
+  }
+}
+
 export async function htmlImageSizes(page, fixture, artifactDir) {
   await page.goto(fixture + '?files');
   const editor = page.locator('.ProseMirror');
