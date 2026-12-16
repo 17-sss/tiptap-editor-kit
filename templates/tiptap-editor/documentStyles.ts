@@ -132,6 +132,9 @@ pre code {
   white-space: pre-wrap; border: none; background: transparent; color: var(--tiptap-pre-code-text);
   font-size: calc(.9375rem * var(--font)); line-height: 1.5;
 }
+pre[data-diagram] { background: var(--tiptap-mermaid-preview-bg); padding: calc(1rem * var(--gap)) }
+pre[data-diagram] > code { display: none }
+pre[data-diagram] > img { margin: auto; box-shadow: none; border-radius: 0 }
 [data-type=block-math] { overflow-x: auto; margin-block: 8px; padding: 4px }
 [data-type=inline-math] { display: inline-block; max-width: 100% }
 

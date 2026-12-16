@@ -161,3 +161,53 @@ export async function htmlCode(page, fixture, artifactDir) {
     assert.deepEqual(await editor.evaluate(({editor}) => editor.getJSON()), original);
   }
 }
+
+export async function htmlMermaid(page, fixture, artifactDir) {
+  await page.goto(fixture + '?files');
+  const editor = page.locator('.ProseMirror');
+  const diagram = 'flowchart LR\n  A[초안] --> B[검토]\n';
+  const invalid = 'invalid diagram';
+  await editor.evaluate((el, sources) => {
+    el.editor.commands.setContent({
+      type: 'doc',
+      content: [...sources.map(text => ({
+        type: 'codeBlock', attrs: {language: 'mermaid'}, content: [{type: 'text', text}],
+      })), {type: 'paragraph', content: [{type: 'text', text: 'After diagram'}]}],
+    });
+  }, [diagram, invalid]);
+  await editor.locator('.tiptap-mermaid-preview svg').getByText('검토').waitFor();
+  await editor.locator('.tiptap-mermaid-error').waitFor();
+  const original = await editor.evaluate(({editor}) => editor.getJSON());
+  const file = await downloadHtml(page);
+  await standalone(page, file, async (viewer, root) => {
+    assert.equal(await root.locator('svg, iframe, object, embed').count(), 0);
+    const preview = root.locator('img');
+    assert.equal(await preview.count(), 1);
+    assert.ok(await preview.evaluate(async image => {
+      await image.decode();
+      return image.currentSrc.startsWith('data:image/svg+xml') && image.naturalWidth && image.clientHeight;
+    }));
+    const blocks = root.locator('code.language-mermaid');
+    assert.equal(await blocks.first().textContent(), diagram);
+    assert.equal(await blocks.first().isVisible(), false);
+    assert.equal(await blocks.last().textContent(), invalid);
+    assert.ok(await blocks.last().isVisible());
+    await viewer.setViewportSize({width: 320, height: 640});
+    assert.equal(await viewer.evaluate(() => document.documentElement.scrollWidth), 320);
+    if (artifactDir) await viewer.screenshot({path: artifactDir + '/html-mermaid.png'});
+  });
+  await openFile(page, file);
+  await editor.locator('.tiptap-mermaid-preview svg').getByText('검토').waitFor();
+  assert.deepEqual(await editor.evaluate(({editor}) => editor.getJSON()), original);
+
+  // Save in the same task as a text edit, before the replacement diagram can render.
+  const fresh = await editor.evaluate(async ({editor}) => {
+    const {serializeDocumentFile} = await import('/src/components/TiptapEditor/documentFiles.ts');
+    editor.commands.insertContentAt(1, 'new ');
+    return serializeDocumentFile(editor, 'html', 'fresh.html');
+  });
+  await standalone(page, {buffer: Buffer.from(fresh)}, async (_, root) => {
+    assert.equal(await root.locator('img').count(), 0);
+    assert.equal(await root.locator('code').first().textContent(), 'new ' + diagram);
+  });
+}

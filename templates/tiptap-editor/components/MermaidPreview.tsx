@@ -35,7 +35,7 @@ async function renderMermaid(id: string, code: string) {
 export function MermaidPreview({code}: MermaidPreviewProps) {
   const {t} = useTiptapTranslation();
   const reactId = useId();
-  const [svg, setSvg] = useState('');
+  const [preview, setPreview] = useState<{source: string; svg: string}>();
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
@@ -45,7 +45,7 @@ export function MermaidPreview({code}: MermaidPreviewProps) {
       const trimmedCode = code.trim();
 
       if (!trimmedCode) {
-        setSvg('');
+        setPreview(undefined);
         setError(null);
         return;
       }
@@ -57,12 +57,12 @@ export function MermaidPreview({code}: MermaidPreviewProps) {
         const result = await renderMermaid(renderId, trimmedCode);
 
         if (!cancelled) {
-          setSvg(result.svg);
+          setPreview({source: trimmedCode, svg: result.svg});
           setError(null);
         }
       } catch (err) {
         if (!cancelled) {
-          setSvg('');
+          setPreview(undefined);
           setError(err instanceof Error ? err.message : String(err));
         }
       }
@@ -84,9 +84,9 @@ export function MermaidPreview({code}: MermaidPreviewProps) {
     );
   }
 
-  if (!svg) {
+  if (!preview) {
     return <div className="tiptap-mermaid-empty">{t('mermaid.emptyPreview')}</div>;
   }
 
-  return <div className="tiptap-mermaid-preview" dangerouslySetInnerHTML={{__html: svg}} />;
+  return <div className="tiptap-mermaid-preview" data-mermaid-source={preview.source} dangerouslySetInnerHTML={{__html: preview.svg}} />;
 }
