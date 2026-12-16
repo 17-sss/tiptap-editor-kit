@@ -21,6 +21,12 @@ export const MAX_DOCUMENT_FILE_SIZE = 32 * 1024 * 1024;
 const documentFormats = Object.keys(DOCUMENT_FILE_TYPES) as TiptapDocumentFormat[];
 const htmlDocumentMarker = 'data-tiptap-document';
 
+// Ordinary HTML fragments still use the editor's normal whitespace handling.
+// parseDocumentFile verifies the wrapper after sanitizing the document.
+export function isSavedHtmlDocument(source: string) {
+  return /^\s*<!doctype html>/i.test(source) && source.includes(`${htmlDocumentMarker}="1"`);
+}
+
 export function getDocumentFileAccept(markdownEnabled: boolean) {
   return documentFormats
     .filter((format) => format !== 'markdown' || markdownEnabled)

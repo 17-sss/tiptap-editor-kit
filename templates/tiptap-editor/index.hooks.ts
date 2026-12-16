@@ -20,6 +20,7 @@ import {useEditor, useEditorState, type Editor} from '@tiptap/react';
 
 import {createChangePayload} from './changePayload';
 import {emptyTiptapEditorState} from './constants';
+import {isSavedHtmlDocument, parseDocumentFile} from './documentFiles';
 import {ActiveTableDecoration} from './extensions/ActiveTableDecoration';
 import {AlignableImage, InlineImage} from './extensions/AlignableImage';
 import {AlignableTableView} from './extensions/AlignableTableView';
@@ -44,7 +45,6 @@ import {
   toTiptapCodeBlockLanguage,
 } from './functions';
 import {tiptapEditorLowlight} from './lowlight';
-import {parseMarkdownDocument} from './markdown';
 import {applySelectedBlock} from './selectedBlock';
 import {useImageUploads, type ImageUploadOptions} from './useImageUploads';
 import type {
@@ -145,7 +145,7 @@ type ExternalContent =
   | {type: 'json'; doc: ProseMirrorNode};
 
 interface ContentError {
-  message: 'markdown.invalidContent' | 'document.invalidJSON';
+  message: 'markdown.invalidContent' | 'document.invalidJSON' | 'document.openFailed';
   unavailable: boolean;
 }
 
@@ -306,10 +306,10 @@ export function useTiptapEditor({
   onImageUpload,
   imageUploads,
 }: UseTiptapEditorProps) {
-  const isMarkdownContent = contentType === 'markdown' && typeof content === 'string';
+  const parseAsDocument = typeof content === 'string' && (contentType === 'markdown' || isSavedHtmlDocument(content));
   const lastSelectionRef = useRef<TiptapSelectionRange | null>(null);
   const lastExternalContent = useRef<ExternalContent | null>(
-    isMarkdownContent || typeof content === 'object' ? null : {type: contentType, source: content ?? ''},
+    parseAsDocument || typeof content === 'object' ? null : {type: contentType, source: content ?? ''},
   );
   const lastDocumentKeyRef = useRef(documentKey);
   const saveSnapshots = useRef<DocumentSaveSnapshots>({});
@@ -325,7 +325,7 @@ export function useTiptapEditor({
     autofocus,
     editable,
     extensions: tiptapEditorExtensions,
-    content: isMarkdownContent ? '' : normalizeTiptapContent(content),
+    content: parseAsDocument ? '' : normalizeTiptapContent(content),
     onBeforeCreate({editor}) {
       // Validate initial JSON before the view renders it. Keep Tiptap's
       // initial selection and autofocus behavior for valid documents.
@@ -852,17 +852,19 @@ export function useTiptapEditor({
       setContentError(undefined);
       if (typeof source === 'string') {
         if (previous?.type === contentType && previous.source === source) return;
-        const currentMarkdown = isMarkdownContent && !documentChanged && isCurrentMarkdown(internalEditor, source);
+        const currentMarkdown = contentType === 'markdown' && !documentChanged && isCurrentMarkdown(internalEditor, source);
         if (consumeSave((saved) => saved[contentType] === source) || currentMarkdown) {
           lastExternalContent.current = {type: contentType, source};
           return;
         }
         nextContent = source;
-        if (isMarkdownContent) {
+        if (parseAsDocument) {
           try {
-            nextContent = schema.nodeFromJSON(parseMarkdownDocument(internalEditor, source));
+            // Tiptap strips whitespace-only text nodes between syntax spans
+            // when a saved HTML document is passed directly to setContent.
+            nextContent = schema.nodeFromJSON(parseDocumentFile(internalEditor, contentType, source));
           } catch {
-            return rejectContent('markdown.invalidContent');
+            return rejectContent(contentType === 'markdown' ? 'markdown.invalidContent' : 'document.openFailed');
           }
         }
         lastExternalContent.current = {type: contentType, source};
@@ -887,7 +889,7 @@ export function useTiptapEditor({
 
       replaceDocumentContent(internalEditor, nextContent, false);
     },
-    [content, contentType, documentKey, externalEditor, internalEditor, isMarkdownContent, replaceDocumentContent],
+    [content, contentType, documentKey, externalEditor, internalEditor, parseAsDocument, replaceDocumentContent],
   );
 
   return {

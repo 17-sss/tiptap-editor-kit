@@ -185,6 +185,37 @@ export async function htmlHostStyles(page, fixture) {
   });
 }
 
+export async function htmlHostReopen(page, fixture) {
+  await page.goto(fixture + '?files&host=ok');
+  const editor = page.locator('.ProseMirror');
+  await editor.evaluate(({editor}) => editor.commands.setContent(
+    '<p>  keep   spaces  </p><pre><code class="language-json">{\n  "key": 1\n}</code></pre><p>End</p>',
+    {parseOptions: {preserveWhitespace: 'full'}},
+  ));
+  await editor.locator('pre .hljs-attr').waitFor();
+  await page.getByRole('button', {name: 'Save', exact: true}).click();
+  await page.waitForFunction(() => document.querySelector('[data-testid=document-host-save]').textContent);
+  const {data} = JSON.parse(await page.getByTestId('document-host-save').textContent());
+  const store = html => page.evaluate(html =>
+    localStorage.setItem('markdown-smoke-document', JSON.stringify({html})), html);
+  await store(data.html);
+  await page.getByText('New blank document').click();
+  const check = async () => {
+    await editor.getByText('End', {exact: true}).waitFor();
+    assert.deepEqual(await editor.evaluate(({editor}) => editor.getJSON()), data.json);
+    assert.equal(await page.locator('.tiptap-editor-document-dirty').count(), 0);
+    assert.ok(await editor.evaluate(({editor}) => !editor.can().undo()));
+  };
+  await page.getByText('Reopen HTML').click();
+  await check();
+  await page.goto(fixture + '?files&saved-html');
+  await check();
+  await store('<p>  regular   HTML  </p>');
+  await page.getByText('Reopen HTML').click();
+  await editor.getByText('regular HTML').waitFor();
+  assert.equal(await editor.locator('p').textContent(), 'regular HTML');
+}
+
 export async function htmlCode(page, fixture, artifactDir) {
   await page.goto(fixture + '?files');
   const editor = page.locator('.ProseMirror');

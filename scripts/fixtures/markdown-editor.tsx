@@ -6,6 +6,11 @@ import {StarterKit} from '@tiptap/starter-kit';
 import {TiptapEditor, type TiptapDocumentSaveData, type TiptapEditorChangePayload, type TiptapEditorContentType, type TiptapEditorTheme, type TiptapThemeOptions} from './components/TiptapEditor';
 import './components/TiptapEditor/TiptapEditor.css';
 
+function storedDocument() {
+  const saved = localStorage.getItem('markdown-smoke-document');
+  return saved ? JSON.parse(saved) : undefined;
+}
+
 function MarkdownFixture() {
   const params = new URLSearchParams(window.location.search);
   const initialMarkdown = params.has('initial');
@@ -14,9 +19,10 @@ function MarkdownFixture() {
   const host = params.get('host');
   const [source, setSource] = useState('');
   const [contentType, setContentType] = useState<TiptapEditorContentType>(initialMarkdown ? 'markdown' : 'html');
-  const [content, setContent] = useState<ComponentProps<typeof TiptapEditor>['content']>(
-    initialMarkdown ? '# Initial Markdown' : '<p>Existing content</p>',
-  );
+  const [content, setContent] = useState<ComponentProps<typeof TiptapEditor>['content']>(() => {
+    if (params.has('saved-html')) return storedDocument()?.html;
+    return initialMarkdown ? '# Initial Markdown' : '<p>Existing content</p>';
+  });
   const [documentKey, setDocumentKey] = useState(0);
   const [viewOnly, setViewOnly] = useState(params.has('viewer'));
   const [change, setChange] = useState<TiptapEditorChangePayload>();
@@ -36,8 +42,8 @@ function MarkdownFixture() {
   }
 
   function reopen(format: 'html' | 'json') {
-    const saved = localStorage.getItem('markdown-smoke-document');
-    if (saved) load(JSON.parse(saved)[format]);
+    const saved = storedDocument();
+    if (saved) load(saved[format]);
   }
 
   async function saveToHost(action: 'save' | 'saveAs', data: TiptapDocumentSaveData) {
