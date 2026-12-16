@@ -64,10 +64,13 @@ function needsHtmlBlock(node: JSONContent, parentType?: string, previous?: JSONC
     return previous?.type === 'paragraph' && !previous.content?.length;
   }
   if (node.type === 'image') return node.attrs?.width != null || node.attrs?.height != null;
-  // A pipe table always has one header row and one plain paragraph per cell.
-  return node.type === 'table' && node.content?.some((row, index) =>
-    row.content?.some((cell) =>
+  if (node.type !== 'table') return false;
+  // A pipe table has one header row and a single alignment for each column.
+  const headers = node.content?.[0]?.content;
+  return node.content?.some((row, index) =>
+    row.content?.some((cell, column) =>
       cell.type !== (index === 0 ? 'tableHeader' : 'tableCell') ||
+      cell.attrs?.align !== headers?.[column]?.attrs?.align ||
       cell.attrs?.colwidth || cell.attrs?.colspan > 1 || cell.attrs?.rowspan > 1 ||
       cell.content?.length !== 1 || cell.content[0].type !== 'paragraph' || cell.content[0].attrs?.textAlign,
     ),

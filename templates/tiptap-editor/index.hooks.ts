@@ -258,6 +258,10 @@ const tiptapEditorExtensions = [
         ...plugins,
       ];
     },
+    renderMarkdown(node, helpers, context) {
+      // The parent already separates blocks. Extra newlines add a paragraph between two tables.
+      return this.parent?.(node, helpers, context).trim() ?? '';
+    },
     markdownTokenizer: {
       ...Table.config.markdownTokenizer!,
       // Probing a paragraph without its first character can manufacture a table mid-line.

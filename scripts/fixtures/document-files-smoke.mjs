@@ -458,7 +458,10 @@ async function exerciseStructuredTables(page, fixture) {
     '<tr><td colwidth="120"><p>첫째</p><p>둘째</p></td>',
     '<td colwidth="160"><ul><li>사과</li><li>배</li></ul></td></tr>',
     '</tbody></table>',
-    '<table><tr><th>Plain</th></tr><tr><td>Cell</td></tr></table>',
+    '<table><tr><th style="text-align:right">Plain</th></tr><tr><td style="text-align:right">Cell</td></tr></table>',
+    '<table><tr><th>Second</th></tr><tr><td>Value</td></tr></table>',
+    '<table><tr><th style="text-align:left">Left</th><th>Default</th></tr>' +
+    '<tr><td style="text-align:right">Right</td><td style="text-align:center">Center</td></tr></table>',
     '<p>마지막 문단</p>',
   ].join('');
   const snapshot = () => ui.editor.evaluate(({editor}) => editor.getJSON());
@@ -481,6 +484,9 @@ async function exerciseStructuredTables(page, fixture) {
   assert.equal(table.content[1].content[0].content.length, 2);
   assert.equal(table.content[1].content[0].content[1].content[0].text, '  둘째');
   assert.equal(table.content[1].content[1].content[0].type, 'bulletList');
+  const alignment = table => table.content.map(row => row.content.map(cell => cell.attrs.align));
+  assert.deepEqual(alignment(original.content[2]), [['right'], ['right']]);
+  assert.deepEqual(alignment(original.content[4]), [['left', null], ['right', 'center']]);
   await previewAndResume(page, ui);
   for (const format of ['markdown', 'json', 'html']) {
     const saved = await saveAsFile(page, ui, 'table', format);
@@ -490,7 +496,8 @@ async function exerciseStructuredTables(page, fixture) {
     assert.deepEqual(await snapshot(), original, format);
     if (format === 'markdown') {
       const source = saved.buffer.toString();
-      assert.match(source, /\| Plain\s*\|/);
+      assert.match(source, /\| Plain\s*\|\n\| -+: \|/);
+      assert.match(source, /\| Second\s*\|/);
       await pasteMarkdown(page, ui.editor, source);
       await ui.editor.getByText('마지막 문단 수정').waitFor();
       assert.deepEqual(await snapshot(), original, 'paste');
