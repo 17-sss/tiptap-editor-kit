@@ -1,5 +1,6 @@
 import {useRef, useState} from 'react';
 import {createRoot} from 'react-dom/client';
+import {Image} from '@tiptap/extension-image';
 import {useEditor} from '@tiptap/react';
 import {DOMSerializer} from '@tiptap/pm/model';
 import StarterKit from '@tiptap/starter-kit';
@@ -57,6 +58,7 @@ function ReadOnlyUploadFixture() {
   const [events, setEvents] = useState<string[]>([]);
   const [finish, setFinish] = useState<(() => void) | null>(null);
   const [state, setState] = useState({pending: 0, failed: 0});
+  const states = useRef<Record<number, typeof state>>({});
   const [saves, setSaves] = useState<string[]>([]);
   const [mounted, setMounted] = useState(true);
   const echoMarkdown = query.has('echo-markdown');
@@ -126,7 +128,10 @@ function ReadOnlyUploadFixture() {
         onChange={echoMarkdown || echo ? onChange : undefined}
         documentToolbar={query.has('toolbar')}
         saveShortcut={!query.has('app-shortcut')}
-        onImageUploadStateChange={setState}
+        onImageUploadStateChange={next => {
+          states.current[documentKey] = next;
+          setState(next);
+        }}
         onSave={() => setSaves((previous) => [...previous, 'save'])}
         onSaveAs={() => setSaves((previous) => [...previous, 'save-as'])}
         style={{height: 530}}
@@ -137,11 +142,23 @@ function ReadOnlyUploadFixture() {
         editable={editable}
         onImageUpload={query.has('base64') ? undefined : onImageUpload}
       />}
+      <output data-testid="states-by-key">{JSON.stringify(states.current)}</output>
       <output data-testid="upload-state">{JSON.stringify(state)}</output>
       <output data-testid="saves">{JSON.stringify(saves)}</output>
       <output data-testid="upload-events">{JSON.stringify(events)}</output>
     </>
   );
+}
+
+function SwappingEditors() {
+  const [second, setSecond] = useState(false);
+  const firstEditor = useEditor({extensions: [StarterKit, Image], content: '<p>First</p>'});
+  const secondEditor = useEditor({extensions: [StarterKit, Image], content: '<p>Second</p>'});
+  const editor = second ? secondEditor : firstEditor;
+  return <>
+    <button onClick={() => setSecond(true)}>Switch editor</button>
+    {editor && <TiptapEditor editor={editor} documentKey={Number(second)} onImageUpload={() => '/pixel.png'} />}
+  </>;
 }
 
 function EditorChangeFixture() {
@@ -182,6 +199,7 @@ function SnapshotFixture() {
 }
 
 createRoot(document.getElementById('root')!).render(
+  query.has('swap') ? <SwappingEditors /> :
   query.has('mermaid') ? <TiptapEditor content={mermaidContent} theme="dark" /> :
     query.has('snapshots') ? <SnapshotFixture /> :
     query.has('uploads') ? <ReadOnlyUploadFixture /> : <EditorChangeFixture />,

@@ -192,7 +192,7 @@ function createUploadQueue(editor: Editor, options: () => UploadOptions, render:
 
   editor.on('transaction', trackPositions);
   return {
-    add, retry, remove, reset,
+    id: Symbol(), add, retry, remove, reset,
     isSaveBlocked: () => Array.from(entries.values()).some(({item}) => item.status !== 'success'),
     startPicker() { picker = editor.state.selection.to; },
     cancelPicker() { picker = undefined; },
@@ -212,6 +212,7 @@ export function useImageUploads(editor: Editor | null, options: UploadOptions) {
   const [items, setItems] = useState<TiptapImageUploadItem[]>([]);
   const fileInputRef = useRef<HTMLInputElement>(null);
   const queue = useRef<ReturnType<typeof createUploadQueue> | null>(null);
+  const pickerOwner = useRef<symbol | undefined>(undefined);
   const current = useRef(options);
   useLayoutEffect(() => { current.current = options; });
 
@@ -240,15 +241,18 @@ export function useImageUploads(editor: Editor | null, options: UploadOptions) {
   const pending = items.filter(({status}) => status === 'pending' || status === 'uploading').length;
   const failed = items.filter(({status}) => status === 'error').length;
   const observing = !!options.onImageUploadStateChange;
-  const reportedBlocked = useRef(false);
-  useLayoutEffect(() => {
-    reportedBlocked.current = observing && pending + failed > 0;
-    current.current.onImageUploadStateChange?.({pending, failed});
-  }, [pending, failed, observing]);
+  const blockedOwner = useRef<UploadOptions['onImageUploadStateChange']>(undefined);
   useLayoutEffect(() => () => {
-    // A host's save button can outlive the editor that blocked it.
-    if (reportedBlocked.current) current.current.onImageUploadStateChange?.({pending: 0, failed: 0});
-  }, []);
+    // Release the callback belonging to the outgoing document before reporting for the new one.
+    blockedOwner.current?.({pending: 0, failed: 0});
+    blockedOwner.current = undefined;
+  }, [editor, options.documentKey, observing]);
+  useLayoutEffect(() => {
+    const notify = current.current.onImageUploadStateChange;
+    if (pending + failed && !queue.current?.isSaveBlocked()) return;
+    blockedOwner.current = pending + failed ? notify : undefined;
+    notify?.({pending, failed});
+  }, [pending, failed, observing, editor, options.documentKey]);
 
   return {
     items, fileInputRef, reset, pending, failed,
@@ -256,11 +260,14 @@ export function useImageUploads(editor: Editor | null, options: UploadOptions) {
     isSaveBlocked: () => queue.current?.isSaveBlocked() ?? false,
     openImagePicker() {
       if (!editor?.isEditable) return;
+      pickerOwner.current = queue.current?.id;
       queue.current?.startPicker();
       fileInputRef.current?.click();
     },
     handleImageInputChange(event: ChangeEvent<HTMLInputElement>) {
-      queue.current?.finishPicker(event.currentTarget.files);
+      const owner = pickerOwner.current;
+      pickerOwner.current = undefined;
+      if (!owner || owner === queue.current?.id) queue.current?.finishPicker(event.currentTarget.files);
       event.currentTarget.value = '';
     },
     handleImageFiles(files: FileList, point?: {left: number; top: number}) {

@@ -1,6 +1,6 @@
 import {Extension, type EditorEvents} from '@tiptap/core';
 import {skipTrailingNodeMeta} from '@tiptap/extensions';
-import type {Node, NodeType} from '@tiptap/pm/model';
+import {Fragment, type Node, type NodeType} from '@tiptap/pm/model';
 import {Plugin} from '@tiptap/pm/state';
 import {Decoration, DecorationSet} from '@tiptap/pm/view';
 
@@ -21,8 +21,19 @@ function typingTail(doc: Node) {
 }
 
 export function documentForExport(doc: Node) {
-  const tail = typingTail(doc);
-  return tail ? doc.copy(doc.content.cut(0, doc.content.size - tail.nodeSize)) : doc;
+  // Caption inputs can also sit between blocks, inside a list or in a cell.
+  // Keep authored blank paragraphs and avoid copying unchanged subtrees.
+  if (doc.isLeaf || doc.isTextblock) return doc;
+  let children: Node[] | undefined;
+  doc.forEach((child, _offset, index) => {
+    const empty = child.type.name === 'paragraph' && !child.content.size && generated.has(child.attrs);
+    const omit = empty && ((index > 0 && doc.child(index - 1).type.name === 'image') ||
+      (doc.type === doc.type.schema.topNodeType && child === typingTail(doc)));
+    const next = omit ? null : documentForExport(child);
+    if (next !== child) children ??= doc.content.content.slice(0, index);
+    if (next) children?.push(next);
+  });
+  return children ? doc.copy(Fragment.fromArray(children)) : doc;
 }
 
 export function hasContentChange({transaction, appendedTransactions}: EditorEvents['transaction']) {

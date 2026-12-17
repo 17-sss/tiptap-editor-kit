@@ -178,6 +178,30 @@ export async function smokeImageUploads(browser, url) {
   await choose('inline.png');
   await inserted('inline.png');
   assert.match(await editor.locator('img[alt="inline.png"]').getAttribute('src'), /^data:image\/png;base64,/);
+  assert.deepEqual(await editor.evaluate(async ({editor}) => {
+    const {serializeDocumentFile} = await import('/src/components/TiptapEditor/documentFiles.ts');
+    const save = format => serializeDocumentFile(editor, format, 'test');
+    return [JSON.parse(save('json')).content.length, save('html').includes('<p></p>'), save('markdown').includes('\n\n\n')];
+  }), [3, false, false]);
+
+  await reset();
+  await choose('late.png');
+  await button('Switch document').click();
+  await page.waitForFunction(() => JSON.parse(document.querySelector('[data-testid=states-by-key]').textContent)[1]);
+  assert.deepEqual(JSON.parse(await page.getByTestId('states-by-key').textContent()), {
+    0: {pending: 0, failed: 0}, 1: {pending: 0, failed: 0},
+  });
+  await page.goto(new URL('editor-lifecycle.html?swap', url).href);
+  const oldPicker = page.waitForEvent('filechooser');
+  await button('이미지 추가').click();
+  const selection = await oldPicker;
+  await button('Switch editor').click();
+  await editor.getByText('Second').waitFor();
+  await selection.setFiles([image('old.png')]);
+  assert.equal(await editor.locator('img').count(), 0);
+  await choose('new.png');
+  await inserted('new.png');
+  assert.equal(await editor.locator('img').count(), 1);
   await page.close();
 }
 
