@@ -665,7 +665,40 @@ export async function savedContentEcho(page, fixture) {
     assert.equal(await editor.innerText(), 'Existing contentAB');
   }
 
-  // A later, explicit restore under the same document key is a real replacement.
+  for (const format of formats) {
+    await page.goto(fixture + '?files&host=defer&late&echo=' + format);
+    await editor.locator('p').click();
+    await page.keyboard.press('End');
+    await page.keyboard.type('A');
+    await editor.press('Control+s');
+    await waitForSave();
+    await finishSave();
+    await page.keyboard.type('B');
+    await reflectSave(1);
+    assert.equal(await editor.innerText(), 'Existing contentAB', format);
+    await editor.press('Control+z');
+    assert.equal(await editor.innerText(), 'Existing contentA');
+  }
+
+  await page.goto(fixture + '?files&host=defer&reverse&echo=json');
+  await editor.locator('p').click();
+  await page.keyboard.press('End');
+  for (const [text, shortcut] of [['A', 'Control+s'], ['B', 'Control+Shift+s']]) {
+    await page.keyboard.type(text);
+    await editor.press(shortcut);
+    await waitForSave();
+    await finishSave();
+  }
+  await page.keyboard.type('C');
+  for (const [action, count] of [['saveAs', 1], ['save', 2]]) {
+    await page.evaluate(action => window.dispatchEvent(new Event('test-reflect-' + action)), action);
+    await waitForEcho(count);
+    assert.equal(await editor.innerText(), 'Existing contentABC');
+  }
+  await editor.press('Control+z');
+  assert.equal(await editor.innerText(), 'Existing contentAB');
+
+  // A key change explicitly restores the selected saved revision.
   await page.goto(fixture + '?files&host=ok&restore');
   await editor.locator('p').click();
   await page.keyboard.press('End');

@@ -88,7 +88,7 @@ When the same internal editor is reused for different records, pass a stable `do
 
 Echoing the current HTML, JSON or `editor.getMarkdown()` back as `content` preserves the selection, history and uploads. Use `contentType="markdown"` for Markdown strings. JSON key order and omitted defaults such as `textAlign: null` can vary as long as the editor schema reads the same document.
 
-Edits made during a save survive a delayed `content` update from the pending or most recently completed save. To discard the draft and restore a specific revision, change `documentKey` along with `content`.
+New edits survive delayed `content` updates from the pending save and the two most recent saves. Discard older responses in the app. To discard the draft and restore a specific revision, change `documentKey` along with `content`.
 
 If the editor cannot read a JSON or Markdown update for the same document, it shows an error and keeps the current draft. If the initial load fails or a new `documentKey` fails to load, the editor clears the previous content and disables editing and saving. Pass valid `content` or open a file with the document toolbar to resume editing.
 

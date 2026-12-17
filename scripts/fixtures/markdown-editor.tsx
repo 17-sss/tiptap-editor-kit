@@ -54,7 +54,8 @@ function MarkdownFixture() {
     }
     if (!params.has('echo')) return;
     const reflect = () => reflectSave(data);
-    if (params.has('late')) window.addEventListener('test-reflect-save', reflect, {once: true});
+    if (params.has('reverse')) window.addEventListener('test-reflect-' + action, reflect, {once: true});
+    else if (params.has('late')) window.addEventListener('test-reflect-save', reflect, {once: true});
     else if (params.has('transition')) startTransition(reflect);
     else reflect();
   }
@@ -83,7 +84,7 @@ function MarkdownFixture() {
         <button onClick={() => reopen('html')}>Reopen HTML</button>
         <button onClick={() => reopen('json')}>Reopen JSON</button>
         {params.has('restore') && hostResult && (
-          <button onClick={() => setContent(hostResult.data.json)}>Restore saved version</button>
+          <button onClick={() => load(hostResult.data.json)}>Restore saved version</button>
         )}
       </div>
       <TiptapEditor

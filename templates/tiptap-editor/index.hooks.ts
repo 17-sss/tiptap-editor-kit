@@ -846,7 +846,7 @@ export function useTiptapEditor({
       const consumeSave = (matches: (snapshot: DocumentSaveSnapshot) => boolean) => {
         if (documentChanged) return false;
         const snapshots = saveSnapshots.current;
-        for (const key of ['pending', 'completed'] as const) {
+        for (const key of ['pending', 'completed', 'previous'] as const) {
           const snapshot = snapshots[key];
           if (snapshot && matches(snapshot)) {
             delete snapshots[key];

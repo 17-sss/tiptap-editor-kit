@@ -99,9 +99,6 @@ export function useDocumentActions({editor, disabled, contentUnavailable, saveBl
         if (savedDoc.current === event.transaction.before) savedDoc.current = editor.state.doc;
         return;
       }
-      // A fresh edit after a clean save starts a new draft. A later restore of
-      // the saved revision must still work under the same document key.
-      if (savedDoc.current === event.transaction.before) delete saveSnapshots.current.completed;
       const changed = !editor.state.doc.eq(savedDoc.current);
       if (!changed) savedDoc.current = editor.state.doc;
       setDirty(changed);
@@ -211,7 +208,11 @@ export function useDocumentActions({editor, disabled, contentUnavailable, saveBl
         snapshots.pending = {doc, html: data.html, markdown: data.markdown};
         try {
           await handler(data);
-          if (snapshots.pending) snapshots.completed = snapshots.pending;
+          if (snapshots.pending) {
+            // Two consecutive saves may be reflected in reverse order.
+            if (snapshots.completed) snapshots.previous = snapshots.completed;
+            snapshots.completed = snapshots.pending;
+          }
         } finally {
           delete snapshots.pending;
         }
