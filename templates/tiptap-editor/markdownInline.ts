@@ -14,6 +14,8 @@ function needsInlineHtml(node: JSONContent, previous?: JSONContent, next?: JSONC
   if (node.type !== 'text' || !node.marks?.length) return false;
   const {marks, text = ''} = node;
   const code = marks.some(({type}) => type === 'code');
+  // Preserve the entire enclosing mark when the code span needs an HTML fallback.
+  if (code && (/[\t\r\n]/.test(text) || (marks.length > 2 && marks.some(mark => mark.type === 'link')))) return true;
   for (const {type, attrs} of marks) {
     if (type === 'superscript' || type === 'subscript' || type === 'textStyle') return true;
     if (type === 'highlight' && (attrs?.color || text.includes('='))) return true;
@@ -25,6 +27,10 @@ function needsInlineHtml(node: JSONContent, previous?: JSONContent, next?: JSONC
     const starts = !previous?.marks?.some((mark) => mark.type === type);
     const ends = !next?.marks?.some((mark) => mark.type === type);
     if ((starts && /^\s/.test(text)) || (ends && /\s$/.test(text))) return true;
+
+    // Adjacent punctuation and a different delimiter can prevent the first mark closing.
+    if (ends && next?.marks?.length && punctuationEnd.test(text)) return true;
+    if (starts && previous?.marks?.length && punctuationStart.test(text)) return true;
 
     // Punctuation followed by a word cannot close **C++**의 or **(설정)**을.
     const nested = marks.some((mark) => mark.type !== type && mark.type !== 'bold' && mark.type !== 'italic');

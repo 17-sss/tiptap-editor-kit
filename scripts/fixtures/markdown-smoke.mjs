@@ -59,6 +59,10 @@ async function checkLongMarkdown(editor) {
 }
 
 const markdownRegressions = [
+  ['empty task after bullets', '+ Item\n\n- [x] \n', [/data-type="taskList"/, /data-checked="true"/]],
+  ['adjacent marked punctuation', '<em>?</em><s>!</s>', [/<em>\?<\/em><s>!<\/s>/]],
+  ['continuous emphasis around tabbed code', '<samp data-tiptap-markdown-inline><strong>before <code>a&#9;b</code> after</strong></samp>',
+    [/<strong>before <code>a\tb<\/code> after<\/strong>/]],
   ['tabs in nested code', '- Label\n\n  <pre data-tiptap-markdown-block><code class="language-js">a&#9;b</code></pre>',
     [/<code class="language-js">a\tb<\/code>/]],
   ['spaces on a blank line of quoted code', '> ~~~js\n> first\n>    \n> last\n> ~~~',
@@ -294,6 +298,8 @@ async function checkPasteAndReopen(page, editor, fixture) {
 
   for (const [fragment, expected] of [
     ['[docs][guide]\n\n[guide]: /guide', '<a'],
+    ['word&#9;word&#32;\n', '<p>word\tword </p>'],
+    ['word&#160;word', '<p>word&nbsp;word</p>'],
     ['First line  \nsecond line', 'First line<br>second line'],
     ['Math $x^2$', 'data-latex="x^2"'],
     ['First line\nsecond line', '<p>First line</p><p>second line</p>'],

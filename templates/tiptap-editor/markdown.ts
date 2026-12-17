@@ -16,7 +16,7 @@ export const markdownInlineHtmlEnd = '</samp>';
 // Only compact blocks emitted by this editor use the whitespace-preserving HTML parser.
 export const markdownBlockHtml = /^<(?:p|h[1-6]|pre|table|img) data-tiptap-markdown-block(?=[ >])[^\r\n]*>(?=\r?\n|$)/;
 const preservedBlockLine = new RegExp(markdownBlockHtml.source, 'm');
-const encodedWhitespaceLine = /^(?:&#(?:9|32|160);)+\r?$/m;
+const encodedWhitespace = /&#(?:9|32|160);/;
 const markdownEntity = /&(?:[a-z][a-z\d]{1,31}|#\d{1,7}|#x[\da-f]{1,6});/i;
 const markdownEntities = new RegExp(markdownEntity, 'gi');
 const leadingMarkdownEntity = new RegExp(`^${markdownEntity.source}`, 'i');
@@ -61,7 +61,9 @@ function needsHtmlBlock(node: JSONContent, parentType?: string, previous?: JSONC
   // A run of blank paragraphs otherwise becomes literal NBSP text. Lists and
   // callouts can also discard a single blank paragraph between other blocks.
   if (node.type === 'paragraph' && !node.content?.length) {
-    if (parentType === 'listItem' || parentType === 'taskItem' || parentType === 'callout') return Boolean(previous || next);
+    // A bare checkbox after a bullet can be parsed as literal "[x]" text.
+    if (parentType === 'taskItem') return true;
+    if (parentType === 'listItem' || parentType === 'callout') return Boolean(previous || next);
     return previous?.type === 'paragraph' && !previous.content?.length;
   }
   // Indented Markdown blocks can expand tabs or trim whitespace-only lines inside a fence.
@@ -218,8 +220,8 @@ export function serializeMarkdownDocument(editor: Editor) {
 }
 
 export function hasMarkdownFormatting(document: JSONContent, source: string) {
-  // An exported empty block or whitespace-only line has no marks in the parsed document.
-  if (preservedBlockLine.test(source) || encodedWhitespaceLine.test(source)) return true;
+  // Exported blank blocks and encoded whitespace can occur without any marks.
+  if (preservedBlockLine.test(source) || encodedWhitespace.test(source)) return true;
   const explicitLink = markdownLink.test(source);
   function hasFormatting(node: JSONContent): boolean {
     switch (node.type) {
