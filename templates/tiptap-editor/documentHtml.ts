@@ -56,6 +56,24 @@ export function headingAnchor(name: 'id' | 'href') {
   };
 }
 
+export function headingDomId(id: string) {
+  return needsAnchorAlias('id', id) ? anchorPrefix + id : id;
+}
+
+// Resolve only links to headings in this document. Other fragments can be app routes.
+export function resolveHeadingLinks(root: Element, ids: Set<string>) {
+  for (const link of root.querySelectorAll('a[href^="#"]')) {
+    const href = link.getAttribute('href')!;
+    const id = headingDomId(decodeFragment(href.slice(1)));
+    if (!ids.has(id)) continue;
+    if (needsAnchorAlias('href', href)) {
+      link.setAttribute('href', '#' + anchorPrefix + href.slice(1));
+      link.setAttribute(anchorMarker, '');
+    }
+    if (link.getAttribute('target') === '_blank') link.removeAttribute('target');
+  }
+}
+
 export function sanitizeDocumentHtml(source: string) {
   const fragment = documentPurifier.sanitize(source, {
     USE_PROFILES: {html: true},

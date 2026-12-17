@@ -4,7 +4,7 @@ import katex from 'katex';
 
 import {createChangePayload} from './changePayload';
 import {styleDocumentCode} from './documentCode';
-import {sanitizeDocumentHtml} from './documentHtml';
+import {resolveHeadingLinks, sanitizeDocumentHtml} from './documentHtml';
 import {styleDocument, styleDocumentBlocks} from './documentStyles';
 import {parseMarkdownDocument} from './markdown';
 
@@ -103,6 +103,8 @@ export function serializeDocumentFile(editor: Editor, format: TiptapDocumentForm
   content.setAttribute(htmlDocumentMarker, '1');
   content.append(sanitizeDocumentHtml(createChangePayload(editor).html));
   doc.body.append(content);
+  const headings = content.querySelectorAll('h1[id],h2[id],h3[id],h4[id],h5[id],h6[id]');
+  resolveHeadingLinks(content, new Set(Array.from(headings, heading => heading.id)));
   styleDocumentBlocks(content, tableLabel);
   styleDocumentCode(content, editor.view.dom);
 

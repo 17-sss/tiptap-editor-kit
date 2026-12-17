@@ -2,7 +2,7 @@ import type {Attributes, MarkdownParseHelpers, MarkdownToken} from '@tiptap/core
 import {Link} from '@tiptap/extension-link';
 import {Plugin} from '@tiptap/pm/state';
 
-import {decodeFragment, headingAnchor} from '../documentHtml';
+import {decodeFragment, headingAnchor, headingDomId} from '../documentHtml';
 import {isSafeHref} from '../functions';
 import {decodeMarkdownEntities, renderMarkdownDestination} from '../markdown';
 
@@ -29,7 +29,7 @@ function linkedHeading(root: HTMLElement, event: MouseEvent) {
   if (!link || !root.contains(link)) return;
   const fragment = link.getAttribute('href')?.slice(1);
   if (!fragment) return;
-  const id = decodeFragment(fragment);
+  const id = headingDomId(decodeFragment(fragment));
   // Several editors on the same page may have a heading with the same id.
   const target = root.querySelector(`#${CSS.escape(id)}`);
   return target?.matches('h1,h2,h3,h4,h5,h6') ? target : undefined;
@@ -38,7 +38,7 @@ function linkedHeading(root: HTMLElement, event: MouseEvent) {
 export const EditorLink = Link.extend({
   addAttributes() {
     const attributes: Attributes = this.parent?.() ?? {};
-    return {...attributes, href: {...attributes.href, ...headingAnchor('href')}};
+    return {...attributes, href: {...attributes.href, parseHTML: headingAnchor('href').parseHTML}};
   },
 
   addProseMirrorPlugins() {
@@ -62,15 +62,6 @@ export const EditorLink = Link.extend({
       }),
       ...plugins,
     ];
-  },
-
-  renderHTML(props) {
-    // Standalone HTML can follow a fragment without the editor or a new tab.
-    const attrs = props.HTMLAttributes;
-    if (typeof attrs.href === 'string' && attrs.href.startsWith('#') && attrs.target === '_blank') {
-      return this.parent!({...props, HTMLAttributes: {...attrs, target: null}});
-    }
-    return this.parent!(props);
   },
 
   parseMarkdown(token, helpers) {

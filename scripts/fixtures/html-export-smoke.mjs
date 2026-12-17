@@ -38,6 +38,16 @@ async function waitForStyles(editor) {
 export async function htmlHeadingAnchors(page, fixture) {
   await page.goto(fixture + '?files');
   const editor = page.locator('.ProseMirror');
+  await editor.evaluate(({editor}) => editor.commands.setContent(
+    '<p><a href="#title" target="_self">host</a> <a href="#/notes" target="_blank">route</a></p>',
+  ));
+  await page.getByRole('button', {name: 'Toggle view only'}).click();
+  assert.equal(await editor.getByText('host').getAttribute('href'), '#title');
+  assert.equal(await editor.getByText('route').getAttribute('target'), '_blank');
+  await editor.getByText('host').click();
+  assert.equal(new URL(page.url()).hash, '#title');
+  await page.goto(fixture + '?files');
+  await page.getByRole('button', {name: 'Toggle view only'}).click();
   const ids = ['title', 'head', 'body', 'name', 'links', 'location', 'forms', 'action', 'images', 'style', 'id',
     'tiptap-heading-title', '한글.2', 'contents'];
   const hrefs = ids.map(id => id === 'title' ? '#%74itle' : '#' + encodeURIComponent(id));

@@ -78,7 +78,7 @@ Open and drop accept `.md`, `.markdown`, `.json`, `.html`, and `.htm`. Moving th
 
 Markdown supports common CommonMark syntax plus tables, task lists, bare links, and `~~strikethrough~~`. Callouts (`:::callout`), body math, and Mermaid previews are editor extensions. HTML imports are sanitized and only elements and attributes supported by the editor are retained.
 
-Imported heading IDs survive Markdown, JSON and HTML export. Links such as `[Contents](#contents)` scroll to the matching heading in the current editor. When an ID conflicts with a browser property such as `title` or starts with `tiptap-heading-`, the editor prefixes the rendered ID and its links with `tiptap-heading-`. Reopening the file restores the original ID and link.
+Imported heading IDs survive Markdown, JSON and HTML export. Links such as `[Contents](#contents)` scroll to the matching heading in the current editor. When an ID conflicts with a browser property such as `title` or starts with `tiptap-heading-`, the editor prefixes the rendered ID with `tiptap-heading-`. Export updates only links to matching document headings. Reopening the file restores the original ID and link.
 
 ```tsx
 <TiptapEditor contentType="markdown" content={'# Notes\n\n**Draft**'} />

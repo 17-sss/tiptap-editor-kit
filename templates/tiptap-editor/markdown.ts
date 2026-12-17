@@ -4,6 +4,7 @@ import {decodeHTMLStrict} from 'entities/decode';
 
 import '@tiptap/markdown';
 
+import {headingDomId, resolveHeadingLinks} from './documentHtml';
 import {documentForExport} from './extensions/EditorTrailingNode';
 import {isSafeHref} from './functions';
 import {inlineHtmlRanges} from './markdownInline';
@@ -91,7 +92,13 @@ function includeMathText(element: HTMLElement) {
 export function serializeMarkdownDocument(editor: Editor) {
   if (!editor.markdown) throw new Error('Markdown is not enabled for this editor.');
 
-  const doc: JSONContent = documentForExport(editor.state.doc).toJSON();
+  const snapshot = documentForExport(editor.state.doc);
+  const doc: JSONContent = snapshot.toJSON();
+  const headings = new Set<string>();
+  snapshot.descendants(node => {
+    if (node.type.name === 'heading' && node.attrs.id) headings.add(headingDomId(node.attrs.id));
+    return !node.isTextblock;
+  });
   const source = JSON.stringify(doc);
   let prefix = '\uE000';
   while (source.includes(prefix)) prefix += '\uE000';
@@ -117,6 +124,7 @@ export function serializeMarkdownDocument(editor: Editor) {
     serializer.serializeFragment(
       Fragment.from(nodes.map((node) => editor.schema.nodeFromJSON(node))), {document}, element,
     );
+    resolveHeadingLinks(element, headings);
     includeMathText(element);
     const html = element.innerHTML.replace(/[|\t\r\n]/g, (character) => `&#${character.charCodeAt(0)};`);
     return {type: 'text', text: reserve(markdownInlineHtmlStart + html + markdownInlineHtmlEnd)};
@@ -127,6 +135,7 @@ export function serializeMarkdownDocument(editor: Editor) {
       serializer ??= DOMSerializer.fromSchema(editor.schema);
       const block = serializer.serializeNode(editor.schema.nodeFromJSON(node));
       if (block instanceof HTMLElement) {
+        resolveHeadingLinks(block, headings);
         includeMathText(block);
         const html = block.outerHTML.replace(/^<\w+/, '$& data-tiptap-markdown-block')
           .replace(/[\t\r\n]/g, (character) => `&#${character.charCodeAt(0)};`);
