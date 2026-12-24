@@ -25,7 +25,10 @@ function addDiagram(code: Element, block: Element) {
   image.srcset = 'data:image/svg+xml,' + encodeURIComponent(new XMLSerializer().serializeToString(svg));
   image.alt = svg.querySelector('title')?.textContent || source;
   if (svg.viewBox.baseVal.width > 0) image.width = Math.ceil(svg.viewBox.baseVal.width);
-  code.parentElement!.dataset.diagram = '';
+  const pre = code.parentElement!;
+  pre.dataset.diagram = '';
+  const previewBackground = preview.style.backgroundColor;
+  if (previewBackground) pre.style.background = getComputedStyle(preview).backgroundColor;
   code.after(image);
 }
 

@@ -171,7 +171,10 @@ export function CodeBlockNodeView({editor, node, updateAttributes}: NodeViewProp
         {copyStatus}
         <div className="tiptap-mermaid-panels" data-view-mode={viewMode}>
           <div className="tiptap-mermaid-preview-panel" contentEditable={false} hidden={viewMode === 'code'}>
-            <MermaidPreview code={node.textContent} />
+            <MermaidPreview
+              code={node.textContent}
+              theme={options?.mermaid?.themes?.[interaction?.theme ?? 'light']}
+            />
           </div>
           <pre className="tiptap-mermaid-source" hidden={viewMode === 'preview'}>
             <NodeViewContent<'code'> as="code" className={codeClassName} spellCheck={false} />
