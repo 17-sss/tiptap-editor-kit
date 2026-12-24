@@ -3,6 +3,8 @@ export {importMarkdown, markdownToDocument, jsonToMarkdown} from './documentConv
 export {DEFAULT_TIPTAP_LABELS, DEFAULT_TIPTAP_LOCALE} from './labels';
 export type {
   TiptapCodeBlockOptions,
+  TiptapMermaidThemeConfig,
+  TiptapMermaidThemes,
   TiptapDocumentFormat,
   TiptapDocumentSaveData,
   TiptapDocumentSaveHandler,

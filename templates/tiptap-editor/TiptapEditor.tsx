@@ -3,6 +3,8 @@ import type {ChangeEvent, ClipboardEvent, CSSProperties, DragEvent, MouseEvent, 
 
 export type {
   TiptapCodeBlockOptions,
+  TiptapMermaidThemeConfig,
+  TiptapMermaidThemes,
   TiptapDocumentFormat,
   TiptapDocumentSaveData,
   TiptapDocumentSaveHandler,
@@ -216,8 +218,9 @@ export const TiptapEditor = forwardRef<HTMLDivElement, TiptapEditorProps>(functi
   const editorEditability = useMemo(() => ({
     editable: editorCanEdit,
     viewOnly,
+    theme: resolvedTheme,
     codeBlockOptions,
-  } as const), [editorCanEdit, viewOnly, codeBlockOptions]);
+  } as const), [editorCanEdit, viewOnly, resolvedTheme, codeBlockOptions]);
   const documentDrop = useDocumentDrop(editor, editorCanEdit, documentKey);
   const errorMessage = documentDrop.error ? 'document.' + documentDrop.error : contentError;
   const isDisabled = !editorCanEdit;

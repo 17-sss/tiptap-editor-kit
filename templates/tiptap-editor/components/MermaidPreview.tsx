@@ -1,30 +1,62 @@
-import {useEffect, useId, useState} from 'react';
+import {useEffect, useId, useMemo, useRef, useState} from 'react';
 
 import {useTiptapTranslation} from '../labels';
+import type {TiptapMermaidThemeConfig} from '../types';
 
 interface MermaidPreviewProps {
   code: string;
+  theme?: TiptapMermaidThemeConfig;
 }
 
-let mermaidInitialized = false;
+function pickMermaidThemeConfig(theme?: TiptapMermaidThemeConfig): TiptapMermaidThemeConfig | undefined {
+  if (!theme) return undefined;
+  const picked: TiptapMermaidThemeConfig = {};
+  if (theme.theme !== undefined) picked.theme = theme.theme;
+  if (theme.themeVariables !== undefined) picked.themeVariables = theme.themeVariables;
+  if (theme.fontFamily !== undefined) picked.fontFamily = theme.fontFamily;
+  if (theme.flowchart !== undefined) picked.flowchart = theme.flowchart;
+  if (theme.sequence !== undefined) picked.sequence = theme.sequence;
+  if (theme.gantt !== undefined) picked.gantt = theme.gantt;
+  return picked;
+}
 
-async function renderMermaid(id: string, code: string) {
-  const mermaid = (await import('mermaid')).default;
-
-  if (!mermaidInitialized) {
-    mermaid.initialize({
-      startOnLoad: false,
-      securityLevel: 'strict',
-      theme: 'default',
-    });
-
-    mermaidInitialized = true;
+function resolvePreviewBackground(theme?: TiptapMermaidThemeConfig) {
+  const customBackground = theme?.themeVariables?.background;
+  if (typeof customBackground === 'string' && customBackground.trim()) {
+    return customBackground.trim();
   }
+  if (theme?.theme === 'dark') {
+    return 'var(--tiptap-content-bg, #1a1a1a)';
+  }
+  return undefined;
+}
+
+// Mermaid configuration is global. Serialize reset + initialize + render so editors with
+// different theme settings on the same page do not leak configuration into each other.
+let pendingRender = Promise.resolve();
+
+async function renderMermaid(
+  id: string,
+  code: string,
+  theme: TiptapMermaidThemeConfig | undefined,
+  host: HTMLElement,
+) {
+  const mermaid = (await import('mermaid')).default;
+  mermaid.mermaidAPI?.globalReset?.();
+  mermaid.initialize({
+    theme: 'default',
+    ...pickMermaidThemeConfig(theme),
+    startOnLoad: false,
+    securityLevel: 'strict',
+  });
 
   // Mermaid needs layout for text measurements and may leave an error SVG when it throws.
   const container = document.createElement('div');
-  container.style.cssText = 'position:fixed;inset:0;overflow:hidden;visibility:hidden;pointer-events:none';
-  document.body.append(container);
+  container.style.cssText =
+    'position:fixed;inset:0;overflow:hidden;visibility:hidden;pointer-events:none';
+  // Measure with the same label typography that the finished SVG inherits.
+  container.className = 'tiptap-mermaid-preview';
+  host.append(container);
   try {
     return await mermaid.render(id, code, container);
   } finally {
@@ -32,14 +64,26 @@ async function renderMermaid(id: string, code: string) {
   }
 }
 
-export function MermaidPreview({code}: MermaidPreviewProps) {
+export function MermaidPreview({code, theme}: MermaidPreviewProps) {
   const {t} = useTiptapTranslation();
   const reactId = useId();
+  const containerRef = useRef<HTMLDivElement>(null);
   const [preview, setPreview] = useState<{source: string; svg: string}>();
   const [error, setError] = useState<string | null>(null);
 
+  const normalizedTheme = useMemo(() => pickMermaidThemeConfig(theme), [
+    theme?.theme,
+    theme?.fontFamily,
+    theme?.themeVariables ? JSON.stringify(theme.themeVariables) : '',
+    theme?.flowchart ? JSON.stringify(theme.flowchart) : '',
+    theme?.sequence ? JSON.stringify(theme.sequence) : '',
+    theme?.gantt ? JSON.stringify(theme.gantt) : '',
+  ]);
+  const previewBackground = resolvePreviewBackground(normalizedTheme);
+
   useEffect(() => {
     let cancelled = false;
+    let visibilityObserver: ResizeObserver | undefined;
 
     async function render() {
       const trimmedCode = code.trim();
@@ -50,13 +94,47 @@ export function MermaidPreview({code}: MermaidPreviewProps) {
         return;
       }
 
+      const host = containerRef.current?.parentElement;
+      if (!host) return;
+
+      if (!host.getClientRects().length) {
+        visibilityObserver?.disconnect();
+        visibilityObserver = new ResizeObserver(() => {
+          if (cancelled || !host.getClientRects().length) return;
+          visibilityObserver?.disconnect();
+          visibilityObserver = undefined;
+          void render();
+        });
+        visibilityObserver.observe(host);
+        return;
+      }
+
       try {
         const safeId = reactId.replace(/[^a-zA-Z0-9_-]/g, '');
         const renderId = `tiptap-mermaid-${safeId}-${Date.now()}`;
 
-        const result = await renderMermaid(renderId, trimmedCode);
+        const resultPromise = pendingRender.then(() => {
+          if (cancelled || !host.isConnected) return undefined;
+          if (!host.getClientRects().length) {
+            visibilityObserver?.disconnect();
+            visibilityObserver = new ResizeObserver(() => {
+              if (cancelled || !host.getClientRects().length) return;
+              visibilityObserver?.disconnect();
+              visibilityObserver = undefined;
+              void render();
+            });
+            visibilityObserver.observe(host);
+            return undefined;
+          }
+          return renderMermaid(renderId, trimmedCode, normalizedTheme, host);
+        });
+        pendingRender = resultPromise.then(
+          () => undefined,
+          () => undefined,
+        );
+        const result = await resultPromise;
 
-        if (!cancelled) {
+        if (!cancelled && result) {
           setPreview({source: trimmedCode, svg: result.svg});
           setError(null);
         }
@@ -72,12 +150,13 @@ export function MermaidPreview({code}: MermaidPreviewProps) {
 
     return () => {
       cancelled = true;
+      visibilityObserver?.disconnect();
     };
-  }, [code, reactId]);
+  }, [code, reactId, normalizedTheme]);
 
   if (error) {
     return (
-      <div className="tiptap-mermaid-error">
+      <div ref={containerRef} className="tiptap-mermaid-error">
         <strong>{t('mermaid.errorTitle')}</strong>
         <pre>{error}</pre>
       </div>
@@ -85,8 +164,20 @@ export function MermaidPreview({code}: MermaidPreviewProps) {
   }
 
   if (!preview) {
-    return <div className="tiptap-mermaid-empty">{t('mermaid.emptyPreview')}</div>;
+    return (
+      <div ref={containerRef} className="tiptap-mermaid-empty">
+        {t('mermaid.emptyPreview')}
+      </div>
+    );
   }
 
-  return <div className="tiptap-mermaid-preview" data-mermaid-source={preview.source} dangerouslySetInnerHTML={{__html: preview.svg}} />;
+  return (
+    <div
+      ref={containerRef}
+      className="tiptap-mermaid-preview"
+      data-mermaid-source={preview.source}
+      style={previewBackground ? {backgroundColor: previewBackground} : undefined}
+      dangerouslySetInnerHTML={{__html: preview.svg}}
+    />
+  );
 }
