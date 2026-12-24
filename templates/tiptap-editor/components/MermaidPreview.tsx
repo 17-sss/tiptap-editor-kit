@@ -68,7 +68,12 @@ export function MermaidPreview({code, theme}: MermaidPreviewProps) {
   const {t} = useTiptapTranslation();
   const reactId = useId();
   const containerRef = useRef<HTMLDivElement>(null);
-  const [preview, setPreview] = useState<{source: string; svg: string}>();
+  const [preview, setPreview] = useState<{
+    source: string;
+    themeKey: string;
+    svg: string;
+    background?: string;
+  }>();
   const [error, setError] = useState<string | null>(null);
 
   const normalizedTheme = useMemo(() => pickMermaidThemeConfig(theme), [
@@ -79,6 +84,7 @@ export function MermaidPreview({code, theme}: MermaidPreviewProps) {
     theme?.sequence ? JSON.stringify(theme.sequence) : '',
     theme?.gantt ? JSON.stringify(theme.gantt) : '',
   ]);
+  const themeKey = useMemo(() => JSON.stringify(normalizedTheme ?? null), [normalizedTheme]);
   const previewBackground = resolvePreviewBackground(normalizedTheme);
 
   useEffect(() => {
@@ -135,7 +141,12 @@ export function MermaidPreview({code, theme}: MermaidPreviewProps) {
         const result = await resultPromise;
 
         if (!cancelled && result) {
-          setPreview({source: trimmedCode, svg: result.svg});
+          setPreview({
+            source: trimmedCode,
+            themeKey,
+            svg: result.svg,
+            background: previewBackground,
+          });
           setError(null);
         }
       } catch (err) {
@@ -152,7 +163,7 @@ export function MermaidPreview({code, theme}: MermaidPreviewProps) {
       cancelled = true;
       visibilityObserver?.disconnect();
     };
-  }, [code, reactId, normalizedTheme]);
+  }, [code, reactId, normalizedTheme, themeKey, previewBackground]);
 
   if (error) {
     return (
@@ -171,12 +182,17 @@ export function MermaidPreview({code, theme}: MermaidPreviewProps) {
     );
   }
 
+  // Only mark the preview as matching the current source once the SVG rendered
+  // for the active theme finishes, so an HTML save during a theme switch falls
+  // back to source instead of exporting a stale-theme SVG.
+  const isCurrentTheme = preview.themeKey === themeKey;
+
   return (
     <div
       ref={containerRef}
       className="tiptap-mermaid-preview"
-      data-mermaid-source={preview.source}
-      style={previewBackground ? {backgroundColor: previewBackground} : undefined}
+      data-mermaid-source={isCurrentTheme ? preview.source : undefined}
+      style={preview.background ? {backgroundColor: preview.background} : undefined}
       dangerouslySetInnerHTML={{__html: preview.svg}}
     />
   );

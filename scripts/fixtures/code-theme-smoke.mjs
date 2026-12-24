@@ -74,7 +74,7 @@ export async function smokeCodeTheme(browser, url, artifactDir) {
       '```yaml\nservice:\n  name: editor\n  replicas: 3\n```',
       '```rust\nfn main() {\n    println!("hello");\n}\n```',
       '```shell\nif [ -f README.md ]; then\n  echo "ok"\nfi\n```',
-      '```unknownlang\nalpha -> beta\n  keep exact text\n```',
+      '```MyCustomLang\nalpha -> beta\n  keep exact text\n```',
       '```mermaid\nflowchart LR\n  A[Code] --> B[Diagram]\n```',
     ].join('\n\n');
     await page.getByRole('textbox', {name: 'Markdown source'}).fill(extendedSource);
@@ -117,7 +117,7 @@ export async function smokeCodeTheme(browser, url, artifactDir) {
     assert.notEqual(extendedState.autoDetected, 'rust', 'highlightAuto should stay bounded to the curated subset');
     assert.deepEqual(
       extendedState.blocks.map((b) => b.language),
-      ['yaml', 'rust', 'shell', 'unknownlang', 'mermaid'],
+      ['yaml', 'rust', 'shell', 'MyCustomLang', 'mermaid'],
     );
     assert.deepEqual(extendedState.reparsed, extendedState.blocks, 'Markdown round-trip altered extended code block languages or source');
     assert.deepEqual(
@@ -126,7 +126,7 @@ export async function smokeCodeTheme(browser, url, artifactDir) {
         ['yaml', 'language-yaml', 'yaml'],
         ['rust', 'language-rust', 'rust'],
         ['shell', 'language-shell', 'shell'],
-        ['unknownlang', 'language-unknownlang', 'unknownlang'],
+        ['mycustomlang', 'language-mycustomlang', 'MyCustomLang'],
       ],
     );
     assert.ok(extendedState.domBlocks[0].tokenCount > 0, 'yaml should be highlighted');

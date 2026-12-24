@@ -93,10 +93,11 @@ export function CodeBlockNodeView({editor, node, updateAttributes}: NodeViewProp
   }, []);
 
   const language = typeof node.attrs.language === 'string' ? node.attrs.language : '';
-  const normalizedLanguage = language.trim().toLowerCase();
+  const rawLanguage = language.trim().split(/\s/, 1)[0];
+  const normalizedLanguage = rawLanguage.toLowerCase();
   const selectedLanguage = toTiptapCodeBlockLanguage(normalizedLanguage || 'plaintext');
   const selectedLanguageValue = selectedLanguage;
-  const sourceLanguage = selectedLanguage || normalizedLanguage.split(/\s/, 1)[0];
+  const sourceLanguage = selectedLanguage || normalizedLanguage;
   const codeClassName = sourceLanguage ? `language-${sourceLanguage}` : undefined;
   const isMermaid = normalizedLanguage === 'mermaid';
   const options = interaction?.codeBlockOptions;
@@ -155,7 +156,7 @@ export function CodeBlockNodeView({editor, node, updateAttributes}: NodeViewProp
                 <CodeBlockLanguageDropdown
                   t={t}
                   value={selectedLanguageValue}
-                  fallbackLabel={sourceLanguage}
+                  fallbackLabel={rawLanguage || sourceLanguage}
                   editable={editable}
                   portalContainer={portalContainer}
                   onOpen={resolvePortalContainer}
@@ -201,7 +202,7 @@ export function CodeBlockNodeView({editor, node, updateAttributes}: NodeViewProp
           <CodeBlockLanguageDropdown
             t={t}
             value={selectedLanguageValue}
-            fallbackLabel={sourceLanguage}
+            fallbackLabel={rawLanguage || sourceLanguage}
             editable={editable}
             portalContainer={portalContainer}
             onOpen={resolvePortalContainer}

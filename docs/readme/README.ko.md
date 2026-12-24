@@ -170,7 +170,7 @@ importMarkdown(editor, markdown);
 | 함수 | 입력 | 반환값 | 오류 동작 | DOM 필요 여부 |
 | --- | --- | --- | --- | --- |
 | `markdownToDocument(source)` | Markdown 문자열(`string`) | 검증된 ProseMirror 문서 `Node` (`doc`) | 문자열이 아니면 `TypeError`, 스키마나 파싱 실패 시 오류를 던집니다. 임시 헤드리스 `Editor`는 항상 정리합니다. | 화면 마운트는 필요 없지만 브라우저 DOM 전역(`document`, `window`)이 필요합니다. DOM이 없는 Node.js 환경에서는 오류를 던집니다. |
-| `jsonToMarkdown(source)` | Tiptap JSON 문자열(`string`) 또는 `JSONContent` 객체 | Markdown 문자열(`string`) | 잘못된 타입에는 `TypeError`, 잘못된 JSON이나 스키마 오류, Markdown 왕복 검증 실패 시 오류를 던집니다. 임시 헤드리스 `Editor`는 항상 정리합니다. | 화면 마운트는 필요 없지만 브라우저 DOM 전역(`document`, `window`)이 필요합니다. DOM이 없는 Node.js 환경에서는 오류를 던집니다. |
+| `jsonToMarkdown(source)` | Tiptap JSON 문자열(`string`) 또는 `JSONContent` 객체 | Markdown 문자열(`string`) | 잘못된 타입에는 `TypeError`, 잘못된 JSON이나 스키마 오류, 생성된 Markdown의 재파싱 및 스키마 검증(`Node.check()`) 실패 시 오류를 던집니다. 임시 헤드리스 `Editor`는 항상 정리합니다. | 화면 마운트는 필요 없지만 브라우저 DOM 전역(`document`, `window`)이 필요합니다. DOM이 없는 Node.js 환경에서는 오류를 던집니다. |
 | `importMarkdown(editor, source)` | 활성 `Editor` 인스턴스와 Markdown 문자열(`string`) | `void` | 에디터가 파괴되었거나 Markdown이 비활성화된 경우, 문자열이 아니거나 파싱에 실패한 경우 오류를 던집니다. 실패 시 기존 본문, 실행 취소 이력, 진행 중인 업로드를 건드리지 않습니다. | 전달된 `Editor` 인스턴스와 해당 DOM 환경을 사용합니다. |
 
 `importMarkdown(editor, source)`는 문서 교체를 하나의 실행 취소 단계로 기록하며 이전 편집 이력을 유지합니다. 교체 시 트랜잭션 메타데이터로 진행 중인 이미지 업로드를 취소하므로, 늦게 완료되는 업로드가 새 문서에 섞이지 않습니다.
