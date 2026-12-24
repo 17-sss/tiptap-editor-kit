@@ -17,9 +17,11 @@ export type {
   TiptapImageUploadItem,
   TiptapImageUploadProgressEvent,
   TiptapImageUploadStatus,
+  TiptapImageUploadState,
 } from './types';
 
 import {EditorContent} from '@tiptap/react';
+import {useScrollableTables} from './components/useScrollableTables';
 import {useStickyCaret} from './components/useStickyCaret';
 import {
   LuAlignCenter as AlignCenterIcon,
@@ -71,6 +73,7 @@ import {DocumentToolbar} from './components/DocumentToolbar';
 import {LinkPopover} from './components/LinkPopover';
 import {ImageUploadStatusList} from './components/ImageUploadStatusList';
 import {MathToolbarButton} from './components/MathToolbarButton';
+import {ScrollableToolbar} from './components/ScrollableToolbar';
 import {ToolbarButton} from './components/ToolbarButton';
 import {ToolbarDropdown} from './components/ToolbarDropdown';
 import {ToolbarSeparator} from './components/ToolbarSeparator';
@@ -85,6 +88,7 @@ import {
   TIPTAP_CODE_BLOCK_LANGUAGE_OPTIONS,
   TIPTAP_HEADING_LEVELS,
 } from './constants';
+import {MAX_DOCUMENT_DROP_SIZE} from './documentFiles';
 import {useTiptapEditor} from './index.hooks';
 import {
   DEFAULT_TIPTAP_CALLOUT_BORDER_COLOR,
@@ -104,6 +108,7 @@ export const TiptapEditor = forwardRef<HTMLDivElement, TiptapEditorProps>(functi
   contentType = 'html',
   documentKey,
   documentToolbar = false,
+  saveShortcut = true,
   documentName,
   onSave,
   onSaveAs,
@@ -121,6 +126,8 @@ export const TiptapEditor = forwardRef<HTMLDivElement, TiptapEditorProps>(functi
   editor: externalEditor,
   onChange,
   onImageUpload,
+  imageUploadLimit = TIPTAP_UPLOAD_LIMIT,
+  onImageUploadStateChange,
   editorContentProps,
   contentClassName,
   contentStyle,
@@ -135,8 +142,10 @@ export const TiptapEditor = forwardRef<HTMLDivElement, TiptapEditorProps>(functi
   const content = providedContent ?? (contentType === 'markdown' ? '' : DEFAULT_TIPTAP_CONTENT);
   const {t} = useTiptapTranslation(locale, labelOverrides);
   const densityVariables = getTiptapDensityVariables(density);
+  const limit = Number.isSafeInteger(imageUploadLimit) && imageUploadLimit > 0 ? imageUploadLimit : TIPTAP_UPLOAD_LIMIT;
   const editorErrorMessages = {
-    imageUploadMaxCount: t('errors.imageUploadMaxCount', {max: TIPTAP_UPLOAD_LIMIT}),
+    imagePositionLost: t('errors.imagePositionLost'),
+    imageUploadMaxCount: t('errors.imageUploadMaxCount', {max: limit}),
     imageFileOnly: t('errors.imageFileOnly'),
     imageMaxFileSize: t('errors.imageMaxFileSize', {
       max: TIPTAP_MAX_IMAGE_FILE_SIZE / 1024 / 1024,
@@ -156,9 +165,11 @@ export const TiptapEditor = forwardRef<HTMLDivElement, TiptapEditorProps>(functi
     setLinkInputValue,
     canOpenLink,
     uploading,
+    saveBlocked,
+    saveSnapshots,
     imageUploads,
-    uploadError,
-    markdownContentError,
+    contentError,
+    contentUnavailable,
     resolvedTheme,
     themeName,
     themeTokens,
@@ -177,17 +188,19 @@ export const TiptapEditor = forwardRef<HTMLDivElement, TiptapEditorProps>(functi
     onThemeChange,
     onChange,
     onImageUpload,
-    errorMessages: editorErrorMessages,
+    imageUploads: {limit, errors: editorErrorMessages, onImageUploadStateChange},
   });
 
-  const editorCanEdit = Boolean(editor && editorEditable);
+  const editorCanEdit = Boolean(editor && editorEditable && !contentUnavailable);
   useStickyCaret(editor, editorCanEdit);
+  useScrollableTables(editor, editorCanEdit, t('table.scrollable'));
   const editorEditability = useMemo(() => ({
     editable: editorCanEdit,
     viewOnly,
     codeBlockOptions,
   } as const), [editorCanEdit, viewOnly, codeBlockOptions]);
   const documentDrop = useDocumentDrop(editor, editorCanEdit, documentKey);
+  const errorMessage = documentDrop.error ? 'document.' + documentDrop.error : contentError;
   const isDisabled = !editorCanEdit;
   const themeToggleLabel = t(
     resolvedTheme === 'dark' ? 'theme.switchToLight' : 'theme.switchToDark',
@@ -201,7 +214,11 @@ export const TiptapEditor = forwardRef<HTMLDivElement, TiptapEditorProps>(functi
   const minHeightStyle = minHeight
     ? ({'--tiptap-min-height': minHeight} as CSSProperties)
     : undefined;
-  const resolvedPlaceholder = placeholder ?? t('placeholder');
+  const placeholderStyle = {
+    '--tiptap-editor-placeholder': !contentUnavailable && !editorState.isLoading && editorState.isEmpty
+      ? JSON.stringify(placeholder ?? t('placeholder'))
+      : 'none',
+  } as CSSProperties;
   const linkControlsLabels = {
     url: t('link.url'),
     open: t('link.open'),
@@ -212,10 +229,13 @@ export const TiptapEditor = forwardRef<HTMLDivElement, TiptapEditorProps>(functi
     label: t('imageUpload.label'),
     pending: t('imageUpload.pending'),
     uploading: t('imageUpload.uploading'),
+    processing: t('imageUpload.processing'),
     complete: t('imageUpload.complete'),
     failed: t('imageUpload.failed'),
     cancel: t('imageUpload.cancel'),
     dismiss: t('imageUpload.dismiss'),
+    retry: t('imageUpload.retry'),
+    exclude: t('imageUpload.exclude'),
     progress: (fileName: string) => t('imageUpload.progress', {fileName}),
   };
   const {
@@ -224,6 +244,11 @@ export const TiptapEditor = forwardRef<HTMLDivElement, TiptapEditorProps>(functi
     ...resolvedEditorContentProps
   } = editorContentProps ?? {};
 
+  const headingLevels = useMemo(() => {
+    if (!editor?.commands.setHeading) return [];
+    const levels = editor.extensionManager.extensions.find(({name}) => name === 'heading')?.options.levels;
+    return TIPTAP_HEADING_LEVELS.filter((level) => !Array.isArray(levels) || levels.includes(level));
+  }, [editor]);
   const headingItems: ToolbarMenuItem[] = [
     {
       key: 'paragraph',
@@ -232,7 +257,7 @@ export const TiptapEditor = forwardRef<HTMLDivElement, TiptapEditorProps>(functi
       disabled: isDisabled,
       onSelect: commands.setParagraph,
     },
-    ...TIPTAP_HEADING_LEVELS.map<ToolbarMenuItem>((level) => ({
+    ...headingLevels.map<ToolbarMenuItem>((level) => ({
       key: `heading-${level}`,
       label: t('blocks.headingLevel', {level}),
       active: editorState.headingLevel === level,
@@ -409,7 +434,7 @@ export const TiptapEditor = forwardRef<HTMLDivElement, TiptapEditorProps>(functi
       event.preventDefault();
       return;
     }
-    if (!commands.handleImageFiles(event.dataTransfer.files)) return;
+    if (!commands.handleImageFiles(event.dataTransfer.files, {left: event.clientX, top: event.clientY})) return;
     event.preventDefault();
   };
 
@@ -465,13 +490,13 @@ export const TiptapEditor = forwardRef<HTMLDivElement, TiptapEditorProps>(functi
     />
   );
 
-  const renderToolbar = (documentControls?: ReactNode) => (
+  const renderToolbar = (documentControls?: ReactNode, documentNotice?: ReactNode) => (
     <div
       className="tiptap-editor-toolbar-frame"
       role="toolbar"
       aria-label={t('toolbar.ariaLabel')}
     >
-      <div className={toolbarCn}>
+      <ScrollableToolbar>
         {historyControls}
         <ToolbarSeparator />
         {documentControls ? (
@@ -489,7 +514,7 @@ export const TiptapEditor = forwardRef<HTMLDivElement, TiptapEditorProps>(functi
             label={t('blocks.heading')}
             icon={<HeadingIcon aria-hidden="true" />}
             active={editorState.headingLevel !== null}
-            disabled={isDisabled}
+            disabled={isDisabled || !headingLevels.length}
             items={headingItems}
             portalContainer={portalContainer}
             onOpen={commands.rememberSelection}
@@ -630,7 +655,8 @@ export const TiptapEditor = forwardRef<HTMLDivElement, TiptapEditorProps>(functi
         </div>
         <ToolbarSeparator />
         {insertControls}
-      </div>
+      </ScrollableToolbar>
+      {documentNotice}
       {themeToggle}
     </div>
   );
@@ -655,9 +681,14 @@ export const TiptapEditor = forwardRef<HTMLDivElement, TiptapEditorProps>(functi
           editor={editor}
           hidden={viewOnly}
           showControls={Boolean(documentToolbar)}
+          saveShortcut={saveShortcut}
+          saveBlocked={saveBlocked}
+          saveSnapshots={saveSnapshots}
+          isSaveBlocked={commands.isSaveBlocked}
           documentKey={documentKey}
           documentName={documentName}
-          disabled={!editorCanEdit || !documentToolbar}
+          disabled={!editorEditable || !documentToolbar}
+          contentUnavailable={contentUnavailable}
           openContent={commands.openDocumentContent}
           onSave={onSave}
           onSaveAs={onSaveAs}
@@ -667,16 +698,9 @@ export const TiptapEditor = forwardRef<HTMLDivElement, TiptapEditorProps>(functi
         </DocumentToolbar>
       ) : !viewOnly && renderToolbar()}
 
-      <ImageUploadStatusList
-        items={imageUploads}
-        labels={imageUploadLabels}
-        onCancel={commands.cancelImageUpload}
-        onDismiss={commands.dismissImageUpload}
-      />
-      {uploadError ? <p className={uploadErrorCn}>{uploadError}</p> : null}
-      {markdownContentError || documentDrop.error ? (
+      {errorMessage ? (
         <p className={uploadErrorCn} role="alert">
-          {t(documentDrop.error ? 'document.' + documentDrop.error : 'markdown.invalidContent')}
+          {t(errorMessage, {max: MAX_DOCUMENT_DROP_SIZE / 1024 ** 2})}
         </p>
       ) : null}
 
@@ -698,16 +722,22 @@ export const TiptapEditor = forwardRef<HTMLDivElement, TiptapEditorProps>(functi
               contentClassName,
               editorContentClassName,
             )}
-            style={{...contentStyle, ...editorContentStyle}}
+            style={{...placeholderStyle, ...contentStyle, ...editorContentStyle}}
             {...resolvedEditorContentProps}
             data-tiptap-editable={editorCanEdit ? 'true' : 'false'}
           />
         </EditorEditabilityContext.Provider>
-        {!editorState.isLoading && editorState.isEmpty ? (
-          <div className={placeholderCn}>{resolvedPlaceholder}</div>
-        ) : null}
       </div>
 
+      {imageUploads.length > 0 && (
+        <ImageUploadStatusList
+          items={imageUploads}
+          labels={imageUploadLabels}
+          onCancel={commands.cancelImageUpload}
+          onRetry={editorCanEdit ? commands.retryImageUpload : undefined}
+          onDismiss={commands.dismissImageUpload}
+        />
+      )}
       <input
         ref={fileInputRef}
         className={fileInputCn}
@@ -764,15 +794,12 @@ function renderToolButton({key, ...button}: ToolbarButtonItem) {
 
 const rootCn = 'tiptap-editor-root';
 
-const toolbarCn = 'tiptap-editor-toolbar';
-
 const toolbarGroupCn = 'tiptap-editor-toolbar-group';
 
 const uploadErrorCn = 'tiptap-editor-upload-error';
 
 const contentBoxCn = 'tiptap-editor-content-box';
 
-const placeholderCn = 'tiptap-editor-placeholder';
 
 const fileInputCn = 'tiptap-editor-file-input';
 

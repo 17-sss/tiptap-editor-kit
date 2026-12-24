@@ -1,22 +1,19 @@
 import {useEffect, type ReactNode} from 'react';
-import type {Editor, JSONContent} from '@tiptap/core';
 
-import {getDocumentFileAccept, type TiptapDocumentFormat} from '../documentFiles';
+import {getDocumentFileAccept, MAX_DOCUMENT_FILE_SIZE, type TiptapDocumentFormat} from '../documentFiles';
+import {ClearIcon} from '../icons';
 import {DocumentOpenIcon, DocumentSaveAsIcon, DocumentSaveIcon} from '../icons/DocumentFileIcons';
 import {useTiptapTranslation} from '../labels';
-import type {TiptapEditorProps} from '../types';
 import {EditorDialog} from './EditorDialog';
 import {ToolbarButton} from './ToolbarButton';
-import {useDocumentActions} from './useDocumentActions';
+import {useDocumentActions, type DocumentActionsOptions} from './useDocumentActions';
 
-interface DocumentToolbarProps extends Pick<TiptapEditorProps, 'documentKey' | 'documentName' | 'onSave' | 'onSaveAs'> {
-  editor: Editor;
+interface DocumentToolbarProps extends Omit<DocumentActionsOptions, 'untitled'> {
   hidden: boolean;
   showControls: boolean;
-  disabled: boolean;
-  openContent: (content: JSONContent) => boolean;
+  saveShortcut: boolean;
   portalContainer: HTMLElement | null;
-  children: (controls?: ReactNode) => ReactNode;
+  children: (controls?: ReactNode, notice?: ReactNode) => ReactNode;
 }
 
 export function DocumentToolbar({portalContainer, children, hidden, showControls, ...options}: DocumentToolbarProps) {
@@ -24,20 +21,22 @@ export function DocumentToolbar({portalContainer, children, hidden, showControls
   const actions = useDocumentActions({...options, untitled: labels.untitled});
   const markdownEnabled = Boolean(options.editor.markdown);
   const disabled = options.disabled || actions.busy;
+  const saveDisabled = disabled || options.saveBlocked || options.contentUnavailable;
   const error = actions.notice === 'openFailed' || actions.notice === 'saveFailed' || actions.notice === 'unsupported' || actions.notice === 'oversized';
-  const restoreFocus = () => options.editor.commands.focus();
 
   useEffect(() => {
-    if (disabled) return;
+    if (options.disabled || !options.saveShortcut) return;
     const dom = options.editor.view.dom;
     const handleSaveShortcut = (event: KeyboardEvent) => {
       if (event.defaultPrevented || event.altKey || !(event.ctrlKey || event.metaKey) || event.key.toLowerCase() !== 's') return;
       event.preventDefault();
-      actions.requestSave(event.shiftKey);
+      event.stopPropagation();
+      if (!event.repeat && !event.isComposing) actions.requestSave(event.shiftKey);
     };
-    dom.addEventListener('keydown', handleSaveShortcut);
-    return () => dom.removeEventListener('keydown', handleSaveShortcut);
-  }, [actions, disabled, options.editor]);
+    // Resolve Save as before the editor's Mod-Shift-s mark shortcut.
+    dom.addEventListener('keydown', handleSaveShortcut, true);
+    return () => dom.removeEventListener('keydown', handleSaveShortcut, true);
+  }, [actions, options.disabled, options.saveShortcut, options.editor]);
 
   if (hidden) return null;
   if (!showControls) return children();
@@ -59,28 +58,38 @@ export function DocumentToolbar({portalContainer, children, hidden, showControls
       {children(
         <div className="tiptap-editor-toolbar-group tiptap-editor-document-controls" role="group" aria-label={labels.label} aria-busy={actions.busy}>
           <ToolbarButton label={labels.open} icon={<DocumentOpenIcon aria-hidden="true" />} disabled={disabled} onClick={actions.open} />
-          <ToolbarButton label={labels.save} icon={<DocumentSaveIcon aria-hidden="true" />} disabled={disabled} onClick={() => actions.requestSave(false)} />
+          <ToolbarButton label={labels.save} icon={<DocumentSaveIcon aria-hidden="true" />} disabled={saveDisabled} onClick={() => actions.requestSave(false)} />
           <ToolbarButton
             label={labels.saveAs}
             icon={<DocumentSaveAsIcon aria-hidden="true" />}
-            disabled={disabled}
+            disabled={saveDisabled}
             onClick={() => actions.requestSave(true)}
           />
           <div className="tiptap-editor-document-name">
             <span title={actions.name}>{actions.name}</span>
-            {actions.dirty ? <span className="tiptap-editor-document-dirty" role="img" aria-label={labels.unsaved} title={labels.unsaved} /> : null}
+            {actions.dirty || options.saveBlocked ? <span className="tiptap-editor-document-dirty" role="img" aria-label={labels.unsaved} title={labels.unsaved} /> : null}
           </div>
         </div>,
+        actions.notice && (
+          <div className="tiptap-editor-document-notice" role={error ? 'alert' : 'status'}>
+            {t('document.' + actions.notice, {max: MAX_DOCUMENT_FILE_SIZE / 1024 ** 2})}
+            <ToolbarButton
+              icon={<ClearIcon aria-hidden="true" />}
+              label={t('document.dismiss')}
+              onClick={(event) => {
+                if (event.currentTarget.matches(':focus')) options.editor.view.dom.focus({preventScroll: true});
+                actions.dismissNotice();
+              }}
+            />
+          </div>
+        ),
       )}
-      {actions.notice ? (
-        <div className="tiptap-editor-document-notice" role={error ? 'alert' : 'status'}>{t('document.' + actions.notice)}</div>
-      ) : null}
       <EditorDialog
         title={labels.discardTitle}
         description={labels.discardDescription}
         open={Boolean(actions.opening) && !options.disabled}
         onClose={actions.cancelOpen}
-        restoreFocus={restoreFocus}
+        editor={options.editor}
         portalContainer={portalContainer}
       >
         <div className="tiptap-editor-dialog-form">
@@ -94,7 +103,7 @@ export function DocumentToolbar({portalContainer, children, hidden, showControls
         title={actions.saveForm?.saveAs ? labels.saveAs : labels.save}
         open={Boolean(actions.saveForm) && !options.disabled}
         onClose={() => actions.setSaveForm(undefined)}
-        restoreFocus={restoreFocus}
+        editor={options.editor}
         portalContainer={portalContainer}
         mobilePresentation="sheet"
       >

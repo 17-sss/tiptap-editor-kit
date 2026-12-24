@@ -15,7 +15,7 @@ export const TIPTAP_MAX_IMAGE_FILE_SIZE = 5 * 1024 * 1024;
 export const TIPTAP_ACCEPTED_IMAGE_TYPE = 'image/*';
 export const TIPTAP_EDITOR_THEME_COOKIE_KEY = 'tiptap-editor-theme';
 
-export const TIPTAP_HEADING_LEVELS: TiptapHeadingLevel[] = [1, 2, 3, 4];
+export const TIPTAP_HEADING_LEVELS: TiptapHeadingLevel[] = [1, 2, 3, 4, 5, 6];
 export const TIPTAP_TEXT_ALIGNS: TiptapTextAlign[] = ['left', 'center', 'right', 'justify'];
 export const TIPTAP_CUSTOM_BLOCK_TYPES: TiptapCustomBlockType[] = ['callout'];
 export const DEFAULT_TIPTAP_CALLOUT_BORDER_WIDTH: TiptapCalloutBorderWidth = '1px';

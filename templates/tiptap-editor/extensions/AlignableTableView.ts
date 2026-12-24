@@ -1,6 +1,6 @@
 import type {Node as ProseMirrorNode} from '@tiptap/pm/model';
 import {TableView} from '@tiptap/pm/tables';
-import type {EditorView} from '@tiptap/pm/view';
+import type {EditorView, ViewMutationRecord} from '@tiptap/pm/view';
 
 const objectTextAligns = ['left', 'center', 'right', 'justify'] as const;
 type ObjectTextAlign = (typeof objectTextAligns)[number];
@@ -27,8 +27,16 @@ export class AlignableTableView extends TableView {
     return didUpdate;
   }
 
+  ignoreMutation(record: ViewMutationRecord) {
+    if (record.type === 'attributes' && record.target === this.dom &&
+        ['tabindex', 'role', 'aria-label'].includes(record.attributeName ?? '')) return true;
+    return super.ignoreMutation(record);
+  }
+
   private syncObjectAlignment(node: ProseMirrorNode) {
     this.dom.dataset.node = 'table';
+    // TableView sets a width when every column has an explicit size.
+    this.table.style.maxWidth = this.table.style.width ? 'none' : '';
 
     const textAlign = getObjectTextAlign(node);
     if (!textAlign) {

@@ -44,7 +44,7 @@ The preview shows the light theme with `documentToolbar`, compact `density`, and
 | Rich content | Syntax highlighting, Mermaid diagrams, and editable KaTeX formulas |
 | Presentation | Light and dark themes, Korean and English labels, scoped CSS, and read-only modes |
 
-The toolbar keeps the same single-row layout at every width. Scroll it horizontally when tools do not fit.
+The heading menu shows the current level and supports H1 through H6. When the toolbar overflows its container, use the left and right buttons or scroll horizontally. Moving the toolbar keeps the text selected.
 
 ## Integration guides
 

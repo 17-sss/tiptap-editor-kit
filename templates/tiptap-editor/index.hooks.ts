@@ -1,9 +1,8 @@
 import {useCallback, useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore} from 'react';
 
-import type {EditorEvents, JSONContent} from '@tiptap/core';
+import {getHTMLFromFragment, mergeAttributes, type EditorEvents, type JSONContent} from '@tiptap/core';
 import {Highlight} from '@tiptap/extension-highlight';
 import {HorizontalRule} from '@tiptap/extension-horizontal-rule';
-import {TaskItem, TaskList} from '@tiptap/extension-list';
 import {Subscript} from '@tiptap/extension-subscript';
 import {Superscript} from '@tiptap/extension-superscript';
 import {Table, TableKit} from '@tiptap/extension-table';
@@ -12,27 +11,30 @@ import {Color, TextStyle} from '@tiptap/extension-text-style';
 import {Typography} from '@tiptap/extension-typography';
 import {Selection} from '@tiptap/extensions';
 import {history} from '@tiptap/pm/history';
+import type {Node as ProseMirrorNode} from '@tiptap/pm/model';
 import {NodeSelection} from '@tiptap/pm/state';
-import {CellSelection} from '@tiptap/pm/tables';
+import {CellSelection, columnResizing, columnResizingPluginKey} from '@tiptap/pm/tables';
 import {liftTarget} from '@tiptap/pm/transform';
 import {useEditor, useEditorState, type Editor} from '@tiptap/react';
 
-import {emptyTiptapEditorState, TIPTAP_UPLOAD_LIMIT} from './constants';
+import {createChangePayload} from './changePayload';
+import {emptyTiptapEditorState} from './constants';
+import {isSavedHtmlDocument, parseDocumentFile} from './documentFiles';
 import {ActiveTableDecoration} from './extensions/ActiveTableDecoration';
 import {AlignableImage, InlineImage} from './extensions/AlignableImage';
 import {AlignableTableView} from './extensions/AlignableTableView';
 import {Callout, TIPTAP_CALLOUT_NODE_NAME} from './extensions/Callout';
 import {CodeBlockWithCopy} from './extensions/CodeBlockWithCopy';
 import {EditorLink} from './extensions/EditorLink';
-import {EditorMarkdown} from './extensions/EditorMarkdown';
+import {EditorMarkdown, isCurrentMarkdown} from './extensions/EditorMarkdown';
 import {EditorBlockMath, EditorInlineMath} from './extensions/EditorMath';
 import {EditorStarterKit} from './extensions/EditorStarterKit';
+import {documentForExport, EditorTrailingNode, hasContentChange} from './extensions/EditorTrailingNode';
+import {MarkdownTaskItem, MarkdownTaskList} from './extensions/MarkdownLists';
 import {PasteMarkdown} from './extensions/PasteMarkdown';
 import {
   canUseLinkHref,
   deriveTiptapEditorState,
-  fileToDataUrl,
-  getImageUploadValidationError,
   getStoredTiptapEditorTheme,
   getSystemEditorTheme,
   isSafeHref,
@@ -42,8 +44,11 @@ import {
   toTiptapCodeBlockLanguage,
 } from './functions';
 import {tiptapEditorLowlight} from './lowlight';
-import {parseMarkdownDocument} from './markdown';
+import {applySelectedBlock} from './selectedBlock';
+import {useImageUploads, type ImageUploadOptions} from './useImageUploads';
 import type {
+  DocumentSaveSnapshot,
+  DocumentSaveSnapshots,
   TiptapCalloutBorderWidth,
   TiptapCodeBlockLanguage,
   TiptapCustomBlockType,
@@ -52,7 +57,6 @@ import type {
   TiptapEditorState,
   TiptapEditorTheme,
   TiptapHeadingLevel,
-  TiptapImageUploadItem,
   TiptapListType,
   TiptapMarkType,
   TiptapTableAction,
@@ -64,14 +68,6 @@ type TiptapSelectionRange = {from: number; to: number} & (
   | {type: 'cell'; anchorCell: number; headCell: number}
   | {type: 'text'}
 );
-
-interface TiptapEditorErrorMessages {
-  imageUploadMaxCount: string;
-  imageFileOnly: string;
-  imageMaxFileSize: string;
-  imageReadFailed: string;
-  imageUploadFailed: string;
-}
 
 function getCurrentSelectionRange(editor: Editor): TiptapSelectionRange {
   const {selection} = editor.state;
@@ -143,13 +139,30 @@ function liftActiveNode(editor: Editor, nodeName: string) {
   return true;
 }
 
-function getContentSyncKey(content: TiptapEditorProps['content'], contentType: TiptapEditorContentType = 'html') {
-  const value = normalizeTiptapContent(content);
-  return JSON.stringify([typeof value === 'string' ? contentType : 'json', value]);
+type ExternalContent =
+  | {type: TiptapEditorContentType; source: string}
+  | {type: 'json'; doc: ProseMirrorNode};
+
+interface ContentError {
+  message: 'markdown.invalidContent' | 'document.invalidJSON' | 'document.openFailed';
+  unavailable: boolean;
 }
 
-function getEditorContentSyncKeys(editor: Editor) {
-  return new Set([getContentSyncKey(editor.getHTML()), getContentSyncKey(editor.getJSON())]);
+function parseJSONContent({schema}: Editor, source: JSONContent) {
+  try {
+    // A content prop can also supply a single block or an empty document.
+    let doc = schema.nodeFromJSON(Array.isArray(source) ? {type: 'doc', content: source} : source);
+    if (doc.type !== schema.topNodeType) {
+      const block = doc.isInline ? schema.nodes.paragraph.create(null, doc) : doc;
+      doc = schema.topNodeType.create(null, block);
+    } else if (!doc.childCount) {
+      doc = schema.topNodeType.create(null, schema.nodes.paragraph.create());
+    }
+    doc.check();
+    return doc;
+  } catch {
+    return null;
+  }
 }
 
 // React uses the server snapshot for hydration, but skips it for client-only mounts.
@@ -174,8 +187,10 @@ const tiptapEditorExtensions = [
     codeBlock: false,
     horizontalRule: false,
     link: false,
+    trailingNode: false,
   }),
 
+  EditorTrailingNode,
   CodeBlockWithCopy.configure({
     lowlight: tiptapEditorLowlight,
     defaultLanguage: 'plaintext',
@@ -194,12 +209,25 @@ const tiptapEditorExtensions = [
     },
   }),
 
-  TextStyle,
+  TextStyle.extend({
+    renderHTML({HTMLAttributes}) {
+      const attrs = mergeAttributes(this.options.HTMLAttributes, HTMLAttributes);
+      // DOMSerializer uses cssText, which turns the color picker's hex value into rgb().
+      // Keep the original color in both HTML and Markdown, including inline nested marks.
+      if (typeof document !== 'undefined' && Object.keys(attrs).length === 1 &&
+          typeof attrs.style === 'string' && /^color: [^;{}]+$/i.test(attrs.style)) {
+        const span = document.createElement('span');
+        span.setAttribute('style', attrs.style);
+        return span;
+      }
+      return ['span', attrs, 0];
+    },
+  }),
   Color.configure({types: [TextStyle.name]}),
   HorizontalRule,
   TextAlign.configure({types: ['heading', 'paragraph', 'image', 'table']}),
-  TaskList,
-  TaskItem.configure({nested: true}),
+  MarkdownTaskList,
+  MarkdownTaskItem.configure({nested: true}),
   Highlight.configure({multicolor: true}),
   AlignableImage.configure({
     allowBase64: true,
@@ -219,6 +247,21 @@ const tiptapEditorExtensions = [
 
   TableKit.configure({table: false}),
   Table.extend({
+    addProseMirrorPlugins() {
+      const plugins = this.parent?.() ?? [];
+      // Tiptap skips this plugin when the editor starts in preview. The plugin
+      // itself checks view.editable on each interaction, including after unlock.
+      if (!this.options.resizable || plugins.some((plugin) => plugin.spec.key === columnResizingPluginKey)) return plugins;
+      const {handleWidth, cellMinWidth, lastColumnResizable} = this.options;
+      return [
+        columnResizing({handleWidth, cellMinWidth, defaultCellMinWidth: cellMinWidth, lastColumnResizable, View: null}),
+        ...plugins,
+      ];
+    },
+    renderMarkdown(node, helpers, context) {
+      // The parent already separates blocks. Extra newlines add a paragraph between two tables.
+      return this.parent?.(node, helpers, context).trim() ?? '';
+    },
     markdownTokenizer: {
       ...Table.config.markdownTokenizer!,
       // Probing a paragraph without its first character can manufacture a table mid-line.
@@ -261,12 +304,7 @@ interface UseTiptapEditorProps extends Pick<
   | 'onChange'
   | 'onImageUpload'
 > {
-  errorMessages: TiptapEditorErrorMessages;
-}
-
-interface QueuedImageUpload {
-  id: string;
-  file: File;
+  imageUploads: ImageUploadOptions;
 }
 
 export function useTiptapEditor({
@@ -282,22 +320,16 @@ export function useTiptapEditor({
   themeOptions,
   onChange,
   onImageUpload,
-  errorMessages,
+  imageUploads,
 }: UseTiptapEditorProps) {
-  const fileInputRef = useRef<HTMLInputElement>(null);
-  const isMarkdownContent = contentType === 'markdown' && typeof content === 'string';
+  const parseAsDocument = typeof content === 'string' && (contentType === 'markdown' || isSavedHtmlDocument(content));
   const lastSelectionRef = useRef<TiptapSelectionRange | null>(null);
-  const lastExternalContentKeyRef = useRef(isMarkdownContent ? null : getContentSyncKey(content, contentType));
+  const lastExternalContent = useRef<ExternalContent | null>(
+    parseAsDocument || typeof content === 'object' ? null : {type: contentType, source: content ?? ''},
+  );
   const lastDocumentKeyRef = useRef(documentKey);
+  const saveSnapshots = useRef<DocumentSaveSnapshots>({});
   const onChangeRef = useRef(onChange);
-  const imageUploadIdRef = useRef(0);
-  const imageUploadQueueRef = useRef<QueuedImageUpload[]>([]);
-  const imageUploadRunRef = useRef<symbol | null>(null);
-  const imageUploadControllersRef = useRef(new Map<string, AbortController>());
-  const imageUploadDismissTimersRef = useRef(new Map<string, ReturnType<typeof setTimeout>>());
-  const cancelledImageUploadIdsRef = useRef(new Set<string>());
-  const imageUploadMountedRef = useRef(true);
-
   onChangeRef.current = onChange;
 
   const internalEditor = useEditor({
@@ -309,7 +341,16 @@ export function useTiptapEditor({
     autofocus,
     editable,
     extensions: tiptapEditorExtensions,
-    content: isMarkdownContent ? '' : normalizeTiptapContent(content),
+    content: parseAsDocument ? '' : normalizeTiptapContent(content),
+    onBeforeCreate({editor}) {
+      // Validate initial JSON before the view renders it. Keep Tiptap's
+      // initial selection and autofocus behavior for valid documents.
+      if (!content || typeof content === 'string') return;
+      const doc = parseJSONContent(editor, content);
+      if (!doc || content.type !== 'doc' || !content.content?.length) {
+        editor.setOptions({content: doc?.toJSON() ?? ''});
+      }
+    },
     editorProps: tiptapEditorProps,
   });
 
@@ -322,9 +363,10 @@ export function useTiptapEditor({
   });
 
   const [linkInputValue, setLinkInputValue] = useState('');
-  const [imageUploads, setImageUploads] = useState<TiptapImageUploadItem[]>([]);
-  const [uploadError, setUploadError] = useState('');
-  const [markdownContentError, setMarkdownContentError] = useState(false);
+  const uploads = useImageUploads(editor, {...imageUploads, documentKey, onImageUpload});
+  const resetImageUploads = uploads.reset;
+  const [contentError, setContentError] = useState<ContentError>();
+  const contentUnavailable = !externalEditor && !!contentError?.unavailable;
   const [portalContainer, setPortalContainer] = useState<HTMLDivElement | null>(null);
   const [linkSelection, setLinkSelection] = useState<TiptapSelectionRange | null>(null);
   const preference = themeOptions?.value ?? legacyTheme;
@@ -360,10 +402,6 @@ export function useTiptapEditor({
     && (themeOptions?.value === undefined || (theme !== undefined && Boolean(onThemeChange)));
   const resolvedEditorState = editorState ?? emptyTiptapEditorState;
   const canOpenLink = canUseLinkHref(editor, linkInputValue);
-  const uploading = imageUploads.some(
-    (item) => item.status === 'pending' || item.status === 'uploading',
-  );
-
   const runCommand = useCallback(
     (command: (editor: Editor) => void) => {
       if (!editor || !editor.isEditable) return;
@@ -424,13 +462,13 @@ export function useTiptapEditor({
 
   const toggleBlockquote = useCallback(() => {
     runCommand((editor) =>
-      restoreEditorSelection(editor, lastSelectionRef.current).toggleBlockquote().run(),
+      restoreEditorSelection(editor, lastSelectionRef.current).command(applySelectedBlock('blockquote')).run(),
     );
   }, [runCommand]);
 
   const toggleCodeBlock = useCallback(() => {
     runCommand((editor) =>
-      restoreEditorSelection(editor, lastSelectionRef.current).toggleCodeBlock().run(),
+      restoreEditorSelection(editor, lastSelectionRef.current).command(applySelectedBlock('codeBlock')).run(),
     );
   }, [runCommand]);
 
@@ -446,7 +484,7 @@ export function useTiptapEditor({
           return;
         }
 
-        command.setCodeBlock(attributes).run();
+        command.command(applySelectedBlock('codeBlock', attributes)).run();
       });
     },
     [runCommand],
@@ -459,66 +497,16 @@ export function useTiptapEditor({
   }, [runCommand]);
 
   const toggleCustomBlock = useCallback(
-    (type: TiptapCustomBlockType) => {
-      runCommand((editor) => {
-        const command = restoreEditorSelection(editor, lastSelectionRef.current);
-
-        if (editor.isActive(type)) {
-          command.lift(type).run();
-          return;
-        }
-
-        command.wrapIn(type).run();
-      });
-    },
+    (type: TiptapCustomBlockType) => runCommand((editor) =>
+      restoreEditorSelection(editor, lastSelectionRef.current).command(applySelectedBlock(type)).run(),
+    ),
     [runCommand],
   );
 
-  const setCalloutBorderColor = useCallback(
-    (borderColor: string) => {
-      runCommand((editor) => {
-        const command = restoreEditorSelection(editor, lastSelectionRef.current);
-
-        if (editor.isActive('callout')) {
-          command.updateAttributes('callout', {borderColor}).run();
-          return;
-        }
-
-        command.wrapIn('callout', {borderColor}).run();
-      });
-    },
-    [runCommand],
-  );
-
-  const setCalloutBorderWidth = useCallback(
-    (borderWidth: TiptapCalloutBorderWidth) => {
-      runCommand((editor) => {
-        const command = restoreEditorSelection(editor, lastSelectionRef.current);
-
-        if (editor.isActive('callout')) {
-          command.updateAttributes('callout', {borderWidth}).run();
-          return;
-        }
-
-        command.wrapIn('callout', {borderWidth}).run();
-      });
-    },
-    [runCommand],
-  );
-
-  const setCalloutBackgroundColor = useCallback(
-    (backgroundColor: string) => {
-      runCommand((editor) => {
-        const command = restoreEditorSelection(editor, lastSelectionRef.current);
-
-        if (editor.isActive('callout')) {
-          command.updateAttributes('callout', {backgroundColor}).run();
-          return;
-        }
-
-        command.wrapIn('callout', {backgroundColor}).run();
-      });
-    },
+  const applyCalloutStyle = useCallback(
+    (attributes: Record<string, string>) => runCommand((editor) =>
+      restoreEditorSelection(editor, lastSelectionRef.current).command(applySelectedBlock('callout', attributes)).run(),
+    ),
     [runCommand],
   );
 
@@ -725,181 +713,6 @@ export function useTiptapEditor({
     setTheme(resolvedTheme === 'dark' ? 'light' : 'dark');
   }, [resolvedTheme, setTheme]);
 
-  const openImagePicker = useCallback(() => {
-    fileInputRef.current?.click();
-  }, []);
-
-  const updateImageUpload = useCallback(
-    (id: string, update: Partial<TiptapImageUploadItem>) => {
-      if (!imageUploadMountedRef.current) return;
-      setImageUploads((items) =>
-        items.map((item) => (item.id === id ? {...item, ...update, id: item.id} : item)),
-      );
-    },
-    [],
-  );
-
-  const dismissImageUpload = useCallback((id: string) => {
-    const timer = imageUploadDismissTimersRef.current.get(id);
-    if (timer) clearTimeout(timer);
-    imageUploadDismissTimersRef.current.delete(id);
-    if (!imageUploadMountedRef.current) return;
-    setImageUploads((items) => items.filter((item) => item.id !== id));
-  }, []);
-
-  const cancelImageUpload = useCallback(
-    (id: string) => {
-      cancelledImageUploadIdsRef.current.add(id);
-      imageUploadQueueRef.current = imageUploadQueueRef.current.filter((item) => item.id !== id);
-      const abortController = imageUploadControllersRef.current.get(id);
-      abortController?.abort();
-      if (!abortController) cancelledImageUploadIdsRef.current.delete(id);
-      dismissImageUpload(id);
-    },
-    [dismissImageUpload],
-  );
-
-  const processImageUploadQueue = useCallback(async () => {
-    if (imageUploadRunRef.current || !editor || editor.isDestroyed || !editor.isEditable) return;
-    const run = Symbol();
-    imageUploadRunRef.current = run;
-
-    while (imageUploadRunRef.current === run && imageUploadQueueRef.current.length > 0) {
-      const queuedUpload = imageUploadQueueRef.current.shift();
-      if (!queuedUpload) continue;
-
-      const {id, file} = queuedUpload;
-      if (cancelledImageUploadIdsRef.current.has(id)) {
-        cancelledImageUploadIdsRef.current.delete(id);
-        continue;
-      }
-      if (editor.isDestroyed || !editor.isEditable) {
-        dismissImageUpload(id);
-        continue;
-      }
-
-      const abortController = new AbortController();
-      imageUploadControllersRef.current.set(id, abortController);
-      updateImageUpload(id, {status: 'uploading', progress: 0, error: undefined});
-
-      try {
-        const reportUploadProgress = ({progress}: {progress: number}) => {
-          if (abortController.signal.aborted || !Number.isFinite(progress)) return;
-          updateImageUpload(id, {
-            progress: Math.min(100, Math.max(0, Math.round(progress))),
-          });
-        };
-        const src = onImageUpload
-          ? await onImageUpload(file, reportUploadProgress, abortController.signal)
-          : await fileToDataUrl(file, errorMessages.imageReadFailed);
-
-        if (
-          abortController.signal.aborted ||
-          cancelledImageUploadIdsRef.current.has(id) ||
-          editor.isDestroyed ||
-          !editor.isEditable
-        ) {
-          dismissImageUpload(id);
-          continue;
-        }
-
-        updateImageUpload(id, {status: 'success', progress: 100});
-        if (src) editor.chain().focus().setImage({src, alt: file.name}).run();
-
-        const dismissTimer = setTimeout(() => dismissImageUpload(id), 1600);
-        imageUploadDismissTimersRef.current.set(id, dismissTimer);
-      } catch (error) {
-        if (abortController.signal.aborted || cancelledImageUploadIdsRef.current.has(id)) {
-          dismissImageUpload(id);
-        } else {
-          updateImageUpload(id, {
-            status: 'error',
-            error: error instanceof Error ? error.message : errorMessages.imageUploadFailed,
-          });
-        }
-      } finally {
-        imageUploadControllersRef.current.delete(id);
-        cancelledImageUploadIdsRef.current.delete(id);
-      }
-    }
-
-    if (imageUploadRunRef.current === run) imageUploadRunRef.current = null;
-  }, [
-    dismissImageUpload,
-    editor,
-    errorMessages.imageReadFailed,
-    errorMessages.imageUploadFailed,
-    onImageUpload,
-    updateImageUpload,
-  ]);
-
-  const uploadImages = useCallback(
-    (files: FileList | File[]) => {
-      if (!editor || !editor.isEditable) return;
-      const selectedFiles = Array.from(files);
-      if (selectedFiles.length === 0) return;
-      if (selectedFiles.length > TIPTAP_UPLOAD_LIMIT) {
-        setUploadError(errorMessages.imageUploadMaxCount);
-        return;
-      }
-
-      const validationError = selectedFiles
-        .map((file) =>
-          getImageUploadValidationError(file, {
-            invalidType: errorMessages.imageFileOnly,
-            maxSize: errorMessages.imageMaxFileSize,
-          }),
-        )
-        .find(Boolean);
-      if (validationError) {
-        setUploadError(validationError);
-        return;
-      }
-
-      setUploadError('');
-      const queuedUploads = selectedFiles.map((file) => {
-        imageUploadIdRef.current += 1;
-        return {id: `image-upload-${imageUploadIdRef.current}`, file};
-      });
-      imageUploadQueueRef.current.push(...queuedUploads);
-      setImageUploads((items) => [
-        ...items,
-        ...queuedUploads.map(({id, file}) => ({
-          id,
-          fileName: file.name,
-          progress: 0,
-          status: 'pending' as const,
-        })),
-      ]);
-      void processImageUploadQueue();
-    },
-    [
-      editor,
-      errorMessages.imageFileOnly,
-      errorMessages.imageMaxFileSize,
-      errorMessages.imageUploadMaxCount,
-      processImageUploadQueue,
-    ],
-  );
-
-  const handleImageFiles = useCallback(
-    (files: FileList | File[] | null) => {
-      const selectedFiles = Array.from(files ?? []);
-      if (selectedFiles.length === 0) return false;
-      void uploadImages(selectedFiles);
-      return true;
-    },
-    [uploadImages],
-  );
-
-  const handleImageInputChange = useCallback(
-    (event: React.ChangeEvent<HTMLInputElement>) => {
-      handleImageFiles(event.currentTarget.files);
-      event.currentTarget.value = '';
-    },
-    [handleImageFiles],
-  );
-
   useEffect(
     function watchEditorSelection() {
       if (!editor) return;
@@ -929,11 +742,10 @@ export function useTiptapEditor({
       let frame: number | null = null;
       let pendingDoc: Editor['state']['doc'] | null = null;
 
-      const emitChange = () =>
-        onChangeRef.current?.({editor, html: editor.getHTML(), json: editor.getJSON()});
+      const emitChange = () => onChangeRef.current?.(createChangePayload(editor));
 
-      const handleUpdate = ({transaction, appendedTransactions}: EditorEvents['update']) => {
-        if (!transaction.docChanged && !appendedTransactions.some((tr) => tr.docChanged)) return;
+      const handleUpdate = (event: EditorEvents['update']) => {
+        if (!hasContentChange(event)) return;
         if (composing || frame !== null) {
           pendingDoc = editor.state.doc;
           return;
@@ -973,54 +785,43 @@ export function useTiptapEditor({
     [editor],
   );
 
-  const resetImageUploads = useCallback(() => {
-    imageUploadRunRef.current = null;
-    imageUploadQueueRef.current = [];
-    imageUploadControllersRef.current.forEach((controller) => controller.abort());
-    imageUploadControllersRef.current.clear();
-    imageUploadDismissTimersRef.current.forEach((timer) => clearTimeout(timer));
-    imageUploadDismissTimersRef.current.clear();
-    cancelledImageUploadIdsRef.current.clear();
-    if (imageUploadMountedRef.current) {
-      setImageUploads([]);
-      setUploadError('');
-    }
-  }, []);
-
-  const replaceDocumentContent = useCallback((target: Editor, nextContent: string | JSONContent, emitUpdate: boolean) => {
+  const replaceDocumentContent = useCallback((target: Editor, nextContent: string | JSONContent | ProseMirrorNode, emitUpdate: boolean) => {
+    saveSnapshots.current = {};
     resetImageUploads();
     lastSelectionRef.current = null;
     setLinkSelection(null);
     setLinkInputValue('');
     resetEditorHistory(target);
-    return target.chain().setMeta('addToHistory', false).setContent(nextContent, {emitUpdate}).run();
+    return target.chain()
+      .setMeta('addToHistory', false)
+      .setMeta(columnResizingPluginKey, {setHandle: -1})
+      .setContent(nextContent, {emitUpdate})
+      .run();
   }, [resetImageUploads]);
 
   const openDocumentContent = useCallback((nextContent: JSONContent) => {
-    if (!editor?.isEditable || editor.isDestroyed) return false;
-    setMarkdownContentError(false);
-    return replaceDocumentContent(editor, nextContent, true);
-  }, [editor, replaceDocumentContent]);
+    if (!editor || editor.isDestroyed || !editable || (!editor.isEditable && !contentUnavailable)) return false;
+    if (!replaceDocumentContent(editor, nextContent, true)) return false;
+    // A file can be the first valid document after an initial load error.
+    lastExternalContent.current ??= {type: 'json', doc: documentForExport(editor.state.doc)};
+    setContentError(undefined);
+    return true;
+  }, [editor, editable, contentUnavailable, replaceDocumentContent]);
 
-  useEffect(function manageImageUploadLifecycle() {
-    imageUploadMountedRef.current = true;
-
+  useLayoutEffect(() => {
+    if (!editor || editor.isDestroyed) return;
+    editor.setEditable(editable && !contentUnavailable);
+    if (!editable || contentUnavailable) return;
+    // The plugin listens on window until mouseup. End any drag before the
+    // editor becomes read-only, is replaced, or loses its DOM on unmount.
     return () => {
-      imageUploadMountedRef.current = false;
-      resetImageUploads();
-    };
-  }, [resetImageUploads]);
-
-  useEffect(
-    function syncEditable() {
-      editor?.setEditable(editable);
-      if (!editable) {
-        for (const {id} of imageUploadQueueRef.current) cancelImageUpload(id);
-        for (const id of imageUploadControllersRef.current.keys()) cancelImageUpload(id);
+      if (editor.isDestroyed) return;
+      const resize = columnResizingPluginKey.getState(editor.state);
+      if (resize && (resize.activeHandle >= 0 || resize.dragging)) {
+        editor.commands.setMeta(columnResizingPluginKey, {setHandle: -1});
       }
-    },
-    [cancelImageUpload, editable, editor],
-  );
+    };
+  }, [editable, editor, contentUnavailable]);
 
   useEffect(
     function syncControlledTheme() {
@@ -1035,46 +836,100 @@ export function useTiptapEditor({
 
       const documentChanged = lastDocumentKeyRef.current !== documentKey;
       lastDocumentKeyRef.current = documentKey;
-      const nextContentKey = getContentSyncKey(content, contentType);
-      if (!documentChanged && (content === undefined || lastExternalContentKeyRef.current === nextContentKey)) return;
+      if (!documentChanged && content === undefined) return;
 
-      lastExternalContentKeyRef.current = nextContentKey;
-      let nextContent = normalizeTiptapContent(content);
-      if (isMarkdownContent && typeof nextContent === 'string') {
-        try {
-          nextContent = parseMarkdownDocument(internalEditor, nextContent);
-        } catch {
-          setMarkdownContentError(true);
+      const previous = documentChanged ? null : lastExternalContent.current;
+      const {doc, schema} = internalEditor.state;
+      const source = normalizeTiptapContent(content);
+      let nextContent: string | ProseMirrorNode;
+
+      const consumeSave = (matches: (snapshot: DocumentSaveSnapshot) => boolean) => {
+        if (documentChanged) return false;
+        const snapshots = saveSnapshots.current;
+        for (const key of ['pending', 'completed', 'previous'] as const) {
+          const snapshot = snapshots[key];
+          if (snapshot && matches(snapshot)) {
+            delete snapshots[key];
+            return true;
+          }
+        }
+        return false;
+      };
+
+      const rejectContent = (message: ContentError['message']) => {
+        // Preserve a current draft, but never expose it under a different key.
+        if (documentChanged) {
+          lastExternalContent.current = null;
+          replaceDocumentContent(internalEditor, '', false);
+        }
+        setContentError({message, unavailable: !previous});
+      };
+
+      setContentError(undefined);
+      if (typeof source === 'string') {
+        if (previous?.type === contentType && previous.source === source) return;
+        const currentMarkdown = contentType === 'markdown' && !documentChanged && isCurrentMarkdown(internalEditor, source);
+        if (consumeSave((saved) => saved[contentType] === source) || currentMarkdown) {
+          lastExternalContent.current = {type: contentType, source};
           return;
         }
+        nextContent = source;
+        if (parseAsDocument) {
+          try {
+            // Tiptap strips whitespace-only text nodes between syntax spans
+            // when a saved HTML document is passed directly to setContent.
+            nextContent = schema.nodeFromJSON(parseDocumentFile(internalEditor, contentType, source));
+          } catch {
+            return rejectContent(contentType === 'markdown' ? 'markdown.invalidContent' : 'document.openFailed');
+          }
+        }
+        lastExternalContent.current = {type: contentType, source};
+      } else {
+        const parsed = parseJSONContent(internalEditor, source);
+        if (!parsed) return rejectContent('document.invalidJSON');
+        // JSON key order and omitted schema defaults are not document changes.
+        nextContent = parsed;
+        if (previous?.type === 'json' && previous.doc.eq(nextContent)) return;
+        lastExternalContent.current = {type: 'json', doc: nextContent};
+        if (consumeSave((saved) => saved.doc.eq(parsed))) return;
       }
-      setMarkdownContentError(false);
-      if (!documentChanged && getEditorContentSyncKeys(internalEditor).has(getContentSyncKey(nextContent))) return;
+      if (!documentChanged) {
+        // onChange omits the typing paragraph. A host reading directly from
+        // the live editor can still send it back with the rest of the document.
+        const exported = documentForExport(doc);
+        if (typeof nextContent === 'string') {
+          if (getHTMLFromFragment(exported.content, schema) === nextContent ||
+              (exported !== doc && internalEditor.getHTML() === nextContent)) return;
+        } else if (exported.eq(nextContent) || (exported !== doc && doc.eq(nextContent))) return;
+      }
 
       replaceDocumentContent(internalEditor, nextContent, false);
     },
-    [content, contentType, documentKey, externalEditor, internalEditor, isMarkdownContent, replaceDocumentContent],
+    [content, contentType, documentKey, externalEditor, internalEditor, parseAsDocument, replaceDocumentContent],
   );
 
   return {
     editor,
+    saveSnapshots,
     editorState: resolvedEditorState,
-    fileInputRef,
+    fileInputRef: uploads.fileInputRef,
     portalContainer,
     setPortalContainer,
     linkInputValue,
     setLinkInputValue,
     canOpenLink,
-    uploading,
-    imageUploads,
-    uploadError,
-    markdownContentError,
+    uploading: uploads.pending > 0,
+    saveBlocked: uploads.pending + uploads.failed > 0,
+    imageUploads: uploads.items,
+    contentError: externalEditor ? undefined : contentError?.message,
+    contentUnavailable,
     resolvedTheme,
     themeName,
     themeTokens,
     showThemeToggle,
     commands: {
       openDocumentContent,
+      isSaveBlocked: uploads.isSaveBlocked,
       focusEditor,
       rememberSelection,
       undo,
@@ -1087,9 +942,9 @@ export function useTiptapEditor({
       setCodeBlockLanguage,
       insertHorizontalRule,
       toggleCustomBlock,
-      setCalloutBorderColor,
-      setCalloutBorderWidth,
-      setCalloutBackgroundColor,
+      setCalloutBorderColor: (borderColor: string) => applyCalloutStyle({borderColor}),
+      setCalloutBorderWidth: (borderWidth: TiptapCalloutBorderWidth) => applyCalloutStyle({borderWidth}),
+      setCalloutBackgroundColor: (backgroundColor: string) => applyCalloutStyle({backgroundColor}),
       unsetCallout,
       runTableAction,
       toggleMark,
@@ -1103,11 +958,12 @@ export function useTiptapEditor({
       applyLink,
       unsetLink,
       toggleTheme,
-      openImagePicker,
-      cancelImageUpload,
-      dismissImageUpload,
-      handleImageFiles,
-      handleImageInputChange,
+      openImagePicker: uploads.openImagePicker,
+      cancelImageUpload: uploads.remove,
+      dismissImageUpload: uploads.remove,
+      retryImageUpload: uploads.retry,
+      handleImageFiles: uploads.handleImageFiles,
+      handleImageInputChange: uploads.handleImageInputChange,
     },
   };
 }

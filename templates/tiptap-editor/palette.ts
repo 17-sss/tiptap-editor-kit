@@ -130,7 +130,7 @@ const TIPTAP_LIGHT_CHROME_PALETTE = {
   controlActiveFg: '#3498db',
   focus: '#1a73e8',
   panelShadow: '0 8px 24px rgba(0, 0, 0, 0.12)',
-  uploadErrorText: '#ef4444',
+  uploadErrorText: '#b91c1c',
   uploadSuccessText: '#15803d',
   uploadTrack: '#e5e7eb',
   uploadProgress: '#2563eb',

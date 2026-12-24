@@ -32,6 +32,16 @@ export interface TiptapDocumentSaveData {
 
 export type TiptapDocumentSaveHandler = (data: TiptapDocumentSaveData) => void | Promise<void>;
 
+export interface DocumentSaveSnapshot extends Pick<TiptapDocumentSaveData, 'html' | 'markdown'> {
+  doc: Editor['state']['doc'];
+}
+
+export interface DocumentSaveSnapshots {
+  pending?: DocumentSaveSnapshot;
+  completed?: DocumentSaveSnapshot;
+  previous?: DocumentSaveSnapshot;
+}
+
 export interface TiptapDensityScale {
   fontScale?: number;
   spacingScale?: number;
@@ -39,7 +49,7 @@ export interface TiptapDensityScale {
 }
 
 export type TiptapDensity = number | TiptapDensityScale;
-export type TiptapHeadingLevel = 1 | 2 | 3 | 4;
+export type TiptapHeadingLevel = 1 | 2 | 3 | 4 | 5 | 6;
 export type TiptapListType = 'bullet' | 'ordered' | 'task';
 export type TiptapTextAlign = 'left' | 'center' | 'right' | 'justify';
 export type TiptapCustomBlockType = 'callout';
@@ -99,6 +109,11 @@ export type TiptapMarkType =
   | 'superscript'
   | 'subscript';
 
+export interface TiptapImageUploadState {
+  pending: number;
+  failed: number;
+}
+
 export interface TiptapImageUploadProgressEvent {
   progress: number;
 }
@@ -110,6 +125,8 @@ export interface TiptapImageUploadItem {
   fileName: string;
   progress: number;
   status: TiptapImageUploadStatus;
+  hasProgress?: boolean;
+  retryable?: boolean;
   error?: string;
 }
 
@@ -124,6 +141,8 @@ export interface TiptapEditorLabels {
   placeholder: string;
   toolbar: {
     ariaLabel: string;
+    scrollLeft?: string;
+    scrollRight?: string;
   };
   document: {
     label: string;
@@ -145,7 +164,9 @@ export interface TiptapEditorLabels {
     unsupported: string;
     oversized: string;
     openFailed: string;
+    invalidJSON?: string;
     saveFailed: string;
+    dismiss?: string;
     dropFailed: string;
     dropChanged: string;
     markdownLoss: string;
@@ -215,7 +236,7 @@ export interface TiptapEditorLabels {
     right: string;
     justify: string;
   };
-  table: Record<Exclude<TiptapTableAction, 'insertTable'> | 'insertTable' | 'insert' | 'label', string>;
+  table: Record<TiptapTableAction | 'insert' | 'label', string> & {scrollable?: string};
   image: {label: string};
   dialog: {cancel: string; apply: string};
   math: {
@@ -241,10 +262,13 @@ export interface TiptapEditorLabels {
     label: string;
     pending: string;
     uploading: string;
+    processing?: string;
     complete: string;
     failed: string;
     cancel: string;
     dismiss: string;
+    retry?: string;
+    exclude?: string;
     progress: string;
   };
   customBlocks: {
@@ -284,6 +308,7 @@ export interface TiptapEditorLabels {
     imageMaxFileSize: string;
     imageReadFailed: string;
     imageUploadFailed: string;
+    imagePositionLost?: string;
   };
 }
 
@@ -307,6 +332,7 @@ export interface TiptapEditorProps extends Omit<
   contentType?: TiptapEditorContentType;
   documentKey?: string | number;
   documentToolbar?: boolean;
+  saveShortcut?: boolean;
   documentName?: string;
   onSave?: TiptapDocumentSaveHandler;
   onSaveAs?: TiptapDocumentSaveHandler;
@@ -324,6 +350,8 @@ export interface TiptapEditorProps extends Omit<
   onThemeChange?: (theme: TiptapEditorTheme) => void;
   onChange?: (payload: TiptapEditorChangePayload) => void;
   onImageUpload?: TiptapImageUploadHandler;
+  imageUploadLimit?: number;
+  onImageUploadStateChange?: (state: TiptapImageUploadState) => void;
   editorContentProps?: Omit<EditorContentProps, 'editor'>;
   contentClassName?: string;
   contentStyle?: CSSProperties;

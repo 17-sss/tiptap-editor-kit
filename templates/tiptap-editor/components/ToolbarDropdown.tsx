@@ -74,6 +74,7 @@ export function ToolbarDropdown({
             <DropdownMenu.Item
               key={key}
               className={dropdownItemRecipe({active: Boolean(itemActive)})}
+              aria-current={itemActive || undefined}
               disabled={disabled}
               onMouseDown={handleItemMouseDown}
               onSelect={onSelect}

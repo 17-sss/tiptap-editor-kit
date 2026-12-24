@@ -93,9 +93,12 @@ function getFreePort() {
 function smokeWithPlaywright(url) {
   const script = `
     import { chromium } from 'playwright';
+    import { smokeChangeSnapshots } from ${JSON.stringify(pathToFileURL(path.join(repoRoot, 'scripts', 'fixtures', 'change-snapshots-smoke.mjs')).href)};
+    import { smokeImageUploads, smokeUploadSaves, smokeUploadPanel, smokeRapidCaret } from ${JSON.stringify(pathToFileURL(path.join(repoRoot, 'scripts', 'fixtures', 'image-uploads-smoke.mjs')).href)};
     import { smokeMarkdown } from ${JSON.stringify(pathToFileURL(path.join(repoRoot, 'scripts', 'fixtures', 'markdown-smoke.mjs')).href)};
     import { smokeDocumentFiles } from ${JSON.stringify(pathToFileURL(path.join(repoRoot, 'scripts', 'fixtures', 'document-files-smoke.mjs')).href)};
     import { smokeMobileToolbar } from ${JSON.stringify(pathToFileURL(path.join(repoRoot, 'scripts', 'fixtures', 'mobile-toolbar-smoke.mjs')).href)};
+    import { smokeSelectedBlocks } from ${JSON.stringify(pathToFileURL(path.join(repoRoot, 'scripts', 'fixtures', 'selection-smoke.mjs')).href)};
     import { smokeCodeTheme } from ${JSON.stringify(pathToFileURL(path.join(repoRoot, 'scripts', 'fixtures', 'code-theme-smoke.mjs')).href)};
     import { smokeShowcase } from ${JSON.stringify(pathToFileURL(path.join(repoRoot, 'scripts', 'fixtures', 'showcase-smoke.mjs')).href)};
     const artifactDir = ${JSON.stringify(smokeArtifactDir)};
@@ -682,6 +685,11 @@ function smokeWithPlaywright(url) {
       {name: 'cancel-first.png', mimeType: 'image/png', buffer: Buffer.from([137, 80, 78, 71])},
       {name: 'second.png', mimeType: 'image/png', buffer: Buffer.from([137, 80, 78, 71])},
     ]);
+    const openUploadPanel = async () => {
+      const trigger = page.locator('.tiptap-editor-upload-trigger');
+      if (await trigger.getAttribute('aria-expanded') === 'false') await trigger.click();
+    };
+    await openUploadPanel();
     const queuedUploadItems = page.locator('.tiptap-editor-upload-status-item');
     await queuedUploadItems.nth(1).waitFor({ timeout: 5000 });
     if (
@@ -709,6 +717,7 @@ function smokeWithPlaywright(url) {
       mimeType: 'image/png',
       buffer: Buffer.from([137, 80, 78, 71]),
     });
+    await openUploadPanel();
     const cancelledUploadItem = page.locator('.tiptap-editor-upload-status-item', { hasText: 'cancel-active.png' });
     await cancelledUploadItem.waitFor({ timeout: 5000 });
     await cancelledUploadItem.getByTitle('업로드 취소').click();
@@ -722,12 +731,13 @@ function smokeWithPlaywright(url) {
       mimeType: 'image/png',
       buffer: Buffer.from([137, 80, 78, 71]),
     });
+    await openUploadPanel();
     const failedUploadItem = page.locator('.tiptap-editor-upload-status-item', { hasText: 'fail.png' });
     await failedUploadItem.waitFor({ timeout: 5000 });
     await page.waitForFunction(() =>
       document.querySelector('.tiptap-editor-upload-status-item[data-status="error"]')?.textContent?.includes('Rejected by smoke uploader'),
     );
-    await failedUploadItem.getByTitle('알림 닫기').click();
+    await failedUploadItem.getByTitle('제외').click();
     await failedUploadItem.waitFor({ state: 'detached', timeout: 5000 });
 
     await page.getByTitle('라이트 테마로 전환').click();
@@ -800,6 +810,7 @@ function smokeWithPlaywright(url) {
         mimeType: 'image/png',
         buffer: Buffer.from([137, 80, 78, 71]),
       });
+      await openUploadPanel();
       visualUploadItem = page.locator('.tiptap-editor-upload-status-item', { hasText: 'visual-upload.png' });
       await visualUploadItem.waitFor({ timeout: 5000 });
       await page.waitForFunction(() => {
@@ -832,6 +843,7 @@ function smokeWithPlaywright(url) {
     }
     await page.keyboard.press('Escape');
     if (visualUploadItem) {
+      await openUploadPanel();
       await visualUploadItem.getByTitle('업로드 취소').click();
       await visualUploadItem.waitFor({ state: 'detached', timeout: 5000 });
     }
@@ -938,45 +950,11 @@ function smokeWithPlaywright(url) {
       throw new Error('switching documents with equal content must clear history without emitting a change');
     }
 
-    await page.goto(editorLifecycleUrl + '?uploads');
-    await changeEditor.locator('p', {hasText: 'Seed'}).waitFor();
-    const uploadEvents = page.getByTestId('upload-events');
-    await imageInput.setInputFiles([
-      {name: 'late.png', mimeType: 'image/png', buffer: Buffer.from([137, 80, 78, 71])},
-      {name: 'queued.png', mimeType: 'image/png', buffer: Buffer.from([137, 80, 78, 71])},
-    ]);
-    await page.locator('.tiptap-editor-upload-status-item[data-status="uploading"]').waitFor();
-    await page.locator('.tiptap-editor-upload-status-item[data-status="pending"]').waitFor();
-    await page.getByRole('button', {name: 'Toggle view-only'}).click();
-    await changeEditor.and(page.locator('[contenteditable="false"]')).waitFor();
-    await queuedUploadItems.first().waitFor({state: 'detached'});
-    await page.getByRole('button', {name: 'Toggle view-only'}).click();
-    await changeEditor.and(page.locator('[contenteditable="true"]')).waitFor();
-    await page.getByRole('button', {name: 'Finish upload'}).click();
-    if (await uploadEvents.textContent() !== JSON.stringify(['start:late.png', 'abort:late.png', 'finish:late.png']) ||
-        await page.getByTestId('html-output').textContent() !== '<p>Seed</p>' ||
-        await changeEditor.locator('img').count() !== 0) {
-      throw new Error('an upload cancelled in read-only mode changed the document or started the next upload');
-    }
-
-    await page.goto(editorLifecycleUrl + '?uploads');
-    await imageInput.setInputFiles([
-      {name: 'late.png', mimeType: 'image/png', buffer: Buffer.from([137, 80, 78, 71])},
-      {name: 'queued.png', mimeType: 'image/png', buffer: Buffer.from([137, 80, 78, 71])},
-    ]);
-    await page.locator('.tiptap-editor-upload-status-item[data-status="pending"]').waitFor();
-    await page.getByRole('button', {name: 'Switch document'}).click();
-    await queuedUploadItems.first().waitFor({state: 'detached'});
-    await imageInput.setInputFiles({
-      name: 'new-document.png', mimeType: 'image/png', buffer: Buffer.from([137, 80, 78, 71]),
-    });
-    await changeEditor.locator('img[alt="new-document.png"]').waitFor();
-    await page.getByRole('button', {name: 'Finish upload'}).click();
-    if (await uploadEvents.textContent() !== JSON.stringify([
-      'start:late.png', 'abort:late.png', 'start:new-document.png', 'finish:late.png',
-    ]) || await changeEditor.locator('img').count() !== 1) {
-      throw new Error('an upload from the previous document changed or blocked the current document');
-    }
+    await smokeChangeSnapshots(browser, ${JSON.stringify(url)});
+    await smokeImageUploads(browser, ${JSON.stringify(url)});
+    await smokeUploadSaves(browser, ${JSON.stringify(url)});
+    await smokeUploadPanel(browser, ${JSON.stringify(url)}, artifactDir);
+    await smokeRapidCaret(browser, ${JSON.stringify(url)});
 
     await page.goto(editorLifecycleUrl + '?mermaid');
     const diagrams = changeEditor.locator('.tiptap-mermaid-preview > svg');
@@ -1003,6 +981,7 @@ function smokeWithPlaywright(url) {
 
     await smokeMarkdown(browser, ${JSON.stringify(url)}, artifactDir);
     await smokeDocumentFiles(browser, ${JSON.stringify(url)}, artifactDir);
+    await smokeSelectedBlocks(browser, ${JSON.stringify(url)});
     await smokeMobileToolbar(browser, ${JSON.stringify(url)}, artifactDir);
     await smokeCodeTheme(browser, ${JSON.stringify(url)}, artifactDir);
     await smokeShowcase(browser, ${JSON.stringify(url)}, artifactDir);
@@ -1037,7 +1016,7 @@ if (!isDemo) {
   );
   fs.writeFileSync(
     path.join(sampleRoot, 'editor-lifecycle.html'),
-    '<div id="root"></div><script type="module" src="/src/editor-lifecycle.tsx"></script>\n',
+    '<!doctype html><meta name="viewport" content="width=device-width, initial-scale=1"><div id="root"></div><script type="module" src="/src/editor-lifecycle.tsx"></script>\n',
   );
   fs.writeFileSync(
     path.join(sampleRoot, 'markdown-editor.html'),

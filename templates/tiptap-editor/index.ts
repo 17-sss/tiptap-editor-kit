@@ -18,5 +18,6 @@ export type {
   TiptapImageUploadItem,
   TiptapImageUploadProgressEvent,
   TiptapImageUploadStatus,
+  TiptapImageUploadState,
 } from './types';
 export type {TiptapThemeTokens} from './palette';
