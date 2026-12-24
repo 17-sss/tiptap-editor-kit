@@ -13,13 +13,15 @@ jobs:
   release-check:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v6
         with:
           fetch-depth: 0
           persist-credentials: false
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v6
         with:
           node-version: '24'
+          package-manager-cache: false
+      - run: node --test scripts/release.test.mjs
       - run: node scripts/release-check.mjs
         env:
           GH_TOKEN: ${{ github.token }}
