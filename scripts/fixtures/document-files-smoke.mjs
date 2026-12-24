@@ -596,6 +596,8 @@ async function exerciseOverlappingLinks(page, fixture) {
     assert.deepEqual(await snapshot(), expected, name + ' changed after Markdown save and reopen');
     assert.deepEqual((await saveAsFile(page, ui, 'resaved', 'markdown')).buffer, saved.buffer);
 
+    // Start the clipboard round trip independently of the save dialog restoring focus.
+    await page.reload();
     await pasteMarkdown(page, ui.editor, saved.buffer.toString());
     assert.deepEqual(await snapshot(), expected, name + ' changed when pasting the saved Markdown');
   }
