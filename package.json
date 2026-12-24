@@ -14,7 +14,8 @@
     "check": "node --check bin/tiptap-editor.js && node scripts/check-template.mjs",
     "smoke:copy": "node scripts/smoke-copy.mjs",
     "smoke:vite": "node scripts/smoke-vite.mjs",
-    "test": "pnpm check && pnpm smoke:copy && pnpm smoke:vite",
+    "test:release": "node --test scripts/release.test.mjs",
+    "test": "pnpm test:release && pnpm check && pnpm smoke:copy && pnpm smoke:vite",
     "dev": "node scripts/smoke-vite.mjs --demo",
     "dev:test": "pnpm test && pnpm dev"
   },
