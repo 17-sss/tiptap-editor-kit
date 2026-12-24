@@ -1,0 +1,38 @@
+name: Publish Editor Release
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+    inputs:
+      pr_number:
+        description: Merged main PR number to recover
+        required: true
+        type: string
+permissions:
+  contents: write
+  pull-requests: read
+concurrency:
+  group: editor-release-main
+  queue: max
+jobs:
+  release:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          fetch-depth: 0
+          ref: ${{ github.sha }}
+      - uses: actions/setup-node@v6
+        with:
+          node-version: '24'
+          package-manager-cache: false
+      - name: Publish the merged PR
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RETRY_PR: ${{ inputs.pr_number }}
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          node scripts/release-publish.mjs
