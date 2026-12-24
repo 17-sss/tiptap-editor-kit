@@ -1,23 +1,22 @@
 ---
-name: '기능과 개선 제안'
-about: '새 기능이나 화면, 사용법, 문서에서 개선할 점을 제안해 주세요.'
-title: ''
-labels: ''
-assignees: ''
+name: Feature request
+about: Suggest an improvement to the CLI, editor template, or integration guides.
+labels: enhancement
 ---
 
-### 어떤 상황에서 불편했나요?
+## Use Case
 
-<!-- 사용하는 앱, 예제, 패키지 또는 문서와 하려던 작업을 알려 주세요. -->
+<!-- What are you trying to do? Describe where the current workflow gets in your way. -->
 
-### 어떻게 바뀌면 좋을까요?
+## Proposed Behavior
 
-<!-- 원하는 동작이나 설명을 구체적인 예와 함께 적어 주세요. -->
+<!-- Show how this would work with a sample command, React snippet, or editing sequence. -->
+<!-- Include the result you expect so others can verify it. -->
 
-### 개선 여부를 어떻게 확인할 수 있나요?
+## Compatibility (Optional)
 
-<!-- 변경 후 어떤 작업을 할 수 있어야 하는지 알려 주세요. -->
+<!-- Should this be opt-in? Explain how it would affect existing apps or saved documents. -->
 
-### 참고 자료 (선택)
+## Alternatives (Optional)
 
-<!-- 관련 문서나 이슈를 연결해 주세요. 화면을 첨부할 때는 민감한 정보를 가려 주세요. -->
+<!-- Describe any workaround you use today and where it falls short. -->

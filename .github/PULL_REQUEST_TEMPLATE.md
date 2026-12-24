@@ -1,20 +1,22 @@
-## 변경 목적
+## Summary
 
-<!-- 어떤 문제를 해결하며 누구에게 필요한 변경인지 적어 주세요. -->
+<!-- What problem does this solve? Describe what users can do after this change. -->
 
-## 변경 내용
+## Changes
 
-<!-- 주요 변경과 영향을 받는 앱, 예제 또는 패키지를 정리해 주세요. -->
+<!-- Explain what changed in the CLI, the copied editor, or the development workflow. -->
 
-## 검증
+## Testing
 
-<!-- 실행한 명령과 결과를 적고 확인하지 못한 범위를 구분해 주세요. 브라우저 모의 입력과 실기기 검증은 구분합니다. -->
+<!-- List the checks you ran, their results, and anything you could not verify. -->
+<!-- For UI changes, include before and after screenshots. For document changes, describe what you saved and reopened. -->
 
-## 릴리스 영향
+## Release Impact
 
-<!-- 공개 API, 동작, 자산, 저장 형식 또는 프로토콜에 미치는 영향을 적어 주세요. -->
-<!-- PR에 release:major, release:minor, release:patch, release:none 중 하나만 지정하세요. 버전은 자동화가 관리합니다. -->
+<!-- Note any changes to CLI options, editor props, dependencies, or saved documents. -->
+<!-- If existing users need to update their copied files, explain how. -->
+<!-- Apply exactly one PR label: release:major, release:minor, release:patch, or release:none. -->
 
-## 관련 이슈 (선택)
+## Related Issues
 
-<!-- 연결할 이슈가 있으면 링크를 적어 주세요. 병합할 때 닫을 이슈에만 종료 키워드를 사용하세요. -->
+<!-- Link relevant issues or PRs. Use closing keywords only for issues this PR resolves. -->
