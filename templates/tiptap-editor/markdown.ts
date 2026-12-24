@@ -1,5 +1,5 @@
 import {encodeHtmlEntities, type Editor, type JSONContent} from '@tiptap/core';
-import {DOMSerializer, Fragment, type Mark, type Schema} from '@tiptap/pm/model';
+import {DOMSerializer, Fragment, Node as ProseMirrorNode, type Mark, type Schema} from '@tiptap/pm/model';
 import {decodeHTMLStrict} from 'entities/decode';
 
 import '@tiptap/markdown';
@@ -92,10 +92,15 @@ function includeMathText(element: HTMLElement) {
   }
 }
 
-export function serializeMarkdownDocument(editor: Editor) {
+export function serializeMarkdownDocument(editor: Editor, input?: JSONContent | ProseMirrorNode) {
   if (!editor.markdown) throw new Error('Markdown is not enabled for this editor.');
 
-  const snapshot = documentForExport(editor.state.doc);
+  const sourceDoc = input instanceof ProseMirrorNode
+    ? input
+    : input
+      ? editor.schema.nodeFromJSON(input)
+      : editor.state.doc;
+  const snapshot = documentForExport(sourceDoc);
   const doc: JSONContent = snapshot.toJSON();
   const headings = new Set<string>();
   snapshot.descendants(node => {

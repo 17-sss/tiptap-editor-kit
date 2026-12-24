@@ -12,6 +12,7 @@ interface ImageInsertion {
 }
 
 const insertionKey = 'tiptap:image-insertion';
+export const resetImageUploadsMeta = 'tiptap:reset-image-uploads';
 
 export function mapImagePosition(tr: Transaction, position: number, order: number) {
   const inserted: ImageInsertion | undefined = tr.getMeta(insertionKey);
