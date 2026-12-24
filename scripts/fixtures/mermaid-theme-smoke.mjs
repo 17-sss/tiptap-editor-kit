@@ -88,7 +88,47 @@ export async function smokeMermaidThemes(browser, baseUrl, artifactDir) {
     const hiddenBox = await hiddenSvg.boundingBox();
     assert.ok(hiddenBox && hiddenBox.width > 80 && hiddenBox.height > 20, `hidden diagram did not measure properly: ${JSON.stringify(hiddenBox)}`);
 
-    // 4. SVG HTML export preserves custom theme styling and strict security (no script/inline SVG injection).
+    // 4. SVG HTML export preserves custom theme styling, guards against stale SVG during theme switch,
+    //    and maintains strict security (no script/inline SVG injection).
+    // Immediately switch theme and serialize in the same turn before the async re-render completes:
+    // the stale-theme SVG must not be exported.
+    const staleSwitchExport = await page.evaluate(async () => {
+      const {serializeDocumentFile} = await import('/src/components/TiptapEditor/documentFiles.ts');
+      const editorEl = document.querySelector('[data-testid="custom-mermaid-editor"] .ProseMirror');
+      const toggleBtn = Array.from(document.querySelectorAll('button')).find((b) =>
+        b.textContent?.includes('Toggle shared theme'),
+      );
+      toggleBtn?.click();
+      await new Promise((resolve) => requestAnimationFrame(resolve));
+      const html = serializeDocumentFile(editorEl.editor, 'html', 'during-switch.html');
+      return html;
+    });
+    const staleViewer = await browser.newPage({viewport: {width: 960, height: 720}, offline: true});
+    try {
+      await staleViewer.setContent(staleSwitchExport);
+      // If the async light render hasn't finished yet, img count is 0 (fell back to source);
+      // if it already finished, it must contain the new light theme color, never the old dark color.
+      const imgs = staleViewer.locator('pre[data-diagram] img');
+      const imgCount = await imgs.count();
+      if (imgCount > 0) {
+        const src = await imgs.first().getAttribute('srcset');
+        const decoded = decodeURIComponent((src ?? '').slice('data:image/svg+xml,'.length));
+        assert.ok(
+          !decoded.includes('#243447') && !decoded.includes('rgb(36, 52, 71)'),
+          'theme switch export must never include the previous theme SVG',
+        );
+      }
+    } finally {
+      await staleViewer.close();
+    }
+    // Switch back to dark and wait for the dark custom SVG to finish rendering.
+    await page.getByRole('button', {name: 'Toggle shared theme'}).click();
+    await page.waitForFunction(() => {
+      const preview = document.querySelector('[data-testid="custom-mermaid-editor"] .tiptap-mermaid-preview');
+      const rect = preview?.querySelector('svg .node rect');
+      return Boolean(preview?.getAttribute('data-mermaid-source')) && rect && getComputedStyle(rect).fill === 'rgb(36, 52, 71)';
+    });
+
     const exportedHtml = await customWrap.locator('.ProseMirror').evaluate(async ({editor}) => {
       const {serializeDocumentFile} = await import('/src/components/TiptapEditor/documentFiles.ts');
       return serializeDocumentFile(editor, 'html', 'themed-diagram.html');

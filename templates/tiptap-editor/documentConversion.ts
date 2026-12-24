@@ -28,7 +28,7 @@ function createConversionEditor() {
  *
  * - Does not mount UI, but requires a DOM environment (`document` / `window`).
  * - Throws if the input is not valid JSON, does not match the editor document schema,
- *   or fails Markdown round-trip validation.
+ *   or if the generated Markdown cannot be reparsed into a valid schema document.
  * - Always destroys the temporary headless `Editor` instance before returning or throwing.
  */
 export function jsonToMarkdown(source: string | JSONContent): string {
@@ -42,7 +42,8 @@ export function jsonToMarkdown(source: string | JSONContent): string {
     const serialized = typeof source === 'string' ? source : JSON.stringify(source);
     const doc = parseDocumentFile(editor, 'json', serialized);
     const markdown = serializeMarkdownDocument(editor, doc);
-    parseDocumentFile(editor, 'markdown', markdown);
+    const reparsed = editor.schema.nodeFromJSON(parseDocumentFile(editor, 'markdown', markdown));
+    reparsed.check();
     return markdown;
   } finally {
     editor.destroy();
