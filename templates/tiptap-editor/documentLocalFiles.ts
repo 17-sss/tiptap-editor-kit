@@ -46,12 +46,11 @@ export function makeDocumentFileName(name: string, format: TiptapDocumentFormat,
   return (stem || fallback) + DOCUMENT_FILE_TYPES[format].extension;
 }
 
-export function downloadDocumentFile(fileName: string, format: TiptapDocumentFormat, source: string) {
-  const blob = new Blob([source], {type: DOCUMENT_FILE_TYPES[format].mime + ';charset=utf-8'});
-  const url = URL.createObjectURL(blob);
+export function downloadDocumentFile(file: File) {
+  const url = URL.createObjectURL(file);
   const link = document.createElement('a');
   link.href = url;
-  link.download = fileName;
+  link.download = file.name;
   document.body.append(link);
   try {
     link.click();

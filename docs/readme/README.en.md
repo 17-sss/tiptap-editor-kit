@@ -72,21 +72,31 @@ The CLI walks upward from the destination to `--cwd` and uses the closest `packa
 | `content` prop | Accepts HTML strings or Tiptap JSON. Use `contentType="markdown"` for Markdown strings. |
 | Clipboard | Plain-text Markdown is parsed when recognized. Rich HTML takes priority; a paste inside a code block stays literal. |
 | File dropped into the editor | Inserts UTF-8 Markdown, Tiptap JSON, or HTML near the drop point, or at the current selection if no drop position is found. The limit is 32 MiB per drop across all supported files. Relative links and images are not rewritten. |
-| **Open** in the document toolbar | Replaces the document, clears undo history, and confirms before discarding unsaved changes. Supports UTF-8 Markdown, Tiptap JSON, and HTML up to 32 MiB. |
+| **Open** in the document toolbar | Replaces the document, clears undo history, and confirms before discarding unsaved changes. Supports UTF-8 Markdown, Tiptap JSON, and HTML up to 64 MiB. |
 
-Open and drop accept `.md`, `.markdown`, `.json`, `.html`, and `.htm`.
+Open and drop accept `.md`, `.markdown`, `.json`, `.html`, and `.htm`. Moving the selection or focusing another field while a dropped file loads preserves the new selection or focus. Editing the document during the read cancels the insertion. You can undo a drop separately from typing.
 
 Markdown supports common CommonMark syntax plus tables, task lists, bare links, and `~~strikethrough~~`. Callouts (`:::callout`), body math, and Mermaid previews are editor extensions. HTML imports are sanitized and only elements and attributes supported by the editor are retained.
+
+Imported heading IDs survive Markdown, JSON and HTML export. Links such as `[Contents](#contents)` scroll to the matching heading in the current editor. When an ID conflicts with a browser property such as `title` or starts with `tiptap-heading-`, the editor prefixes the rendered ID with `tiptap-heading-`. Export updates only links to matching document headings. Reopening the file restores the original ID and link.
 
 ```tsx
 <TiptapEditor contentType="markdown" content={'# Notes\n\n**Draft**'} />
 ```
 
-When the same internal editor is reused for different records, pass a stable `documentKey` such as the record ID. Switching keys clears history and cancels pending image uploads. Echoing the current HTML or JSON back as `content` does not reset history. If you provide an external `editor` instance, manage its document lifecycle separately.
+When the same internal editor is reused for different records, pass a stable `documentKey` such as the record ID. Switching keys clears history and cancels pending image uploads. If you provide an external `editor` instance, manage its document lifecycle separately.
+
+Echoing the current HTML, JSON or `editor.getMarkdown()` back as `content` preserves the selection, history and uploads. Use `contentType="markdown"` for Markdown strings. JSON key order and omitted defaults such as `textAlign: null` can vary as long as the editor schema reads the same document.
+
+New edits survive delayed `content` updates from the pending save and the two most recent saves. Discard older responses in the app. To discard the draft and restore a specific revision, change `documentKey` along with `content`.
+
+If the editor cannot read a JSON or Markdown update for the same document, it shows an error and keeps the current draft. If the initial load fails or a new `documentKey` fails to load, the editor clears the previous content and disables editing and saving. Pass valid `content` or open a file with the document toolbar to resume editing.
 
 ### Save locally or in your app
 
-Enable `documentToolbar` to show **Open**, **Save**, and **Save as** after undo and redo. The full toolbar scrolls horizontally on narrow screens.
+Enable `documentToolbar` to show **Open**, **Save**, and **Save as** after undo and redo.
+
+By default, the editor embeds selected images as data URLs and saves files on the device. To use a server, handle authentication and requests in your app and pass the callbacks you need via `onImageUpload`, `onSave` or `onSaveAs`. The browser still loads remote images referenced by URL in the document.
 
 ```tsx
 <TiptapEditor
@@ -98,10 +108,46 @@ Enable `documentToolbar` to show **Open**, **Save**, and **Save as** after undo 
 />
 ```
 
-- `onSave` and `onSaveAs` override their corresponding local actions independently. Each receives `{fileName, format, markdown, html, json}` for the same document revision. Return a promise for asynchronous saves. A rejected save leaves the document marked as unsaved. `onChange` continues to report HTML and JSON as you edit.
+- `onSave` and `onSaveAs` override their corresponding local actions independently. Each receives `{fileName, format, markdown, html, json}` for the same document revision. Return a promise for asynchronous saves. A rejected save leaves the document marked as unsaved.
+- The `editor` in `onChange` is live. Each of `html` and `json` is computed once, on first access, from the document at the time of the change. For long documents, read only the fields you need. For example, `onChange={({json}) => setDraft(json)}` skips HTML serialization.
+- When a document ends with a block such as an image or table, the editor adds an empty paragraph for typing. Built-in saves and the document data in `onChange`, `onSave` and `onSaveAs` omit this temporary paragraph and keep blank paragraphs written by the author. The live `editor.getJSON()` and `editor.getHTML()` methods may include the typing paragraph.
 - An external `editor` without the Markdown extension supports HTML and JSON file actions. Its save callbacks receive `markdown: null`.
+- If the final file exceeds 64 MiB including embedded images and formatting, the built-in save skips the write or download and keeps any changes marked as unsaved. Custom save callbacks set their own limits.
 - Without a handler, the first **Save** and each **Save as** ask for a name and format, then open the browser's destination picker when available. If the picker is unavailable or blocked, the editor asks the user to download a copy explicitly. Later saves can reuse a chosen destination. Opening a file does not grant write access to it.
-- Use Tiptap JSON to reopen a document without losing editor-specific formatting. Markdown cannot represent every rich-text feature. HTML includes static MathML and can be opened without the editor or a CDN; external images are not bundled.
+- HTML files and the `html` field in save callbacks include document styles and static MathML. They open without the editor or a CDN. External images still load from their original URLs. Passing the complete saved HTML back as `content` preserves repeated spaces and code indentation. The `html` field in `onChange` contains only the body fragment.
+- The page background stays transparent. Dark-theme exports use dark body text for readability on light paper. Tables and quotes keep the theme colors at save time. If an explicit text color blends into its surroundings, the export adds a light or dark backing behind just that text. It adjusts text colors for contrast on custom callout backgrounds and highlights. Reopening keeps the original colors.
+- Code blocks retain syntax highlighting. HTML embeds a Mermaid preview as an SVG image when it matches the source at save time. If rendering is pending or failed, the file shows the source. Reopen the file in the editor to edit the diagram as code.
+
+Markdown export uses standard syntax for ordinary paragraphs and simple tables. It preserves subscripts, superscripts, styled spaces, consecutive empty paragraphs, blank paragraphs within lists or callouts, conflicting inline code delimiters, resized images and aligned blocks using HTML. The same applies to nested code blocks with tabs or whitespace-only lines, and to tables with no header row, explicit column widths, mixed alignments within a column, merged cells, lists or multiple paragraphs in a cell. These formats survive reopening in this editor. If another viewer strips HTML, keep a Tiptap JSON copy of the original.
+
+When offering a format choice, your app can inspect the document JSON. This example suggests JSON only for alignment, column widths or merged cells. Keep Markdown available as a download.
+
+```ts
+import type {JSONContent} from '@tiptap/react';
+
+function suggestJson({attrs, content}: JSONContent): boolean {
+  if (attrs?.textAlign || attrs?.colwidth || attrs?.colspan > 1 || attrs?.rowspan > 1) return true;
+  return content?.some(suggestJson) ?? false;
+}
+```
+
+Save and Save as are blocked while images are pending or failed. Retry or exclude failed files to continue. Each save request starts a new undo group. Changes made while the response is pending remain unsaved.
+
+With `documentToolbar` enabled, Ctrl/Cmd+S saves while the editor is focused. Adding Shift invokes Save as and takes precedence over strikethrough. The built-in shortcuts ignore saves during IME composition. Commit the text first. Set `saveShortcut={false}` if your app handles shortcuts. With or without the toolbar, `onImageUploadStateChange` reports queued and in-flight uploads together as `pending`, plus `failed`. Apply the same guard to your own buttons and shortcuts.
+
+```tsx
+const [uploads, setUploads] = useState({pending: 0, failed: 0});
+const saveBlocked = uploads.pending > 0 || uploads.failed > 0;
+
+return (
+  <>
+    <TiptapEditor onImageUpload={upload} onImageUploadStateChange={setUploads} />
+    <button disabled={saveBlocked} onClick={saveDraft}>Save</button>
+  </>
+);
+```
+
+For an app-managed save, use the internal `editor` from `onChange`. Check `editor.view.composing` and `saveBlocked` first. Call `editor.commands.closeHistoryGroup()` once when taking the snapshot, before awaiting the response. Undo can then return to the saved version even if typing resumes immediately. External editor instances may have different commands depending on their extensions.
 
 ### Formulas and diagrams
 
@@ -113,6 +159,14 @@ Serve the host page with `<!doctype html>` so KaTeX renders in standards mode. F
 
 By default the editor grows with its content and the toolbar sticks to the top while the editor is in view. To scroll only the document, set `style={{height: '400px'}}` or `style={{height: '100dvh'}}` on `TiptapEditor`. This works with or without `documentToolbar`.
 
+The heading menu shows the current level and supports H1 through H6. An external editor can restrict the available levels. When the toolbar overflows, scroll horizontally or use the left and right buttons to reach hidden tools while keeping the text selected.
+
+With `viewOnly` or `editable={false}`, press Tab to focus a table that overflows its container and use the left and right arrow keys to scroll. While editing, Tab moves to the next cell.
+
+Select part of a paragraph or heading to turn just that text into a callout, blockquote or code block. The surrounding text keeps its formatting. Undo once to restore the original selection and formatting. Selections across separate list items or table cells are left intact.
+
+Code blocks preserve text and line breaks. Conversion skips ranges that contain inline images or formulas. With just a caret, the editor checks the entire paragraph. Select only the text to convert it separately.
+
 | Need | Setting |
 | --- | --- |
 | Change language | Use `locale="ko"` or `locale="en"`. Use `labels` to override selected strings for the active locale. |
@@ -121,6 +175,14 @@ By default the editor grows with its content and the toolbar sticks to the top w
 | Mermaid display | In view-only mode the menu lets readers select code, preview, or both. Set `codeBlockOptions={{ mermaid: { preview: true } }}` to show the diagram and copy button without the menu. Editing mode is unaffected. |
 | Code copy button | Example: `codeBlockOptions={{ typescript: { showCopyButton: false } }}`. Set this for any supported language; the button is visible by default. Missing or unrecognized languages use the `plaintext` setting. Hiding the button does not prevent copying selected text. |
 | Customize image uploads | Provide `onImageUpload` to integrate storage. Uploads are processed in order, support progress and cancellation, and use a base64 fallback without a handler. |
+
+Each selection accepts up to three images by default. For example, `<TiptapEditor imageUploadLimit={10} onImageUpload={upload} />` allows ten. The editor checks the image type and 5 MiB limit per file, processes valid files in selection order, and reports rejected or excess files individually.
+
+Open the status button at the bottom right to see progress and errors for each file. Tab moves through the actions and Escape closes the list. Canceling or excluding a file with the keyboard moves focus to the next file or, at the end of the list, to the previous file. Percentages appear only when the uploader reports transfer progress. After it reports 100%, the editor shows **Processing** until the upload resolves.
+
+While uploads are pending or failed, the list shows only those files. The status button keeps completed files in the count. Canceling or excluding a file reduces the total. Once all remaining files succeed, a completion notice appears briefly.
+
+Images follow their original insertion points through edits. In the same document, `viewOnly` and `editable={false}` block new uploads while queued uploads finish and failed items remain available. Unmounting cancels pending uploads and resets the reported counts. Deleting an insertion point cancels its request with an explanation. In edit mode, retry a failed upload in place or exclude the file. Signal a permanent failure with `throw Object.assign(new Error('Unsupported format'), {retryable: false})`. Pass the third argument, an `AbortSignal`, to your transport.
 
 The Mermaid `viewOnlyMode` option was removed. Omit it for the old `interactive` behavior, or replace `preview-with-copy` with `{ preview: true }`. For the old `preview-only` behavior, hide copy only in the viewer with `{ preview: true, showCopyButton: !viewOnly }`.
 

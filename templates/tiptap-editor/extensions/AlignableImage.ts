@@ -39,6 +39,13 @@ function getObjectTextAlign(node: ProseMirrorNode): ObjectTextAlign | null {
   return null;
 }
 
+function setImageSize(element: HTMLImageElement, width?: number, height?: number) {
+  element.style.width = width ? `${width}px` : '';
+  // With max-width applied, a fixed height would leave space above and below the image.
+  element.style.aspectRatio = width && height ? `${width} / ${height}` : '';
+  element.style.height = height && !width ? `${height}px` : '';
+}
+
 function syncImageElementAttributes(element: HTMLImageElement, node: ProseMirrorNode) {
   const {src, alt, title, width, height} = node.attrs;
 
@@ -51,11 +58,7 @@ function syncImageElementAttributes(element: HTMLImageElement, node: ProseMirror
   if (title) element.title = String(title);
   else element.removeAttribute('title');
 
-  if (width) element.style.width = `${width}px`;
-  else element.style.removeProperty('width');
-
-  if (height) element.style.height = `${height}px`;
-  else element.style.removeProperty('height');
+  setImageSize(element, width, height);
 
   const textAlign = getObjectTextAlign(node);
   if (textAlign) element.style.textAlign = textAlign;
@@ -103,16 +106,13 @@ export const AlignableImage = MarkdownImage.extend({
         }
       });
 
-      syncImageElementAttributes(element, node);
-
       const nodeView = new ResizableNodeView({
         element,
         editor,
         node,
         getPos,
         onResize: (width, height) => {
-          element.style.width = `${width}px`;
-          element.style.height = `${height}px`;
+          setImageSize(element, width, height);
         },
         onCommit: (width, height) => {
           const position = getPos();
@@ -141,6 +141,8 @@ export const AlignableImage = MarkdownImage.extend({
         },
       });
 
+      // The node view constructor sets a fixed height from the initial attributes.
+      syncImageElementAttributes(element, node);
       const dom = nodeView.dom as HTMLElement;
       syncImageObjectAlignment(dom, node);
 

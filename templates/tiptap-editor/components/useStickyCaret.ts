@@ -1,5 +1,6 @@
 import {useEffect} from 'react';
 import type {Editor} from '@tiptap/core';
+import {Selection, TextSelection} from '@tiptap/pm/state';
 
 export function useStickyCaret(editor: Editor | null, editable: boolean) {
   useEffect(() => {
@@ -60,14 +61,45 @@ export function useStickyCaret(editor: Editor | null, editable: boolean) {
         }
       });
     };
-    dom.addEventListener('keydown', afterEdit, true);
+    // ProseMirror can mistake an intentional Home immediately after focus for
+    // a browser reset to the start of the document. Keep the native key action.
+    let home = false;
+    const clearHome = () => { home = false; };
+    const syncHome = () => {
+      if (!home || editor.isDestroyed || editor.view.composing || !editor.view.hasFocus()) return;
+      const selection = doc.getSelection();
+      if (!selection?.isCollapsed || !selection.focusNode || !dom.contains(selection.focusNode)) return;
+      const {state, view} = editor;
+      const start = Selection.atStart(state.doc);
+      if (!(start instanceof TextSelection) || start.eq(state.selection)) return;
+      if (view.posAtDOM(selection.focusNode, selection.focusOffset) !== start.from) return;
+      home = false;
+      view.dispatch(state.tr.setSelection(start));
+    };
+    const onKeyDown = (event: KeyboardEvent) => {
+      syncHome();
+      home = event.key === 'Home' && !event.shiftKey && !event.isComposing;
+      afterEdit(event);
+    };
+    const onKeyUp = (event: KeyboardEvent) => {
+      if (event.key !== 'Home') return;
+      syncHome();
+      clearHome();
+    };
+    doc.addEventListener('selectionchange', syncHome, true);
+    dom.addEventListener('keydown', onKeyDown, true);
+    dom.addEventListener('keyup', onKeyUp, true);
+    dom.addEventListener('blur', clearHome);
     dom.addEventListener('beforeinput', afterEdit, true);
     dom.addEventListener('compositionend', afterEdit, true);
     dom.addEventListener('compositionstart', cancel, true);
     root.addEventListener('pointerdown', cancel, true);
     root.addEventListener('wheel', cancel, {capture: true, passive: true});
     return () => {
-      dom.removeEventListener('keydown', afterEdit, true);
+      doc.removeEventListener('selectionchange', syncHome, true);
+      dom.removeEventListener('keydown', onKeyDown, true);
+      dom.removeEventListener('keyup', onKeyUp, true);
+      dom.removeEventListener('blur', clearHome);
       dom.removeEventListener('beforeinput', afterEdit, true);
       dom.removeEventListener('compositionend', afterEdit, true);
       dom.removeEventListener('compositionstart', cancel, true);

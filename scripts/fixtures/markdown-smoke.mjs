@@ -20,7 +20,60 @@ const roundTripSource = [
 
 const snapshot = (editor) => editor.evaluate(({editor: instance}) => ({html: instance.getHTML(), json: instance.getJSON()}));
 
+export const longMarkdown = Array.from({length: 640}, (_, index) => {
+  if (index % 32 === 8) return `- [X] 완료 ${index}\n  - [ ] 하위\n  - [x] 완료\n- [ ] 대기`;
+  if (index % 32 === 16) return `1. 목록 ${index}\n2. 다음\n   - [x] 선택\n   - [ ] 미선택`;
+  return `일반 문단 ${index}에서 구조와 파싱을 검증합니다. Normal text for the editor.`;
+}).join('\n\n');
+
+async function checkLongMarkdown(editor) {
+  const result = await editor.evaluate(async ({editor}, source) => {
+    const {parseDocumentFile} = await import('/src/components/TiptapEditor/documentFiles.ts');
+    // Probe the expensive operation directly instead of imposing a machine-specific time limit.
+    let splits = 0;
+    class Paragraph extends String {
+      split(...args) {
+        splits++;
+        return super.split(...args);
+      }
+    }
+    const tasks = editor.extensionManager.extensions.find(({name}) => name === 'taskList');
+    tasks.config.markdownTokenizer.tokenize(new Paragraph(source), [], {});
+    const {content} = parseDocumentFile(editor, 'markdown', source);
+    const checked = (list) => list.content.map((item) => item.attrs.checked);
+    return {
+      splits,
+      blocks: content.length,
+      paragraphs: content.filter(({type}) => type === 'paragraph').length,
+      tasks: content.filter(({type}) => type === 'taskList').map((list) => [
+        checked(list), checked(list.content[0].content[1]),
+      ]),
+      ordered: content.filter(({type}) => type === 'orderedList').map((list) => checked(list.content[1].content[1])),
+    };
+  }, longMarkdown);
+  assert.equal(result.splits, 0);
+  assert.equal(result.blocks, 640);
+  assert.equal(result.paragraphs, 600);
+  assert.deepEqual(result.tasks, Array(20).fill([[true, false], [false, true]]));
+  assert.deepEqual(result.ordered, Array(20).fill([true, false]));
+}
+
 const markdownRegressions = [
+  ['empty task after bullets', '+ Item\n\n- [x] \n', [/data-type="taskList"/, /data-checked="true"/]],
+  ['adjacent marked punctuation', '<em>?</em><s>!</s>', [/<em>\?<\/em><s>!<\/s>/]],
+  ['continuous emphasis around tabbed code', '<samp data-tiptap-markdown-inline><strong>before <code>a&#9;b</code> after</strong></samp>',
+    [/<strong>before <code>a\tb<\/code> after<\/strong>/]],
+  ['tabs in nested code', '- Label\n\n  <pre data-tiptap-markdown-block><code class="language-js">a&#9;b</code></pre>',
+    [/<code class="language-js">a\tb<\/code>/]],
+  ['spaces on a blank line of quoted code', '> ~~~js\n> first\n>    \n> last\n> ~~~',
+    [/first\n   \nlast/]],
+  ['significant whitespace in headings and lists', '## Title&#32;\n\n- One&#9;two&#32;&#32;\n- <samp data-tiptap-markdown-inline><code>a&#9;b</code></samp>',
+    [/<h2>Title <\/h2>/, /One\ttwo  <\/p>/, /<code>a\tb<\/code>/]],
+  ['literal soft break after spaces', 'Before&#32;&#32;&#10;after', [/<p>Before  \nafter<\/p>/]],
+  ['whitespace inside pipe tables', '| A | B |\n| --- | --- |\n| One&#32;&#32;two&#10;three | `a  b` |',
+    [/One  two\nthree<\/p>/, /<code>a  b<\/code>/]],
+  ['blank paragraphs around a task list', 'Before\n\n\n\n- [x] Item\n\n\n\nAfter',
+    [/<p>Before<\/p><p><\/p><ul/, /<\/ul><p><\/p><p>After<\/p>/]],
   ['empty blockquote and multiline list item', '# Start\n\n>\n\n-\n  List text\n\nEnd', [/^<h1>Start<\/h1>/, /<blockquote>/, /<li><p>List text<\/p><\/li>/, /<p>End<\/p>/]],
   ['headings and code in ordered lists', '0. # Heading\n\n   ```bash\n   npm run dev\n   ```\n\n1. Next', [/<ol start="0">/, /<h1>Heading<\/h1>/, />npm run dev<\/code>/, /<li><p>Next<\/p><\/li>/]],
   ['separate lists with identical items', '- First\n\n+ Second', [/<\/ul><ul>/]],
@@ -31,6 +84,20 @@ const markdownRegressions = [
   ['dedent every line of indented code', '   ```\n   first\n    second\n  third\n   ```\n\n  \tfourth\t\tend', [/>first\n second\nthird<\/code>/, />fourth\t\tend<\/code>/]],
   ['inline code with significant whitespace', 'A ` padded` and `padded ` and ` ` and `  ``  `.', [/<code> padded<\/code>/, /<code>padded <\/code>/, /<code> <\/code>/, /<code> `` <\/code>/]],
   ['italic, linked code', '<samp data-tiptap-markdown-inline><a href="/docs"><code><em>a | b</em></code></a></samp>', [/<a[^>]*href="\/docs"><code><em>a \| b<\/em><\/code><\/a>/]],
+  ['styled spaces around nested extensions', '<strong>before <sup>2</sup> and <sub>2</sub> after</strong>', [/<strong>before <sup>2<\/sup> and <sub>2<\/sub> after<\/strong>/]],
+  ['repeated inner emphasis', '시작<strong><em>한</em>두<em>세</em></strong>끝', [/<strong><em>한<\/em>두<em>세<\/em><\/strong>/]],
+  ['crossing marks keep both spaces', '<samp data-tiptap-markdown-inline><strong>한 <em>두</em></strong><em> 세</em></samp>', [/<strong>한 <em>두<\/em><\/strong><em> 세<\/em>/]],
+  ['nested emphasis interrupted by link', '<strong><em>가</em><a href="/page">나</a><em>다</em></strong>', [/href="\/page"/, /<em>다<\/em>/]],
+  ['literal delimiters inside struck code', '<s><code>x `y` ~~</code></s>', [/<code><s>x `y` ~~<\/s><\/code>/]],
+  ['resized block image', '<img src="/fixtures/image.png" width="65" height="50" alt="A &amp; B">\n\nAfter', [/alt="A &amp; B"/, /width="65"/, /height="50"/]],
+  ['aligned paragraph and heading', '<p style="text-align: center">문단</p>\n\n<h2 style="text-align: right">제목</h2>', [/text-align: center/, /text-align: right/]],
+  ['preserved block keeps spacing and link checks', '<p data-tiptap-markdown-block style="text-align:center">  앞  <a href="javascript:alert(1)">뒤</a>  </p>', [/>  앞  뒤  <\/p>/]],
+  ['aligned block image', '<img src="/fixtures/image.png" style="text-align: right">\n\nAfter', [/text-align: right/]],
+  ['cell alignment requires a whole table', '<table><tr><th>T</th></tr><tr><td><p style="text-align: right">내용</p></td></tr></table>\n\nEnd', [/text-align: right/]],
+  ['headerless table without a phantom row', '<table><tr><td>첫 행</td></tr><tr><td>둘째</td></tr></table>\n\nEnd', [/<tr><td><p>첫 행/]],
+  ['table with a side header and row span', '<table><tr><th rowspan="2">머리</th><td>A</td></tr><tr><td>B</td></tr></table>\n\nEnd', [/<th rowspan="2"/]],
+  ['malformed column widths', '<table data-tiptap-markdown-block><tr><td colwidth="oops">A</td><td colwidth="1,2">B</td></tr></table>\n\nEnd', [/<td><p>A<\/p><\/td><td><p>B/]],
+  ['inline HTML keeps link checks', '<samp data-tiptap-markdown-inline><a href="javascript:alert(1)">text</a></samp>', [/^<p>text<\/p>$/]],
   ['empty and multiline headings', '#\n\nMulti *line\nheading*\n===', [/<h1><\/h1>/, /<h1>Multi <em>line\nheading<\/em><\/h1>/]],
   ['invalid GFM table candidate is ordinary text', '| abc | def |\n| --- |\n| bar |', [/^<p>\| abc \| def \|\n\| --- \|\n\| bar \|<\/p>$/]],
   ['hard breaks ignore Markdown indentation but keep literal spaces', 'A  \n    B\\\n  &#32; C', [/<p>A<br>B<br>  C<\/p>/]],
@@ -97,8 +164,11 @@ async function checkDocumentCodecs(editor) {
     }
     return {original, roundTrips, sanitized, adjacent, reopenedAdjacent, errors};
   });
-  assert.deepEqual(result.roundTrips.json.content, result.original);
-  assert.deepEqual(result.roundTrips.html.content, result.original);
+  assert.deepEqual(result.original.content.slice(-2).map((node) => node.type), ['codeBlock', 'paragraph']);
+  const saved = {...result.original, content: result.original.content.slice(0, -1)};
+  assert.deepEqual(result.roundTrips.json.content, saved);
+  assert.deepEqual(result.roundTrips.html.content, saved);
+  assert.equal(result.roundTrips.markdown.content.content.at(-1).type, 'codeBlock');
   assert.equal(result.roundTrips.mathInHtml, 4);
   assert.equal(result.roundTrips.title, 'Notes.htm');
   assert.deepEqual(result.sanitized.content.map((node) => node.type), ['heading', 'callout']);
@@ -127,7 +197,7 @@ async function copyMarkdown(page, source) {
   assert.equal((await page.evaluate(() => navigator.clipboard.readText())).replace(/\r\n/g, '\n'), source.replace(/\r\n/g, '\n'));
 }
 
-async function dropFiles(target, files, offset) {
+export async function dropFiles(target, files, offset) {
   await target.scrollIntoViewIfNeeded();
   return target.evaluate((element, {files, offset}) => {
     const transfer = new DataTransfer();
@@ -150,9 +220,14 @@ async function dropFiles(target, files, offset) {
 }
 
 async function verifyReopen(page, editor, expected) {
-  await page.waitForFunction((html) => document.querySelector('[data-testid="markdown-html"]')?.textContent === html, expected.html);
-  assert.equal(await page.getByTestId('markdown-html').textContent(), expected.html);
-  assert.deepEqual(JSON.parse(await page.getByTestId('markdown-json').textContent()), expected.json);
+  // Saving must omit the typing paragraph. Reopening restores it for editing.
+  assert.match(expected.html, /<\/pre><p><\/p>$/);
+  const savedHtml = expected.html.replace(/<p><\/p>$/, '');
+  await page.waitForFunction((html) => document.querySelector('[data-testid="markdown-html"]')?.textContent === html, savedHtml);
+  assert.equal(await page.getByTestId('markdown-html').textContent(), savedHtml);
+  assert.deepEqual(JSON.parse(await page.getByTestId('markdown-json').textContent()), {
+    ...expected.json, content: expected.json.content.slice(0, -1),
+  });
   await page.getByRole('button', {name: 'Save HTML and JSON'}).click();
   for (const format of ['HTML', 'JSON']) {
     await page.reload();
@@ -197,8 +272,34 @@ async function checkPasteAndReopen(page, editor, fixture) {
 
   assert.equal(await page.getByRole('button', {name: 'Paste Markdown'}).count(), 0);
 
+  // There may be no heading, list or inline mark for the paste detector.
+  for (const html of [
+    '<p style="text-align: center">가운데</p>',
+    '<p style="text-align: right"></p>',
+    '<p>앞</p><p></p><p></p><p>뒤</p>',
+    '<p></p><p></p><p></p>',
+    '<p>&nbsp;</p>',
+  ]) {
+    const {source, expected} = await editor.evaluate(({editor}, input) => {
+      editor.commands.setContent(input);
+      return {source: editor.getMarkdown(), expected: editor.getHTML()};
+    }, html);
+    await newDocument();
+    await copyMarkdown(page, source);
+    await editor.focus();
+    await page.keyboard.press('ControlOrMeta+v');
+    const verify = () => page.waitForFunction((html) =>
+      document.querySelector('.ProseMirror')?.editor.getHTML() === html, expected, {timeout: 5000});
+    await verify();
+    await newDocument();
+    assert.equal(await dropFiles(editor.locator('p').first(), [{name: 'paragraphs.md', source}]), true);
+    await verify();
+  }
+
   for (const [fragment, expected] of [
     ['[docs][guide]\n\n[guide]: /guide', '<a'],
+    ['word&#9;word&#32;\n', '<p>word\tword </p>'],
+    ['word&#160;word', '<p>word&nbsp;word</p>'],
     ['First line  \nsecond line', 'First line<br>second line'],
     ['Math $x^2$', 'data-latex="x^2"'],
     ['First line\nsecond line', '<p>First line</p><p>second line</p>'],
@@ -223,6 +324,7 @@ export async function smokeMarkdown(browser, url, artifactDir) {
     await page.goto(fixture.href);
     const existing = editor.getByText('Existing content', {exact: true});
     await existing.waitFor();
+    await checkLongMarkdown(editor);
     await checkMarkdownRegressions(editor);
     await editor.press('End');
     assert.equal(await dropFiles(existing, [{name: 'inline.MD', source: '**inserted** '}], 9), true);

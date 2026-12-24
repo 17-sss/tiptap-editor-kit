@@ -1,10 +1,15 @@
-import {useState, type ComponentProps} from 'react';
+import {startTransition, useState, type ComponentProps} from 'react';
 import {createRoot} from 'react-dom/client';
 import {useEditor} from '@tiptap/react';
 import {StarterKit} from '@tiptap/starter-kit';
 
 import {TiptapEditor, type TiptapDocumentSaveData, type TiptapEditorChangePayload, type TiptapEditorContentType, type TiptapEditorTheme, type TiptapThemeOptions} from './components/TiptapEditor';
 import './components/TiptapEditor/TiptapEditor.css';
+
+function storedDocument() {
+  const saved = localStorage.getItem('markdown-smoke-document');
+  return saved ? JSON.parse(saved) : undefined;
+}
 
 function MarkdownFixture() {
   const params = new URLSearchParams(window.location.search);
@@ -14,13 +19,15 @@ function MarkdownFixture() {
   const host = params.get('host');
   const [source, setSource] = useState('');
   const [contentType, setContentType] = useState<TiptapEditorContentType>(initialMarkdown ? 'markdown' : 'html');
-  const [content, setContent] = useState<ComponentProps<typeof TiptapEditor>['content']>(
-    initialMarkdown ? '# Initial Markdown' : '<p>Existing content</p>',
-  );
+  const [content, setContent] = useState<ComponentProps<typeof TiptapEditor>['content']>(() => {
+    if (params.has('saved-html')) return storedDocument()?.html;
+    return initialMarkdown ? '# Initial Markdown' : '<p>Existing content</p>';
+  });
   const [documentKey, setDocumentKey] = useState(0);
-  const [viewOnly, setViewOnly] = useState(false);
+  const [viewOnly, setViewOnly] = useState(params.has('viewer'));
   const [change, setChange] = useState<TiptapEditorChangePayload>();
   const [hostResult, setHostResult] = useState<{action: 'save' | 'saveAs'; data: TiptapDocumentSaveData}>();
+  const [reflections, setReflections] = useState(0);
 
   function load(nextContent: typeof content, type: TiptapEditorContentType = 'html') {
     setContent(nextContent);
@@ -29,12 +36,14 @@ function MarkdownFixture() {
   }
 
   function save() {
-    if (change) localStorage.setItem('markdown-smoke-document', JSON.stringify({html: change.html, json: change.json}));
+    if (!change || change.editor.view.composing) return;
+    change.editor.commands.closeHistoryGroup?.();
+    localStorage.setItem('markdown-smoke-document', JSON.stringify({html: change.html, json: change.json}));
   }
 
   function reopen(format: 'html' | 'json') {
-    const saved = localStorage.getItem('markdown-smoke-document');
-    if (saved) load(JSON.parse(saved)[format]);
+    const saved = storedDocument();
+    if (saved) load(saved[format]);
   }
 
   async function saveToHost(action: 'save' | 'saveAs', data: TiptapDocumentSaveData) {
@@ -43,6 +52,24 @@ function MarkdownFixture() {
     if (host === 'defer') {
       await new Promise<void>((resolve) => window.addEventListener('test-finish-save', () => resolve(), {once: true}));
     }
+    if (!params.has('echo')) return;
+    const reflect = () => reflectSave(data);
+    if (params.has('reverse')) window.addEventListener('test-reflect-' + action, reflect, {once: true});
+    else if (params.has('late')) window.addEventListener('test-reflect-save', reflect, {once: true});
+    else if (params.has('transition')) startTransition(reflect);
+    else reflect();
+  }
+
+  function reflectSave(data: TiptapDocumentSaveData) {
+    setReflections((count) => count + 1);
+    const echo = params.get('echo');
+    if (echo === 'markdown' || echo === 'json' || echo === 'html') {
+      setContent(data[echo] ?? '');
+      setContentType(echo === 'markdown' ? 'markdown' : 'html');
+    }
+    if (echo === 'json-reordered') setContent({content: data.json.content, type: 'doc'});
+    if (echo === 'json-defaults') setContent(JSON.parse(JSON.stringify(data.json, (key, value) =>
+      key === 'textAlign' && value === null ? undefined : value)));
   }
 
   return (
@@ -56,6 +83,9 @@ function MarkdownFixture() {
         <button onClick={save} disabled={!change}>Save HTML and JSON</button>
         <button onClick={() => reopen('html')}>Reopen HTML</button>
         <button onClick={() => reopen('json')}>Reopen JSON</button>
+        {params.has('restore') && hostResult && (
+          <button onClick={() => load(hostResult.data.json)}>Restore saved version</button>
+        )}
       </div>
       <TiptapEditor
         content={content}
@@ -72,7 +102,7 @@ function MarkdownFixture() {
       />
       <output data-testid="markdown-html" hidden>{change?.html}</output>
       <output data-testid="markdown-json" hidden>{change && JSON.stringify(change.json)}</output>
-      <output data-testid="document-host-save" hidden>{hostResult && JSON.stringify(hostResult)}</output>
+      <output data-testid="document-host-save" data-reflections={reflections} hidden>{hostResult && JSON.stringify(hostResult)}</output>
     </main>
   );
 }

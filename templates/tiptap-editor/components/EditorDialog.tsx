@@ -1,11 +1,12 @@
 import {useEffect, useRef, type ReactNode} from 'react';
 
+import type {Editor} from '@tiptap/core';
 import {Dialog} from 'radix-ui';
 
 interface EditorDialogProps {
   open: boolean;
   onClose: () => void;
-  restoreFocus: () => void;
+  editor: Editor | null;
   title: string;
   description?: string;
   portalContainer: HTMLElement | null;
@@ -13,7 +14,7 @@ interface EditorDialogProps {
   children: ReactNode;
 }
 
-export function EditorDialog({open, onClose, restoreFocus, title, description, portalContainer, mobilePresentation, children}: EditorDialogProps) {
+export function EditorDialog({open, onClose, editor, title, description, portalContainer, mobilePresentation, children}: EditorDialogProps) {
   const contentRef = useRef<HTMLDivElement>(null);
   const titleRef = useRef<HTMLHeadingElement>(null);
 
@@ -54,7 +55,11 @@ export function EditorDialog({open, onClose, restoreFocus, title, description, p
           }}
           onCloseAutoFocus={(event) => {
             event.preventDefault();
-            restoreFocus();
+            // Radix runs this after unmount. A new focus target already owns the next keystroke.
+            const doc = portalContainer.ownerDocument;
+            if (doc.activeElement === doc.body && editor && !editor.isDestroyed && editor.isEditable) {
+              editor.view.focus();
+            }
           }}
         >
           <Dialog.Title ref={titleRef} tabIndex={-1} className="tiptap-editor-dialog-title">{title}</Dialog.Title>

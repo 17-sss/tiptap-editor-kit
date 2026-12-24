@@ -1,8 +1,11 @@
 import type {Editor, JSONContent} from '@tiptap/core';
 import {DOMParser as ProseMirrorDOMParser} from '@tiptap/pm/model';
-import createDOMPurify from 'dompurify';
 import katex from 'katex';
 
+import {createChangePayload} from './changePayload';
+import {styleDocumentCode} from './documentCode';
+import {resolveHeadingLinks, sanitizeDocumentHtml} from './documentHtml';
+import {styleDocument, styleDocumentBlocks} from './documentStyles';
 import {parseMarkdownDocument} from './markdown';
 
 export type TiptapDocumentFormat = 'markdown' | 'json' | 'html';
@@ -13,34 +16,24 @@ export const DOCUMENT_FILE_TYPES = {
   html: {extension: '.html', accept: ['.html', '.htm'], mime: 'text/html'},
 } as const;
 
-export const MAX_DOCUMENT_FILE_SIZE = 32 * 1024 * 1024;
+// Opening replaces a document. A drop can insert several files into an existing draft.
+export const MAX_DOCUMENT_FILE_SIZE = 64 * 1024 * 1024;
+export const MAX_DOCUMENT_DROP_SIZE = 32 * 1024 * 1024;
 
 const documentFormats = Object.keys(DOCUMENT_FILE_TYPES) as TiptapDocumentFormat[];
 const htmlDocumentMarker = 'data-tiptap-document';
-// Mermaid registers hooks on the shared DOMPurify instance when it renders.
-const documentPurifier = createDOMPurify();
+
+// Ordinary HTML fragments still use the editor's normal whitespace handling.
+// parseDocumentFile verifies the wrapper after sanitizing the document.
+export function isSavedHtmlDocument(source: string) {
+  return /^\s*<!doctype html>/i.test(source) && source.includes(`${htmlDocumentMarker}="1"`);
+}
 
 export function getDocumentFileAccept(markdownEnabled: boolean) {
   return documentFormats
     .filter((format) => format !== 'markdown' || markdownEnabled)
     .flatMap((format) => DOCUMENT_FILE_TYPES[format].accept)
     .join(',');
-}
-
-const sanitization = {
-  USE_PROFILES: {html: true},
-  ADD_TAGS: ['callout', 'emphasize-box'],
-  ADD_ATTR: ['target'],
-  FORBID_TAGS: ['style', 'form', 'title'],
-};
-
-function sanitizeDocumentHtml(source: string) {
-  const fragment = documentPurifier.sanitize(source, {...sanitization, RETURN_DOM_FRAGMENT: true});
-  if (!fragment) throw new Error('Could not sanitize the HTML document.');
-  for (const link of fragment.querySelectorAll<HTMLAnchorElement>('a[target="_blank" i]')) {
-    link.relList.add('noopener', 'noreferrer');
-  }
-  return fragment;
 }
 
 export function getDocumentFileFormat(name: string) {
@@ -88,8 +81,8 @@ export async function readDocumentFile(editor: Editor, file: File) {
   return {format, content: parseDocumentFile(editor, format, source)};
 }
 
-export function serializeDocumentFile(editor: Editor, format: TiptapDocumentFormat, fileName: string): string {
-  if (format === 'json') return JSON.stringify(editor.getJSON(), null, 2) + '\n';
+export function serializeDocumentFile(editor: Editor, format: TiptapDocumentFormat, fileName: string, tableLabel?: string): string {
+  if (format === 'json') return JSON.stringify(createChangePayload(editor).json, null, 2) + '\n';
   if (format === 'markdown') {
     if (!editor.markdown) throw new Error('Markdown is not enabled for this editor.');
     const source = editor.getMarkdown();
@@ -105,13 +98,15 @@ export function serializeDocumentFile(editor: Editor, format: TiptapDocumentForm
   viewport.name = 'viewport';
   viewport.content = 'width=device-width, initial-scale=1';
   doc.head.append(viewport);
-  const style = doc.createElement('style');
-  style.textContent = 'body{max-width:70ch;margin:2rem auto;padding:0 1rem;font:1rem/1.6 system-ui,sans-serif;overflow-wrap:break-word}code{white-space:break-spaces}pre{overflow:auto;padding:1rem;background:#f1f3f5}pre code{white-space:inherit}img{max-width:100%;height:auto}table{border-collapse:collapse}th,td{border:1px solid #adb5bd;padding:.25rem .5rem}callout,emphasize-box{display:block;border:var(--tiptap-callout-border-width,1px) solid var(--tiptap-callout-border-color,#adb5bd);background:var(--tiptap-callout-background-color,transparent);padding:0 .75rem}';
-  doc.head.append(style);
+  styleDocument(doc, editor.view.dom);
   const content = doc.createElement('div');
   content.setAttribute(htmlDocumentMarker, '1');
-  content.append(sanitizeDocumentHtml(editor.getHTML()));
+  content.append(sanitizeDocumentHtml(createChangePayload(editor).html));
   doc.body.append(content);
+  const headings = content.querySelectorAll('h1[id],h2[id],h3[id],h4[id],h5[id],h6[id]');
+  resolveHeadingLinks(content, new Set(Array.from(headings, heading => heading.id)));
+  styleDocumentBlocks(content, tableLabel);
+  styleDocumentCode(content, editor.view.dom);
 
   // Native MathML keeps the downloaded file readable without CSS, scripts, or a CDN.
   for (const node of doc.body.querySelectorAll<HTMLElement>('[data-type="inline-math"],[data-type="block-math"]')) {

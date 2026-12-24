@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import * as regressions from './document-regressions.mjs';
+import * as htmlExport from './html-export-smoke.mjs';
 import {readFile} from 'node:fs/promises';
 
 const content = '# Local document\n\nA **saved** equation: $x^2$.\n\n$$\n\\frac{a}{b}\n$$';
@@ -166,6 +167,189 @@ async function exerciseMarkdownRoundTrip(page, fixture) {
   assert.deepEqual(savedFromClipboard, savedFromFile);
 }
 
+async function exerciseNestedTasks(page, fixture) {
+  const url = fixture + '?files';
+  await page.context().grantPermissions(['clipboard-read', 'clipboard-write'], {origin: new URL(url).origin});
+  await page.goto(url);
+  const ui = documentUI(page);
+  const snapshot = () => ui.editor.evaluate(({editor}) => editor.getJSON());
+  await ui.editor.evaluate(({editor}) => editor.commands.setContent(
+    '<p>Start</p><p></p>' +
+    '<ul data-type="taskList"><li data-type="taskItem" data-checked="true"><p>First</p>' +
+    '<ol start="20"><li><p>Twenty</p></li><li><p>Twenty-one</p></li></ol>' +
+    '<pre><code class="language-js">\tlet value = 1\n\t\tvalue++</code></pre></li>' +
+    '<li data-type="taskItem"><p>Second</p><ul><li><p></p></li><li><p>List</p></li></ul></li>' +
+    '<li data-type="taskItem"><p>Third</p>' +
+    '<ul data-type="taskList"><li data-type="taskItem"><p>Child A</p></li></ul>' +
+    '<ul data-type="taskList"><li data-type="taskItem"><p>Child B</p></li></ul></li></ul>' +
+    '<p></p><ol><li><p>Parent</p><ul data-type="taskList"><li data-type="taskItem">' +
+    '<p style="text-align:right"><strong>Nested</strong></p><p>Another paragraph</p></li></ul></li></ol>' +
+    '<p>End</p>',
+  ));
+  const original = await snapshot();
+  const file = await saveAsFile(page, ui, 'nested', 'markdown');
+  const source = file.buffer.toString();
+  assert.match(source, /^Start\n{4}- \[x\] First/);
+  await page.reload();
+  await loadFile(page, ui, {...file, mimeType: 'text/markdown'});
+  await ui.bar.getByText(file.name, {exact: true}).waitFor();
+  assert.deepEqual(await snapshot(), original);
+  await pasteMarkdown(page, ui.editor, source);
+  await ui.editor.getByText('End', {exact: true}).waitFor();
+  assert.deepEqual(await snapshot(), original);
+}
+
+async function exerciseExtendedFormatting(page, fixture) {
+  const ui = documentUI(page);
+  const url = fixture + '?files';
+  const snapshot = () => ui.editor.evaluate(({editor}) => editor.getJSON());
+  await page.context().grantPermissions(['clipboard-read', 'clipboard-write'], {origin: new URL(url).origin});
+  await page.route('**/fixtures/image.png', (route) => route.fulfill({
+    contentType: 'image/png',
+    body: Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+a+XkAAAAASUVORK5CYII=', 'base64'),
+  }));
+  async function open(name, buffer) {
+    await page.goto(url);
+    await loadFile(page, ui, {name, mimeType: 'application/octet-stream', buffer});
+    await ui.bar.getByText(name, {exact: true}).waitFor();
+  }
+
+  const source = [
+    '##### 제목 5',
+    '###### 제목 6',
+    '**일반 단어**를 *기울임*과 ~~취소선~~으로 표시합니다.',
+    '**바깥 *중첩* 강조**와 <u><code>sample()</code></u>',
+    '**일반 [링크](/guide) 설명**과 ~~`old()`~~',
+    '<strong>C++</strong>의 <strong>(설정)</strong>을 열고 <s>getValue()</s>를 호출합니다.',
+    '<s><code>x `y` ~~</code></s>',
+    ':::callout\n\nx<sup>2</sup> + H<sub>2</sub>O, <mark>option=value</mark>\n\n:::',
+    '1. **시작**\n2. 목록\n   - [x] 선택\n   - [ ] 미선택',
+    '글 <img width="65" src="/fixtures/image.png" alt="예시"> 끝',
+    '마지막 문단',
+  ].join('\n\n');
+
+  async function checkSource(lastLine) {
+    const {content} = await snapshot();
+    const runs = (block) => block.content.map((node) => [node.text, ...(node.marks ?? []).map(({type}) => type)]);
+    assert.equal(content.length, 11);
+    assert.deepEqual(content.slice(0, 2).map((n) => [n.type, n.attrs.level, n.content[0].text]),
+      [['heading', 5, '제목 5'], ['heading', 6, '제목 6']]);
+    assert.deepEqual(runs(content[2]), [['일반 단어', 'bold'], ['를 '], ['기울임', 'italic'], ['과 '], ['취소선', 'strike'], ['으로 표시합니다.']]);
+    assert.deepEqual(runs(content[3]), [['바깥 ', 'bold'], ['중첩', 'bold', 'italic'], [' 강조', 'bold'], ['와 '], ['sample()', 'code', 'underline']]);
+    assert.deepEqual(runs(content[4]), [['일반 ', 'bold'], ['링크', 'link', 'bold'], [' 설명', 'bold'], ['과 '], ['old()', 'code', 'strike']]);
+    assert.equal(content[4].content[1].marks[0].attrs.href, '/guide');
+    assert.deepEqual(runs(content[5]), [['C++', 'bold'], ['의 '], ['(설정)', 'bold'], ['을 열고 '], ['getValue()', 'strike'], ['를 호출합니다.']]);
+    assert.deepEqual(runs(content[6]), [['x `y` ~~', 'code', 'strike']]);
+    assert.equal(content[7].type, 'callout');
+    assert.deepEqual(runs(content[7].content[0]), [['x'], ['2', 'superscript'], [' + H'], ['2', 'subscript'], ['O, '], ['option=value', 'highlight']]);
+    assert.equal(content[8].type, 'orderedList');
+    assert.deepEqual(runs(content[8].content[0].content[0]), [['시작', 'bold']]);
+    const [label, tasks] = content[8].content[1].content;
+    assert.deepEqual(runs(label), [['목록']]);
+    assert.equal(tasks.type, 'taskList');
+    assert.deepEqual(tasks.content.map((n) => [n.attrs.checked, n.content[0].content[0].text]), [[true, '선택'], [false, '미선택']]);
+    const [left, image, right] = content[9].content;
+    assert.deepEqual([left.text, image.type, image.attrs.src, image.attrs.width, image.attrs.alt, right.text],
+      ['글 ', 'inlineImage', '/fixtures/image.png', 65, '예시', ' 끝']);
+    assert.equal(await ui.editor.locator('img[alt="예시"]').evaluate((el) => el.width), 65);
+    assert.deepEqual(runs(content[10]), [[lastLine]]);
+  }
+
+  await open('extended.md', Buffer.from(source));
+  await checkSource('마지막 문단');
+  const original = await snapshot();
+  await ui.editor.locator('p').last().click();
+  await page.keyboard.press('End');
+  await page.keyboard.insertText(' 수정');
+  const expected = await snapshot();
+  await checkSource('마지막 문단 수정');
+  const toggle = page.getByRole('button', {name: 'Toggle view only'});
+  await toggle.click();
+  await checkSource('마지막 문단 수정');
+  assert.deepEqual(await snapshot(), expected);
+  await toggle.click();
+  const markdown = await saveAsFile(page, ui, 'extended', 'markdown');
+  const json = await saveAsFile(page, ui, 'extended', 'json');
+  await open(json.name, json.buffer);
+  assert.deepEqual(await snapshot(), expected);
+  await pasteMarkdown(page, ui.editor, source);
+  await ui.editor.locator('h6').waitFor();
+  assert.deepEqual(await snapshot(), original);
+  await open(markdown.name, markdown.buffer);
+  await checkSource('마지막 문단 수정');
+  assert.deepEqual(await snapshot(), expected);
+  for (const text of ['**일반 단어**를 *기울임*과 ~~취소선~~으로', '**바깥 *중첩* 강조**와', '**일반 [링크](/guide) 설명**과 ~~`old()`~~']) {
+    assert.ok(markdown.buffer.toString().includes(text), text);
+  }
+  await pasteMarkdown(page, ui.editor, markdown.buffer.toString());
+  await ui.editor.locator('h6').waitFor();
+  assert.deepEqual(await snapshot(), expected);
+
+  // Produce punctuation and whitespace boundaries through the actual formatting button.
+  for (const [prefix, text, suffix] of [['', 'C++', '의'], ['', '(설정)', '을'], ['앞', ' 본문 ', '뒤']]) {
+    await page.getByRole('button', {name: 'New blank document'}).click();
+    await ui.editor.fill(prefix + text);
+    await ui.editor.evaluate((el, [from, to]) => el.editor.commands.setTextSelection({from, to}),
+      [prefix.length + 1, prefix.length + text.length + 1]);
+    await ui.toolbar.getByRole('button', {name: 'Bold', exact: true}).click();
+    assert.equal(await ui.editor.locator('strong').textContent(), text);
+    await page.keyboard.press('ArrowRight');
+    await ui.toolbar.getByRole('button', {name: 'Bold', exact: true}).click();
+    await page.keyboard.insertText(suffix);
+    assert.equal(await ui.editor.textContent(), prefix + text + suffix);
+    assert.equal(await ui.editor.locator('strong').textContent(), text);
+    const styled = await snapshot();
+    const saved = await saveAsFile(page, ui, 'styled', 'markdown');
+    await open(saved.name, saved.buffer);
+    assert.deepEqual(await snapshot(), styled, text);
+  }
+
+  await open('colors.md', Buffer.from('앞 **색상** 뒤'));
+  const selectColor = () => ui.editor.evaluate(({editor}) => editor.commands.setTextSelection({from: 3, to: 5}));
+  await selectColor();
+  const picker = ui.toolbar.getByLabel('Text color', {exact: true});
+  await picker.evaluate((input) => {
+    input.value = '#1a2b3c';
+    input.dispatchEvent(new Event('input', {bubbles: true}));
+  });
+  const colored = await snapshot();
+  assert.equal(colored.content[0].content[1].marks.find((mark) => mark.type === 'textStyle').attrs.color, '#1a2b3c');
+  for (const format of ['markdown', 'html', 'json']) {
+    const saved = await saveAsFile(page, ui, 'colored', format);
+    await open(saved.name, saved.buffer);
+    await selectColor();
+    await ui.toolbar.getByRole('button', {name: 'Clear text color'}).waitFor();
+    assert.equal(await picker.inputValue(), '#1a2b3c', format + ' changed the text color picker');
+    assert.deepEqual(await snapshot(), colored);
+  }
+
+  // Empty paragraphs made with Enter are distinct from a typed non-breaking space.
+  await open('spaces.html', Buffer.from(
+    '<p></p><p></p><p>Before</p><p>&nbsp;</p><p></p><p></p>' +
+    '<ul><li><p>Item</p><p></p><p>Next</p></li></ul>' +
+    '<callout><p>One</p><p></p><p>Two</p></callout><p>After</p>',
+  ));
+  await ui.editor.getByText('After', {exact: true}).click();
+  await page.keyboard.press('End');
+  await page.keyboard.press('Enter');
+  await page.keyboard.press('Enter');
+  const spaced = await snapshot();
+  assert.equal(spaced.content[3].content[0].text, '\u00a0');
+  assert.equal(spaced.content[6].content[0].content.length, 3);
+  assert.equal(spaced.content[7].content.length, 3);
+  assert.equal(spaced.content.length, 11);
+  assert.ok(spaced.content.slice(-2).every((node) => node.type === 'paragraph' && !node.content));
+  const spaces = await saveAsFile(page, ui, 'spaces', 'markdown');
+  await open(spaces.name, spaces.buffer);
+  assert.deepEqual(await snapshot(), spaced);
+  await open('blank.html', Buffer.from('<p></p><p></p><p></p>'));
+  const empty = await snapshot();
+  assert.equal(empty.content.length, 3);
+  const blank = await saveAsFile(page, ui, 'blank', 'markdown');
+  await open(blank.name, blank.buffer);
+  assert.deepEqual(await snapshot(), empty);
+}
+
 async function exerciseMixedDocumentRoundTrip(page, fixture) {
   const url = fixture + '?files';
   await page.context().grantPermissions(['clipboard-read', 'clipboard-write'], {origin: new URL(url).origin});
@@ -265,6 +449,114 @@ async function assertDocumentControlsFit(ui) {
   }
 }
 
+async function exerciseStructuredTables(page, fixture) {
+  await page.context().grantPermissions(['clipboard-read', 'clipboard-write'], {origin: new URL(fixture).origin});
+  await page.goto(fixture + '?files');
+  const ui = documentUI(page);
+  const html = [
+    '<p style="text-align: center">가운데 <strong>정렬</strong> <span data-type="inline-math" data-latex="x+y"></span></p>',
+    '<table style="text-align: right"><tbody>',
+    '<tr><td colspan="2" colwidth="120,160">병합</td></tr>',
+    '<tr><td colwidth="120"><p>첫째</p><p>둘째</p></td>',
+    '<td colwidth="160"><ul><li>사과</li><li>배</li></ul></td></tr>',
+    '</tbody></table>',
+    '<table><tr><th style="text-align:right">Plain</th></tr><tr><td style="text-align:right">Cell</td></tr></table>',
+    '<table><tr><th>Second</th></tr><tr><td>Value</td></tr></table>',
+    '<table><tr><th style="text-align:left">Left</th><th>Default</th></tr>' +
+    '<tr><td style="text-align:right">Right</td><td style="text-align:center">Center</td></tr></table>',
+    '<p>마지막 문단</p>',
+  ].join('');
+  const snapshot = () => ui.editor.evaluate(({editor}) => editor.getJSON());
+  await loadFile(page, ui, {name: 'table.html', mimeType: 'text/html', buffer: Buffer.from(html)});
+  await ui.editor.getByText('Cell', {exact: true}).click();
+  await page.keyboard.press('End');
+  await page.keyboard.insertText('   a\tb ');
+  await ui.editor.getByText('둘째').click();
+  await page.keyboard.press('Home');
+  await page.keyboard.insertText('  ');
+  await ui.editor.getByText('마지막 문단').click();
+  await page.keyboard.press('End');
+  await page.keyboard.insertText(' 수정');
+  const original = await snapshot();
+  assert.equal(original.content[0].attrs.textAlign, 'center');
+  assert.equal(original.content[0].content.at(-1).attrs.latex, 'x+y');
+  const table = original.content[1];
+  assert.equal(table.attrs.textAlign, 'right');
+  assert.equal(table.content.length, 2);
+  const cell = table.content[0].content[0];
+  assert.equal(cell.attrs.colspan, 2);
+  assert.deepEqual(cell.attrs.colwidth, [120, 160]);
+  assert.equal(table.content[1].content[0].content.length, 2);
+  assert.equal(table.content[1].content[0].content[1].content[0].text, '  둘째');
+  assert.equal(table.content[1].content[1].content[0].type, 'bulletList');
+  const alignment = table => table.content.map(row => row.content.map(cell => cell.attrs.align));
+  assert.deepEqual(alignment(original.content[2]), [['right'], ['right']]);
+  assert.equal(original.content[2].content[1].content[0].content[0].content[0].text, 'Cell   a\tb ');
+  assert.deepEqual(alignment(original.content[4]), [['left', null], ['right', 'center']]);
+  await previewAndResume(page, ui);
+  for (const format of ['markdown', 'json', 'html']) {
+    const saved = await saveAsFile(page, ui, 'table', format);
+    await page.reload();
+    await loadFile(page, ui, {...saved, mimeType: 'application/octet-stream'});
+    await ui.editor.getByText('마지막 문단 수정').waitFor();
+    assert.deepEqual(await snapshot(), original, format);
+    if (format === 'markdown') {
+      const source = saved.buffer.toString();
+      assert.match(source, /\| Plain\s*\|\n\| -+: \|/);
+      assert.match(source, /\| Second\s*\|/);
+      await pasteMarkdown(page, ui.editor, source);
+      await ui.editor.getByText('마지막 문단 수정').waitFor();
+      assert.deepEqual(await snapshot(), original, 'paste');
+    }
+  }
+}
+
+async function exerciseHeadingLinks(page, fixture) {
+  await page.goto(fixture + '?files');
+  const ui = documentUI(page);
+  const id = '문서.항목-2';
+  const html = `<p><a href="#${encodeURIComponent(id)}"><strong>항목으로 이동</strong></a></p>` +
+    '<p>본문</p>'.repeat(35) + `<h2 id="${id}">두 번째 항목</h2><p>끝</p>`;
+  const heading = ui.editor.locator('h2');
+  const inView = () => heading.evaluate((element) => new Promise((resolve) => {
+    const observer = new IntersectionObserver(([entry]) => {
+      observer.disconnect();
+      resolve(entry.isIntersecting);
+    });
+    observer.observe(element);
+  }));
+  const toggle = page.getByRole('button', {name: 'Toggle view only'});
+  await loadFile(page, ui, {name: 'anchors.html', mimeType: 'text/html', buffer: Buffer.from(html)});
+  assert.equal(await heading.getAttribute('id'), id);
+  await heading.click();
+  await page.keyboard.press('End');
+  await page.keyboard.insertText(' 수정');
+  for (const format of ['markdown', 'json', 'html']) {
+    const saved = await saveAsFile(page, ui, 'anchors', format);
+    if (format === 'html') assert.doesNotMatch(saved.buffer.toString(), /<a [^>]*target="_blank"/);
+    await page.reload();
+    await loadFile(page, ui, {...saved, mimeType: 'application/octet-stream'});
+    await heading.filter({hasText: '두 번째 항목 수정'}).waitFor();
+    assert.equal(await heading.getAttribute('id'), id);
+    await page.evaluate((id) => {
+      const other = document.createElement('h2');
+      other.id = id;
+      other.textContent = 'Other document';
+      document.body.prepend(other);
+    }, id);
+    await toggle.click();
+    const link = ui.editor.getByRole('link', {name: '항목으로 이동'});
+    await link.scrollIntoViewIfNeeded();
+    assert.equal(await inView(), false);
+    if (format === 'json') await link.press('Enter');
+    else await link.locator('strong').click();
+    assert.equal(await inView(), true);
+    assert.equal(page.context().pages().length, 1);
+    assert.equal(page.url(), fixture + '?files');
+    await toggle.click();
+  }
+}
+
 async function exerciseOverlappingLinks(page, fixture) {
   const ui = documentUI(page);
   const url = fixture + '?files';
@@ -311,6 +603,39 @@ async function exerciseOverlappingLinks(page, fixture) {
   }
 }
 
+async function exerciseOfflineFiles(page, fixture) {
+  await page.goto(fixture + '?files');
+  const ui = documentUI(page);
+  await ui.editor.getByText('Existing content').waitFor();
+  const requests = [];
+  page.on('request', (request) => {
+    if (/^https?:/.test(request.url())) requests.push(request.resourceType());
+  });
+  page.on('websocket', () => requests.push('websocket'));
+  await page.context().setOffline(true);
+
+  const pixel = 'R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7';
+  const image = ui.editor.locator('img[alt="local.gif"]');
+  await ui.editor.press('End');
+  await page.locator('.tiptap-editor-file-input').setInputFiles({
+    name: 'local.gif', mimeType: 'image/gif', buffer: Buffer.from(pixel, 'base64'),
+  });
+  await ui.dirty.waitFor();
+  assert.equal(await image.getAttribute('src'), 'data:image/gif;base64,' + pixel);
+  for (const format of ['markdown', 'json', 'html']) {
+    const saved = await saveAsFile(page, ui, 'local', format);
+    assert.ok(saved.buffer.includes(pixel), format);
+    await page.getByText('New blank document').click();
+    await image.waitFor({state: 'detached'});
+    await loadFile(page, ui, {...saved, mimeType: 'application/octet-stream'});
+    await ui.editor.getByText('Existing content').waitFor();
+    assert.equal(await image.getAttribute('src'), 'data:image/gif;base64,' + pixel);
+    await image.evaluate((el) => el.decode());
+    await ui.dirty.waitFor({state: 'hidden'});
+  }
+  assert.deepEqual(requests, []);
+}
+
 async function exerciseDownloads(page, fixture, artifactDir) {
   await page.setViewportSize({width: 320, height: 800});
   await page.goto(fixture + '?files');
@@ -352,6 +677,9 @@ async function exerciseDownloads(page, fixture, artifactDir) {
   assert.equal(saved.name, 'notes.md');
   assert.match(saved.buffer.toString(), /# Local document/);
   await page.getByRole('status').getByText('Download started.').waitFor();
+  assert.ok(await ui.toolbar.locator('.tiptap-editor-toolbar').evaluate((el) => el.clientWidth >= 100));
+  await ui.toolbar.getByRole('button', {name: 'Dismiss notification'}).click();
+  await ui.toolbar.getByRole('status').waitFor({state: 'hidden'});
 
   const downloaded = [];
   for (const [format, extension] of [['json', '.json'], ['html', '.html'], ['markdown', '.md']]) {
@@ -551,7 +879,7 @@ async function exerciseExternalDocumentSaves(page, fixture) {
 
 export async function smokeDocumentFiles(browser, url, artifactDir) {
   const fixture = new URL('markdown-editor.html', url).href;
-  for (const test of [...Object.values(regressions), exerciseDownloads, exerciseMarkdownRoundTrip, exerciseMixedDocumentRoundTrip, exerciseOverlappingLinks, exerciseDesktopSave, exerciseSaveDestination, exerciseHostSaves, exerciseExternalDocumentSaves]) {
+  for (const test of [...Object.values(regressions), ...Object.values(htmlExport), exerciseOfflineFiles, exerciseDownloads, exerciseExtendedFormatting, exerciseNestedTasks, exerciseMarkdownRoundTrip, exerciseMixedDocumentRoundTrip, exerciseStructuredTables, exerciseHeadingLinks, exerciseOverlappingLinks, exerciseDesktopSave, exerciseSaveDestination, exerciseHostSaves, exerciseExternalDocumentSaves]) {
     const page = await browser.newPage({acceptDownloads: true});
     page.setDefaultTimeout(10000);
     try {

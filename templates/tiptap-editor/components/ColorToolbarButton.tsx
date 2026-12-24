@@ -137,7 +137,14 @@ export function HighlightColorIcon({color}: HighlightColorIconProps) {
 }
 
 function getColorInputValue(color: string, fallbackColor: string) {
-  return /^#[0-9a-f]{6}$/i.test(color) ? color : fallbackColor;
+  if (typeof color !== 'string') return fallbackColor;
+  if (/^#[0-9a-f]{6}$/i.test(color)) return color;
+  if (/^#[0-9a-f]{3}$/i.test(color)) return color.replace(/[0-9a-f]/gi, '$&$&');
+  // Older HTML files stored the browser's normalized rgb() spelling.
+  const rgb = /^rgb\(\s*(\d{1,3})\s*,\s*(\d{1,3})\s*,\s*(\d{1,3})\s*\)$/i.exec(color);
+  const channels = rgb?.slice(1).map(Number);
+  if (!channels || channels.some(value => value > 255)) return fallbackColor;
+  return '#' + channels.map(value => value.toString(16).padStart(2, '0')).join('');
 }
 
 const colorToolbarButtonWrapCn = 'tiptap-editor-color-toolbar-button-wrap';

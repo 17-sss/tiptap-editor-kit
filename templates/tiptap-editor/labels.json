@@ -18,16 +18,20 @@
       "discardDescription": "지금 문서의 변경 사항을 버리고 선택한 파일을 열까요?",
       "discard": "변경 사항 버리고 열기",
       "unsupported": ".md, .json 또는 .html 파일을 선택해 주세요.",
-      "oversized": "문서 파일은 32 MiB 이하여야 합니다.",
+      "oversized": "문서 파일의 총 크기는 {{max}} MiB 이하여야 합니다.",
       "openFailed": "파일을 열지 못했습니다.",
+      "invalidJSON": "JSON 문서를 불러오지 못했습니다.",
       "saveFailed": "문서를 저장하지 못했습니다.",
+      "dismiss": "알림 닫기",
       "dropFailed": "놓은 파일을 삽입하지 못했습니다.",
       "dropChanged": "문서가 변경되어 파일을 삽입하지 않았습니다.",
       "markdownLoss": "일부 서식은 Markdown에 저장되지 않습니다. 모든 편집 데이터를 보존하려면 Tiptap JSON을 선택하세요."
     },
     "placeholder": "내용을 입력하세요.",
     "toolbar": {
-      "ariaLabel": "텍스트 편집 도구"
+      "ariaLabel": "텍스트 편집 도구",
+      "scrollLeft": "툴바 왼쪽으로 이동",
+      "scrollRight": "툴바 오른쪽으로 이동"
     },
     "groups": {
       "history": "기록",
@@ -96,6 +100,7 @@
     },
     "table": {
       "label": "표",
+      "scrollable": "가로로 스크롤할 수 있는 표",
       "insert": "표 삽입",
       "insertTable": "표 삽입",
       "addColumnBefore": "왼쪽 열 추가",
@@ -136,11 +141,14 @@
       "label": "이미지 업로드 상태",
       "pending": "대기 중",
       "uploading": "업로드 중",
+      "processing": "서버 처리 중",
       "complete": "업로드 완료",
       "failed": "업로드 실패",
       "cancel": "업로드 취소",
       "dismiss": "알림 닫기",
-      "progress": "{{fileName}} 업로드 진행률"
+      "progress": "{{fileName}} 업로드 진행률",
+      "retry": "다시 시도",
+      "exclude": "제외"
     },
     "customBlocks": {
       "callout": "콜아웃",
@@ -199,7 +207,8 @@
       "imageFileOnly": "이미지 파일만 업로드할 수 있습니다.",
       "imageMaxFileSize": "이미지는 최대 {{max}}MB까지 업로드할 수 있습니다.",
       "imageReadFailed": "이미지를 읽을 수 없습니다.",
-      "imageUploadFailed": "이미지 업로드에 실패했습니다."
+      "imageUploadFailed": "이미지 업로드에 실패했습니다.",
+      "imagePositionLost": "이미지를 삽입할 위치가 사라졌습니다."
     }
   },
   "en": {
@@ -221,16 +230,20 @@
       "discardDescription": "Discard changes to this document and open the selected file?",
       "discard": "Discard and open",
       "unsupported": "Choose a .md, .json, or .html file.",
-      "oversized": "Document files must be 32 MiB or less.",
+      "oversized": "Document files must total {{max}} MiB or less.",
       "openFailed": "Could not open the file.",
+      "invalidJSON": "Could not load the JSON document.",
       "saveFailed": "Could not save the document.",
+      "dismiss": "Dismiss notification",
       "dropFailed": "Could not insert the dropped file.",
       "dropChanged": "The document changed. The dropped file was not inserted.",
       "markdownLoss": "Markdown does not preserve all formatting. Choose Tiptap JSON to keep the full editor document."
     },
     "placeholder": "Enter content.",
     "toolbar": {
-      "ariaLabel": "Text editing tools"
+      "ariaLabel": "Text editing tools",
+      "scrollLeft": "Scroll toolbar left",
+      "scrollRight": "Scroll toolbar right"
     },
     "groups": {
       "history": "History",
@@ -299,6 +312,7 @@
     },
     "table": {
       "label": "Table",
+      "scrollable": "Scrollable table",
       "insert": "Insert table",
       "insertTable": "Insert table",
       "addColumnBefore": "Add column before",
@@ -339,11 +353,14 @@
       "label": "Image upload status",
       "pending": "Waiting",
       "uploading": "Uploading",
+      "processing": "Processing",
       "complete": "Upload complete",
       "failed": "Upload failed",
       "cancel": "Cancel upload",
       "dismiss": "Dismiss notification",
-      "progress": "Upload progress for {{fileName}}"
+      "progress": "Upload progress for {{fileName}}",
+      "retry": "Retry",
+      "exclude": "Exclude"
     },
     "customBlocks": {
       "callout": "Callout",
@@ -402,7 +419,8 @@
       "imageFileOnly": "Only image files can be uploaded.",
       "imageMaxFileSize": "Images can be up to {{max}}MB.",
       "imageReadFailed": "Could not read the image.",
-      "imageUploadFailed": "Image upload failed."
+      "imageUploadFailed": "Image upload failed.",
+      "imagePositionLost": "The image insertion point no longer exists."
     }
   }
 }

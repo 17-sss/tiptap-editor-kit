@@ -45,6 +45,66 @@ async function selectText(locator, end = false) {
   }, end);
 }
 
+async function checkHeadingMenu(page, toolbar) {
+  const editor = page.locator('.ProseMirror');
+  const heading = toolbar.getByRole('button', {name: 'Heading', exact: true});
+  const menu = page.getByRole('menu');
+  await selectText(editor.getByText('Initial paragraph', {exact: true}));
+  for (const level of [5, 6]) {
+    await heading.click();
+    const item = menu.getByRole('menuitem', {name: `Heading ${level}`});
+    assert.equal(await item.count(), 1);
+    await item.click();
+    await editor.getByRole('heading', {level, name: 'Initial paragraph'}).waitFor();
+    assert.equal(await heading.getAttribute('data-active'), 'true');
+    await heading.click();
+    await item.waitFor();
+    assert.equal(await item.getAttribute('aria-current'), 'true');
+    await page.keyboard.press('Escape');
+    await menu.waitFor({state: 'hidden'});
+  }
+  await heading.click();
+  await menu.getByRole('menuitem', {name: 'Paragraph'}).click();
+  await editor.locator('p').filter({hasText: /^Initial paragraph$/}).waitFor();
+}
+
+async function checkScrollButtons(page, toolbar, artifactDir) {
+  const left = toolbar.getByRole('button', {name: 'Scroll toolbar left'});
+  const right = toolbar.getByRole('button', {name: 'Scroll toolbar right'});
+  await right.waitFor();
+  const row = toolbar.locator('.tiptap-editor-toolbar');
+  await row.evaluate((el) => { el.scrollLeft = 0; });
+  await left.and(toolbar.locator('button:disabled')).waitFor();
+  const paragraph = page.locator('.ProseMirror p').filter({hasText: /^Initial paragraph$/});
+  await paragraph.click({position: {x: 2, y: 10}});
+  const {x, y, end} = await paragraph.evaluate((el) => {
+    const range = document.createRange();
+    range.setStart(el.firstChild, 0);
+    range.setEnd(el.firstChild, 7);
+    const rect = range.getBoundingClientRect();
+    return {x: rect.left + 1, y: rect.y + rect.height / 2, end: rect.right};
+  });
+  await page.mouse.move(x, y);
+  await page.mouse.down();
+  await page.mouse.move(end, y, {steps: 10});
+  await page.mouse.up();
+  const selection = () => page.evaluate(() => [getSelection()?.toString(), document.activeElement.classList.contains('ProseMirror')]);
+  assert.deepEqual(await selection(), ['Initial', true]);
+  for (const button of [right, left]) {
+    for (let i = 0; i < 12; i++) {
+      await button.click();
+      assert.deepEqual(await selection(), ['Initial', true]);
+      const atEdge = await row.evaluate((el, right) =>
+        right ? el.scrollLeft + el.clientWidth >= el.scrollWidth - 1 : el.scrollLeft === 0, button === right);
+      if (atEdge) break;
+    }
+    await button.and(toolbar.locator('button:disabled')).waitFor();
+    assert.ok(await (button === right ? left : right).isEnabled());
+    if (button === right && artifactDir) await page.screenshot({path: `${artifactDir}/toolbar-selection-320.png`});
+  }
+  assert.equal(await row.evaluate((el) => el.scrollLeft), 0);
+}
+
 export async function smokeMobileToolbar(browser, url, artifactDir) {
   const page = await browser.newPage({viewport: {width: 320, height: 720}, isMobile: true, hasTouch: true});
   try {
@@ -59,6 +119,8 @@ export async function smokeMobileToolbar(browser, url, artifactDir) {
     const link = toolbar.getByRole('button', {name: 'Link', exact: true});
     const formula = toolbar.getByRole('button', {name: 'Insert formula'});
     await assertSingleRow(toolbar, true);
+    await toolbar.getByRole('button', {name: 'Scroll toolbar right'}).tap();
+    await toolbar.getByRole('button', {name: 'Scroll toolbar left'}).tap();
     if (artifactDir) await page.screenshot({path: `${artifactDir}/mobile-toolbar-320.png`});
 
     const code = editor.locator('pre[data-language="python"]');
@@ -185,6 +247,9 @@ export async function smokeMobileToolbar(browser, url, artifactDir) {
     const formula = marks.getByRole('button', {name: 'Insert formula'});
     await formula.waitFor();
     const desktopLabels = await assertSingleRow(toolbar, false);
+    const scrollButtons = toolbar.getByRole('button', {name: /^Scroll toolbar/});
+    assert.equal(await scrollButtons.count(), 0);
+    await checkHeadingMenu(desktop, toolbar);
     await toolbar.getByRole('group', {name: 'Script'}).getByRole('button', {name: 'Subscript'}).waitFor();
     await toolbar.getByRole('group', {name: 'Insert'}).getByRole('button', {name: 'Horizontal rule'}).waitFor();
     await formula.click();
@@ -202,8 +267,10 @@ export async function smokeMobileToolbar(browser, url, artifactDir) {
     await setHostWidth('320px');
     assert.equal(await desktop.evaluate(() => innerWidth), 1280);
     assert.deepEqual(await assertSingleRow(toolbar, true), desktopLabels);
+    await checkScrollButtons(desktop, toolbar, artifactDir);
 
     await setHostWidth('');
+    await scrollButtons.first().waitFor({state: 'detached'});
     assert.deepEqual(await assertSingleRow(toolbar, false), desktopLabels);
     await desktop.setViewportSize({width: 356, height: 893});
     assert.deepEqual(await assertSingleRow(toolbar, true), desktopLabels);
@@ -221,6 +288,11 @@ export async function smokeMobileToolbar(browser, url, artifactDir) {
 
     await desktop.setViewportSize({width: 1280, height: 900});
     assert.deepEqual(await assertSingleRow(toolbar, false), desktopLabels);
+
+    await desktop.goto(new URL('editor-lifecycle.html?external&levels', url).href);
+    await desktop.getByRole('button', {name: '제목', exact: true}).click();
+    await desktop.getByRole('menu').waitFor();
+    assert.deepEqual(await desktop.getByRole('menuitem').allTextContents(), ['문단', '제목 2', '제목 4']);
   } finally {
     await desktop.close();
   }
