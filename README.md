@@ -61,6 +61,7 @@ From this repository, use the checks that cover your change:
 
 | Command | What it checks |
 | --- | --- |
+| `pnpm test:release` | [Release policy](docs/release-management.md), version commits, tags, and recovery in temporary repositories |
 | `pnpm check` | CLI syntax, template imports, and dependency metadata |
 | `pnpm smoke:copy` | Copying files, manifest updates, monorepo selection, and overwrite safety |
 | `pnpm smoke:vite` | Installation, production build, and browser interactions in a generated React app |
