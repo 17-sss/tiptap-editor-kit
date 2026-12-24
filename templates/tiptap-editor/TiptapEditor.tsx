@@ -202,7 +202,11 @@ export const TiptapEditor = forwardRef<HTMLDivElement, TiptapEditorProps>(functi
   const detailsUnsetLabel = t('details.unset');
   const detailsSummaryPlaceholder = t('details.summaryPlaceholder');
   useLayoutEffect(() => {
-    editor?.storage.details?.setLabels({
+    const detailsStorage = editor?.storage.details as
+      | {setLabels?: (labels: {defaultOpen: string; defaultClosed: string; unset: string; summaryPlaceholder: string}) => void}
+      | undefined;
+    if (typeof detailsStorage?.setLabels !== 'function') return;
+    detailsStorage.setLabels({
       defaultOpen: detailsDefaultOpenLabel,
       defaultClosed: detailsDefaultClosedLabel,
       unset: detailsUnsetLabel,
@@ -429,9 +433,12 @@ export const TiptapEditor = forwardRef<HTMLDivElement, TiptapEditorProps>(functi
     key: 'blockquote', label: t('blocks.blockquote'), icon: <BlockquoteIcon aria-hidden="true" />,
     active: editor?.isActive('blockquote'), disabled: isDisabled, onClick: commands.toggleBlockquote,
   };
+  const hasDetailsSupport = Boolean(
+    editor?.schema.nodes.details && typeof editor.commands.toggleDetails === 'function',
+  );
   const detailsTool: ToolbarButtonItem = {
     key: 'details', label: t('blocks.details'), icon: <DetailsIcon aria-hidden="true" />,
-    active: editorState.isDetailsActive, disabled: isDisabled, onClick: commands.toggleDetails,
+    active: editorState.isDetailsActive, disabled: isDisabled || !hasDetailsSupport, onClick: commands.toggleDetails,
   };
   const horizontalRuleTool: ToolbarButtonItem = {
     key: 'horizontal-rule', label: t('insert.horizontalRule'), icon: <BanIcon aria-hidden="true" />,

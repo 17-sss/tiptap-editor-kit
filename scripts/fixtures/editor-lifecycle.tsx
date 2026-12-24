@@ -1,5 +1,6 @@
 import {useRef, useState} from 'react';
 import {createRoot} from 'react-dom/client';
+import {Node} from '@tiptap/core';
 import {Image} from '@tiptap/extension-image';
 import {useEditor} from '@tiptap/react';
 import {DOMSerializer} from '@tiptap/pm/model';
@@ -20,11 +21,22 @@ const mermaidContent = [
   '<pre><code class="language-mermaid">flowchart LR\n  A["$$x^2 + 1$$"] --&gt; B[Result]</code></pre>',
 ].join('');
 
+const foreignDetailsNode = Node.create({
+  name: 'details',
+  group: 'block',
+  content: 'block+',
+  parseHTML: () => [{tag: 'details'}],
+  renderHTML: () => ['details', 0],
+});
+
 function ExternalEditor({onChange}: Pick<TiptapEditorProps, 'onChange'>) {
   const [updateCount, setUpdateCount] = useState(0);
   const editor = useEditor({
     immediatelyRender: false,
-    extensions: [query.has('levels') ? StarterKit.configure({heading: {levels: [2, 4]}}) : StarterKit],
+    extensions: [
+      query.has('levels') ? StarterKit.configure({heading: {levels: [2, 4]}}) : StarterKit,
+      ...(query.has('foreign-details') ? [foreignDetailsNode] : []),
+    ],
     content: '<p>External</p>',
     injectCSS: false,
     onUpdate: ({transaction}) => {

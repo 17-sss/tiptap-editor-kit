@@ -267,6 +267,26 @@ export const tiptapEditorExtensions = [
       ...Table.config.markdownTokenizer!,
       // Probing a paragraph without its first character can manufacture a table mid-line.
       start: () => -1,
+      tokenize(source, tokens, lexer) {
+        // Explicit disclosure blocks are never GFM tables, even when line 1 has `|` and line 2 is `---` or `|---|`.
+        if (/^ {0,3}<details(?=[\s>])/i.test(source)) return undefined;
+        // A GFM table must have a delimiter row on its second line. Check it in O(1)
+        // so non-table blocks (even with pipes on line 1) never scan the rest of the document.
+        const firstNewline = source.indexOf('\n');
+        if (firstNewline === -1) return undefined;
+        const secondStart = firstNewline + 1;
+        const secondNewline = source.indexOf('\n', secondStart);
+        const secondLine = secondNewline === -1
+          ? source.slice(secondStart)
+          : source.slice(secondStart, secondNewline);
+        if (!/^[ \t]{0,3}\|?[ \t]*:?-+:?[ \t]*(?:\|[ \t]*:?-+:?[ \t]*)*\|?[ \t]*\r?$/.test(secondLine)) {
+          return undefined;
+        }
+        if (!secondLine.includes('-') || (!secondLine.includes('|') && !source.slice(0, firstNewline).includes('|'))) {
+          return undefined;
+        }
+        return Table.config.markdownTokenizer!.tokenize.call(this, source, tokens, lexer);
+      },
     },
   }).configure({
     resizable: true,
@@ -470,9 +490,10 @@ export function useTiptapEditor({
   }, [runCommand]);
 
   const toggleDetails = useCallback(() => {
-    runCommand((editor) =>
-      restoreEditorSelection(editor, lastSelectionRef.current).toggleDetails().run(),
-    );
+    runCommand((editor) => {
+      if (!editor.schema.nodes.details || !editor.commands.toggleDetails) return;
+      restoreEditorSelection(editor, lastSelectionRef.current).toggleDetails().run();
+    });
   }, [runCommand]);
 
   const toggleCodeBlock = useCallback(() => {
