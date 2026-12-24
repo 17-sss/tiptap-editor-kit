@@ -1,28 +1,24 @@
 ---
-name: '버그 신고'
-about: '앱, 예제 또는 패키지에서 재현할 수 있는 문제를 알려 주세요.'
-title: ''
-labels: ''
-assignees: ''
+name: Bug report
+about: Report a problem copying the editor, building your app, or editing a document.
+labels: bug
 ---
 
-### 발생 위치와 환경
+## What Happened?
 
-<!-- 앱, 예제 또는 패키지 이름과 문제가 발생한 화면이나 경로를 적어 주세요. -->
-<!-- 사용한 기기, 운영체제와 브라우저 또는 Node.js 버전을 알려 주세요. -->
+<!-- Describe what went wrong and what you expected instead. -->
 
-### 재현 방법
+## Steps to Reproduce
 
-<!-- 실행한 명령과 조작을 순서대로 적어 주세요. 브랜치 전환이나 패키지 재빌드 여부도 도움이 됩니다. -->
+<!-- For CLI issues, include the command, working directory, and target package in your project. -->
+<!-- For editor issues, include the relevant props, a minimal input, and the actions that trigger the bug. -->
+<!-- If formatting changes after saving, specify JSON, HTML, or Markdown and show the result after reopening. -->
 
-### 실제 결과
+## Environment
 
-<!-- 화면이나 터미널의 오류 메시지와 실제로 발생한 동작을 적어 주세요. -->
+<!-- Which version or commit did you copy? Mention any local changes to the editor. -->
+<!-- Include relevant versions of Node.js, your package manager, React, Tiptap, or your browser. -->
 
-### 기대한 결과
+## Supporting Details (Optional)
 
-<!-- 같은 조건에서 기대한 동작을 적어 주세요. -->
-
-### 참고 자료 (선택)
-
-<!-- 로그나 화면을 첨부하기 전에 계정 정보, 입장권과 초대 코드 등은 가려 주세요. 실제 환경 파일이나 개인 월드 파일은 첨부하지 마세요. -->
+<!-- Share a minimal reproduction, error output, or screenshots. Remove credentials and private document content first. -->
