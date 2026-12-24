@@ -910,8 +910,8 @@ function smokeWithPlaywright(url) {
     if (await changeEvents.textContent() !== JSON.stringify(['<p>Seed!</p>'])) {
       throw new Error('the content prop or its echo should not emit an additional change');
     }
-    await page.keyboard.press('Home');
-    await page.keyboard.press('Shift+End');
+    // This case checks change emission, independent of caret movement immediately after focus.
+    await page.keyboard.press('ControlOrMeta+a');
     await page.keyboard.insertText('Seed!');
     if (await changeEvents.textContent() !== JSON.stringify(['<p>Seed!</p>', '<p>Seed!</p>'])) {
       throw new Error('a real edit after a content replacement must emit even when it matches an older edit');
