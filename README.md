@@ -39,9 +39,9 @@ The preview shows the light theme with `documentToolbar`, compact `density`, and
 
 | Area | Included |
 | --- | --- |
-| Editing | Formatting, lists, tables, links, images, code blocks, and callouts |
-| Documents | Import Markdown from strings, the clipboard, or files. Open and save Markdown, Tiptap JSON, and HTML with the optional document toolbar. |
-| Rich content | Syntax highlighting, Mermaid diagrams, and editable KaTeX formulas |
+| Editing | Formatting, lists, tables, links, images, code blocks, callouts, and collapsible `<details>` blocks |
+| Documents | Import Markdown from strings, the clipboard, or files. Open and save Markdown, Tiptap JSON, and HTML with the optional document toolbar, or convert programmatically via `importMarkdown`, `markdownToDocument`, and `jsonToMarkdown`. |
+| Rich content | Full `lowlight` syntax highlighting, customizable Mermaid diagrams, and editable KaTeX formulas |
 | Presentation | Light and dark themes, Korean and English labels, scoped CSS, and read-only modes |
 
 The heading menu shows the current level and supports H1 through H6. When the toolbar overflows its container, use the left and right buttons or scroll horizontally. Moving the toolbar keeps the text selected.
