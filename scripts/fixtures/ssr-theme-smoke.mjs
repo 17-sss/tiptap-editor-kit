@@ -38,6 +38,9 @@ const server = await createServer({
 let browser;
 try {
   await server.listen();
+  const ssrModule = await server.ssrLoadModule('/src/components/TiptapEditor/index.ts');
+  assert.throws(() => ssrModule.markdownToDocument('# Heading'), /DOM environment/);
+  assert.throws(() => ssrModule.jsonToMarkdown('{"type":"doc","content":[]}'), /DOM environment/);
   const url = server.resolvedUrls.local[0];
   browser = await chromium.launch();
   for (const mode of Object.keys(cases)) {

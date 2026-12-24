@@ -183,7 +183,7 @@ function resetEditorHistory(editor: Editor) {
   editor.view.updateState(withoutHistory.reconfigure({plugins}));
 }
 
-const tiptapEditorExtensions = [
+export const tiptapEditorExtensions = [
   EditorStarterKit.configure({
     codeBlock: false,
     horizontalRule: false,
