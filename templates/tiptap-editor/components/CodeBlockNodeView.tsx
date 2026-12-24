@@ -96,7 +96,8 @@ export function CodeBlockNodeView({editor, node, updateAttributes}: NodeViewProp
   const normalizedLanguage = language.trim().toLowerCase();
   const selectedLanguage = toTiptapCodeBlockLanguage(normalizedLanguage || 'plaintext');
   const selectedLanguageValue = selectedLanguage;
-  const codeClassName = selectedLanguage ? `language-${selectedLanguage}` : undefined;
+  const sourceLanguage = selectedLanguage || normalizedLanguage.split(/\s/, 1)[0];
+  const codeClassName = sourceLanguage ? `language-${sourceLanguage}` : undefined;
   const isMermaid = normalizedLanguage === 'mermaid';
   const options = interaction?.codeBlockOptions;
   const showCopy = options?.[selectedLanguage || 'plaintext']?.showCopyButton !== false;
@@ -154,6 +155,7 @@ export function CodeBlockNodeView({editor, node, updateAttributes}: NodeViewProp
                 <CodeBlockLanguageDropdown
                   t={t}
                   value={selectedLanguageValue}
+                  fallbackLabel={sourceLanguage}
                   editable={editable}
                   portalContainer={portalContainer}
                   onOpen={resolvePortalContainer}
@@ -183,7 +185,7 @@ export function CodeBlockNodeView({editor, node, updateAttributes}: NodeViewProp
     <NodeViewWrapper
       as="pre"
       data-copy-enabled={showCopy}
-      data-language={selectedLanguage || undefined}
+      data-language={sourceLanguage || undefined}
       data-view-only={viewOnly || undefined}
     >
       {!viewOnly && (
@@ -196,6 +198,7 @@ export function CodeBlockNodeView({editor, node, updateAttributes}: NodeViewProp
           <CodeBlockLanguageDropdown
             t={t}
             value={selectedLanguageValue}
+            fallbackLabel={sourceLanguage}
             editable={editable}
             portalContainer={portalContainer}
             onOpen={resolvePortalContainer}
@@ -215,6 +218,7 @@ export function CodeBlockNodeView({editor, node, updateAttributes}: NodeViewProp
 interface CodeBlockLanguageDropdownProps {
   t: (key: string) => string;
   value: string;
+  fallbackLabel?: string;
   editable: boolean;
   portalContainer: HTMLElement | null;
   onOpen: () => void;
@@ -224,6 +228,7 @@ interface CodeBlockLanguageDropdownProps {
 function CodeBlockLanguageDropdown({
   t,
   value,
+  fallbackLabel,
   editable,
   portalContainer,
   onOpen,
@@ -258,7 +263,7 @@ function CodeBlockLanguageDropdown({
         <span className={codeBlockLanguageTriggerLabelCn}>
           {selectedOption
             ? getCodeBlockLanguageLabel(t, selectedOption.value)
-            : t('codeLanguages.plaintext')}
+            : fallbackLabel || t('codeLanguages.plaintext')}
         </span>
         <ChevronDownIcon aria-hidden="true" />
       </DropdownMenu.Trigger>
