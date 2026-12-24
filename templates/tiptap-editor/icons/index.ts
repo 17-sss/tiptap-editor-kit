@@ -21,6 +21,7 @@ export * from './ListIcon';
 export * from './ListOrderedIcon';
 export * from './ListTodoIcon';
 export * from './CalloutIcon';
+export * from './DetailsIcon';
 export * from './MoonStarIcon';
 export * from './BlockquoteIcon';
 export * from './Redo2Icon';

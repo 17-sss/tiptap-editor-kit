@@ -64,6 +64,7 @@ function needsHtmlBlock(node: JSONContent, parentType?: string, previous?: JSONC
     // A bare checkbox after a bullet can be parsed as literal "[x]" text.
     if (parentType === 'taskItem') return true;
     if (parentType === 'listItem' || parentType === 'callout') return Boolean(previous || next);
+    if (parentType === 'details') return Boolean((previous && previous.type !== 'detailsSummary') || next);
     return previous?.type === 'paragraph' && !previous.content?.length;
   }
   // Indented Markdown blocks can expand tabs or trim whitespace-only lines inside a fence.
@@ -161,6 +162,10 @@ export function serializeMarkdownDocument(editor: Editor) {
       if (!next || linked || (node.marks?.length && inlineAtom(next))) text = text.replace(/[ \t]$/, protect);
       // Lists expand tabs and pipe tables fold whitespace.
       text = text.replace(inTable ? /[^\S ]| {2,}/g : /\t/g, protectWhitespace);
+      text = text.replace(/<\/?details(?=\s|>|\/|$)/gi, (match) => protect('<') + match.slice(1));
+      if (parentType === 'detailsSummary') {
+        text = text.replace(/<\/summary(?=\s|>|$)/gi, (match) => protect('<') + match.slice(1));
+      }
       if (parentType === 'heading') text = text.replace(/\n/g, protect).replace(/#+(?=[ \t]*$)/, (match) => protect('#') + match.slice(1));
       // Tiptap splits marks around inline atoms and moves edge spaces outside the mark.
       if (linked || (node.marks?.length && inlineAtom(previous))) text = text.replace(/^ +/, protectWhitespace);

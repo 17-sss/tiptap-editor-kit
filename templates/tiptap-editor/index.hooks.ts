@@ -25,6 +25,7 @@ import {AlignableImage, InlineImage} from './extensions/AlignableImage';
 import {AlignableTableView} from './extensions/AlignableTableView';
 import {Callout, TIPTAP_CALLOUT_NODE_NAME} from './extensions/Callout';
 import {CodeBlockWithCopy} from './extensions/CodeBlockWithCopy';
+import {Details, DetailsSummary} from './extensions/Details';
 import {EditorLink} from './extensions/EditorLink';
 import {EditorMarkdown, isCurrentMarkdown} from './extensions/EditorMarkdown';
 import {EditorBlockMath, EditorInlineMath} from './extensions/EditorMath';
@@ -274,6 +275,8 @@ const tiptapEditorExtensions = [
 
   ActiveTableDecoration,
   Callout,
+  DetailsSummary,
+  Details,
   EditorInlineMath,
   EditorBlockMath,
   EditorMarkdown,
@@ -463,6 +466,12 @@ export function useTiptapEditor({
   const toggleBlockquote = useCallback(() => {
     runCommand((editor) =>
       restoreEditorSelection(editor, lastSelectionRef.current).command(applySelectedBlock('blockquote')).run(),
+    );
+  }, [runCommand]);
+
+  const toggleDetails = useCallback(() => {
+    runCommand((editor) =>
+      restoreEditorSelection(editor, lastSelectionRef.current).toggleDetails().run(),
     );
   }, [runCommand]);
 
@@ -938,6 +947,7 @@ export function useTiptapEditor({
       toggleHeading,
       toggleList,
       toggleBlockquote,
+      toggleDetails,
       toggleCodeBlock,
       setCodeBlockLanguage,
       insertHorizontalRule,

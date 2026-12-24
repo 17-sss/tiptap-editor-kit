@@ -5,8 +5,9 @@ import {insertDocumentBlocks} from '../documentBlocks';
 import {hasMarkdownFormatting, markdownBlockHtml, markdownInlineHtmlStart, parseMarkdownDocument} from '../markdown';
 
 const MAX_MARKDOWN_PASTE_LENGTH = 2 * 1024 * 1024;
-const markdownPunctuation = /[#$*+\-=>\[\\_`|~]| {2,}\r?\n|^(?: {4}|\t| {0,3}\d+[.)][ \t]|:::callout\b)/m;
+const markdownPunctuation = /[#$*+\-=>\[\\_`|~]| {2,}\r?\n|^(?: {4}|\t| {0,3}\d+[.)][ \t]|:::callout\b|<details\b[^>]*>\s*<summary\b)/im;
 const leadingHtmlTag = /^\s*<(?:\/?[a-z][\w-]*(?=[ \t/>])|!)/i;
+const markdownDetailsStart = /^<details\b[^>]*>\s*<summary\b/i;
 
 export const PasteMarkdown = Extension.create({
   name: 'pasteMarkdown',
@@ -26,8 +27,9 @@ export const PasteMarkdown = Extension.create({
 
             const text = clipboard.getData('text/plain');
             if (!text || text.length > MAX_MARKDOWN_PASTE_LENGTH || !markdownPunctuation.test(text)) return false;
-            if (leadingHtmlTag.test(text) && !text.trimStart().startsWith(markdownInlineHtmlStart) &&
-                !markdownBlockHtml.test(text.trimStart())) return false;
+            const trimmedStart = text.trimStart();
+            if (leadingHtmlTag.test(text) && !trimmedStart.startsWith(markdownInlineHtmlStart) &&
+                !markdownBlockHtml.test(trimmedStart) && !markdownDetailsStart.test(trimmedStart)) return false;
 
             try {
               const document = parseMarkdownDocument(editor, text);

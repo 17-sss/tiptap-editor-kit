@@ -71,6 +71,7 @@ export const emptyTiptapEditorState: TiptapEditorState = {
   alignment: null,
   linkHref: '',
   isTableActive: false,
+  isDetailsActive: false,
   canMergeOrSplitCells: false,
   canUndo: false,
   canRedo: false,

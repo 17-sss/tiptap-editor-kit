@@ -194,6 +194,7 @@ export interface TiptapEditorLabels {
     list: string;
     headingLevel: string;
     blockquote: string;
+    details?: string;
     codeBlock: string;
     codeLanguage: string;
     horizontalRule: string;
@@ -291,6 +292,13 @@ export interface TiptapEditorLabels {
     borderWidthCompact: string;
     unset: string;
   };
+  details?: {
+    label: string;
+    summaryPlaceholder: string;
+    defaultOpen: string;
+    defaultClosed: string;
+    unset: string;
+  };
   codeBlock: {
     copy: string;
     copied: string;
@@ -377,6 +385,7 @@ export interface TiptapEditorState {
   alignment: TiptapTextAlign | null;
   linkHref: string;
   isTableActive: boolean;
+  isDetailsActive: boolean;
   canMergeOrSplitCells: boolean;
   canUndo: boolean;
   canRedo: boolean;
