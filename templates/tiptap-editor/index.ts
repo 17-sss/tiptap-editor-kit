@@ -1,7 +1,10 @@
 export {TiptapEditor, default} from './TiptapEditor';
+export {importMarkdown, markdownToDocument, jsonToMarkdown} from './documentConversion';
 export {DEFAULT_TIPTAP_LABELS, DEFAULT_TIPTAP_LOCALE} from './labels';
 export type {
   TiptapCodeBlockOptions,
+  TiptapMermaidThemeConfig,
+  TiptapMermaidThemes,
   TiptapDocumentFormat,
   TiptapDocumentSaveData,
   TiptapDocumentSaveHandler,

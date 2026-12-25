@@ -1,5 +1,5 @@
 import {encodeHtmlEntities, type Editor, type JSONContent} from '@tiptap/core';
-import {DOMSerializer, Fragment, type Mark, type Schema} from '@tiptap/pm/model';
+import {DOMSerializer, Fragment, Node as ProseMirrorNode, type Mark, type Schema} from '@tiptap/pm/model';
 import {decodeHTMLStrict} from 'entities/decode';
 
 import '@tiptap/markdown';
@@ -64,6 +64,7 @@ function needsHtmlBlock(node: JSONContent, parentType?: string, previous?: JSONC
     // A bare checkbox after a bullet can be parsed as literal "[x]" text.
     if (parentType === 'taskItem') return true;
     if (parentType === 'listItem' || parentType === 'callout') return Boolean(previous || next);
+    if (parentType === 'details') return Boolean((previous && previous.type !== 'detailsSummary') || next);
     return previous?.type === 'paragraph' && !previous.content?.length;
   }
   // Indented Markdown blocks can expand tabs or trim whitespace-only lines inside a fence.
@@ -91,10 +92,15 @@ function includeMathText(element: HTMLElement) {
   }
 }
 
-export function serializeMarkdownDocument(editor: Editor) {
+export function serializeMarkdownDocument(editor: Editor, input?: JSONContent | ProseMirrorNode) {
   if (!editor.markdown) throw new Error('Markdown is not enabled for this editor.');
 
-  const snapshot = documentForExport(editor.state.doc);
+  const sourceDoc = input instanceof ProseMirrorNode
+    ? input
+    : input
+      ? editor.schema.nodeFromJSON(input)
+      : editor.state.doc;
+  const snapshot = documentForExport(sourceDoc);
   const doc: JSONContent = snapshot.toJSON();
   const headings = new Set<string>();
   snapshot.descendants(node => {
@@ -161,6 +167,10 @@ export function serializeMarkdownDocument(editor: Editor) {
       if (!next || linked || (node.marks?.length && inlineAtom(next))) text = text.replace(/[ \t]$/, protect);
       // Lists expand tabs and pipe tables fold whitespace.
       text = text.replace(inTable ? /[^\S ]| {2,}/g : /\t/g, protectWhitespace);
+      text = text.replace(/<\/?details(?=\s|>|\/|$)/gi, (match) => protect('<') + match.slice(1));
+      if (parentType === 'detailsSummary') {
+        text = text.replace(/<\/summary(?=\s|>|$)/gi, (match) => protect('<') + match.slice(1));
+      }
       if (parentType === 'heading') text = text.replace(/\n/g, protect).replace(/#+(?=[ \t]*$)/, (match) => protect('#') + match.slice(1));
       // Tiptap splits marks around inline atoms and moves edge spaces outside the mark.
       if (linked || (node.marks?.length && inlineAtom(previous))) text = text.replace(/^ +/, protectWhitespace);

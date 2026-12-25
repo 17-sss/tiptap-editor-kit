@@ -23,12 +23,14 @@ const requiredFiles = [
   'labels.ts',
   'labels.json',
   'lowlight.ts',
+  'documentConversion.ts',
   'components/ToolbarButton.tsx',
   'components/ToolbarDropdown.tsx',
   'components/CodeBlockNodeView.tsx',
   'extensions/AlignableImage.ts',
   'extensions/AlignableTableView.ts',
   'extensions/Callout.tsx',
+  'extensions/Details.ts',
   metadataFile,
 ];
 const forbiddenPatterns = [

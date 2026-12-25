@@ -93,6 +93,7 @@ const TIPTAP_EMPTY_STRUCTURAL_CONTENT_NODE_TYPES = new Set([
   'codeBlock',
   'table',
   'callout',
+  'details',
 ]);
 
 function hasEmptyStructuralContent(editor: Editor) {
@@ -168,6 +169,7 @@ export function deriveTiptapEditorState(editor: Editor | null): TiptapEditorStat
     alignment: alignment ?? null,
     linkHref: (editor.getAttributes('link').href as string | undefined) ?? '',
     isTableActive: isTiptapTableActive(editor),
+    isDetailsActive: editor.isActive('details'),
     canMergeOrSplitCells: editor.can().mergeOrSplit?.() ?? false,
     canUndo: editor.can().chain().focus().undo().run(),
     canRedo: editor.can().chain().focus().redo().run(),

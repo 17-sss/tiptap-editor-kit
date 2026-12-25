@@ -1,8 +1,10 @@
-import {forwardRef, useMemo} from 'react';
+import {forwardRef, useLayoutEffect, useMemo} from 'react';
 import type {ChangeEvent, ClipboardEvent, CSSProperties, DragEvent, MouseEvent, ReactNode} from 'react';
 
 export type {
   TiptapCodeBlockOptions,
+  TiptapMermaidThemeConfig,
+  TiptapMermaidThemes,
   TiptapDocumentFormat,
   TiptapDocumentSaveData,
   TiptapDocumentSaveHandler,
@@ -24,6 +26,7 @@ import {EditorContent} from '@tiptap/react';
 import {useScrollableTables} from './components/useScrollableTables';
 import {useStickyCaret} from './components/useStickyCaret';
 import {
+  DetailsIcon,
   LuAlignCenter as AlignCenterIcon,
   LuAlignJustify as AlignJustifyIcon,
   LuAlignLeft as AlignLeftIcon,
@@ -194,11 +197,34 @@ export const TiptapEditor = forwardRef<HTMLDivElement, TiptapEditorProps>(functi
   const editorCanEdit = Boolean(editor && editorEditable && !contentUnavailable);
   useStickyCaret(editor, editorCanEdit);
   useScrollableTables(editor, editorCanEdit, t('table.scrollable'));
+  const detailsDefaultOpenLabel = t('details.defaultOpen');
+  const detailsDefaultClosedLabel = t('details.defaultClosed');
+  const detailsUnsetLabel = t('details.unset');
+  const detailsSummaryPlaceholder = t('details.summaryPlaceholder');
+  useLayoutEffect(() => {
+    const detailsStorage = editor?.storage.details as
+      | {setLabels?: (labels: {defaultOpen: string; defaultClosed: string; unset: string; summaryPlaceholder: string}) => void}
+      | undefined;
+    if (typeof detailsStorage?.setLabels !== 'function') return;
+    detailsStorage.setLabels({
+      defaultOpen: detailsDefaultOpenLabel,
+      defaultClosed: detailsDefaultClosedLabel,
+      unset: detailsUnsetLabel,
+      summaryPlaceholder: detailsSummaryPlaceholder,
+    });
+  }, [
+    editor,
+    detailsDefaultOpenLabel,
+    detailsDefaultClosedLabel,
+    detailsUnsetLabel,
+    detailsSummaryPlaceholder,
+  ]);
   const editorEditability = useMemo(() => ({
     editable: editorCanEdit,
     viewOnly,
+    theme: resolvedTheme,
     codeBlockOptions,
-  } as const), [editorCanEdit, viewOnly, codeBlockOptions]);
+  } as const), [editorCanEdit, viewOnly, resolvedTheme, codeBlockOptions]);
   const documentDrop = useDocumentDrop(editor, editorCanEdit, documentKey);
   const errorMessage = documentDrop.error ? 'document.' + documentDrop.error : contentError;
   const isDisabled = !editorCanEdit;
@@ -407,6 +433,13 @@ export const TiptapEditor = forwardRef<HTMLDivElement, TiptapEditorProps>(functi
     key: 'blockquote', label: t('blocks.blockquote'), icon: <BlockquoteIcon aria-hidden="true" />,
     active: editor?.isActive('blockquote'), disabled: isDisabled, onClick: commands.toggleBlockquote,
   };
+  const hasDetailsSupport = Boolean(
+    editor?.schema.nodes.details && typeof editor.commands.toggleDetails === 'function',
+  );
+  const detailsTool: ToolbarButtonItem = {
+    key: 'details', label: t('blocks.details'), icon: <DetailsIcon aria-hidden="true" />,
+    active: editorState.isDetailsActive, disabled: isDisabled || !hasDetailsSupport, onClick: commands.toggleDetails,
+  };
   const horizontalRuleTool: ToolbarButtonItem = {
     key: 'horizontal-rule', label: t('insert.horizontalRule'), icon: <BanIcon aria-hidden="true" />,
     disabled: isDisabled, onClick: commands.insertHorizontalRule,
@@ -529,6 +562,7 @@ export const TiptapEditor = forwardRef<HTMLDivElement, TiptapEditorProps>(functi
             onOpen={commands.rememberSelection}
           />
           {renderToolButton(blockquoteTool)}
+          {renderToolButton(detailsTool)}
           <CalloutToolbarButton
             label={t('customBlocks.callout')}
             borderColorInputLabel={t('customBlocks.calloutBorderColor')}

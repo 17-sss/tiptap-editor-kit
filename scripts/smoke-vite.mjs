@@ -100,6 +100,9 @@ function smokeWithPlaywright(url) {
     import { smokeMobileToolbar } from ${JSON.stringify(pathToFileURL(path.join(repoRoot, 'scripts', 'fixtures', 'mobile-toolbar-smoke.mjs')).href)};
     import { smokeSelectedBlocks } from ${JSON.stringify(pathToFileURL(path.join(repoRoot, 'scripts', 'fixtures', 'selection-smoke.mjs')).href)};
     import { smokeCodeTheme } from ${JSON.stringify(pathToFileURL(path.join(repoRoot, 'scripts', 'fixtures', 'code-theme-smoke.mjs')).href)};
+    import { smokeDetails } from ${JSON.stringify(pathToFileURL(path.join(repoRoot, 'scripts', 'fixtures', 'details-smoke.mjs')).href)};
+    import { smokeDocumentConversion } from ${JSON.stringify(pathToFileURL(path.join(repoRoot, 'scripts', 'fixtures', 'document-conversion-smoke.mjs')).href)};
+    import { smokeMermaidThemes } from ${JSON.stringify(pathToFileURL(path.join(repoRoot, 'scripts', 'fixtures', 'mermaid-theme-smoke.mjs')).href)};
     import { smokeShowcase } from ${JSON.stringify(pathToFileURL(path.join(repoRoot, 'scripts', 'fixtures', 'showcase-smoke.mjs')).href)};
     const artifactDir = ${JSON.stringify(smokeArtifactDir)};
     const browser = await chromium.launch({ headless: true });
@@ -984,6 +987,9 @@ function smokeWithPlaywright(url) {
     await smokeSelectedBlocks(browser, ${JSON.stringify(url)});
     await smokeMobileToolbar(browser, ${JSON.stringify(url)}, artifactDir);
     await smokeCodeTheme(browser, ${JSON.stringify(url)}, artifactDir);
+    await smokeDetails(browser, ${JSON.stringify(url)}, artifactDir);
+    await smokeDocumentConversion(browser, ${JSON.stringify(url)});
+    await smokeMermaidThemes(browser, ${JSON.stringify(url)}, artifactDir);
     await smokeShowcase(browser, ${JSON.stringify(url)}, artifactDir);
     await browser.close();
   `;

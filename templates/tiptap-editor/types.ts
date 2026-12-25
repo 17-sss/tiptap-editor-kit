@@ -1,6 +1,7 @@
 import type {ComponentPropsWithRef, CSSProperties, ReactNode} from 'react';
 
 import type {Editor, EditorContentProps, JSONContent} from '@tiptap/react';
+import type {MermaidConfig} from 'mermaid';
 import type {TiptapDocumentFormat} from './documentFiles';
 import type {TiptapThemeTokens} from './palette';
 
@@ -87,10 +88,19 @@ type CodeBlockLanguageOptions = {
   showCopyButton?: boolean;
 };
 
+export type TiptapMermaidThemeConfig = Pick<
+  MermaidConfig,
+  'theme' | 'themeVariables' | 'fontFamily' | 'flowchart' | 'sequence' | 'gantt'
+>;
+
+export type TiptapMermaidThemes = Partial<Record<TiptapEditorTheme, TiptapMermaidThemeConfig>>;
+
 type LanguageExtras = {
   mermaid: {
     /** In view-only mode, show the diagram without the display menu. */
     preview?: boolean;
+    /** Optional Mermaid theme configuration per editor theme (light / dark). */
+    themes?: TiptapMermaidThemes;
   };
 };
 
@@ -194,6 +204,7 @@ export interface TiptapEditorLabels {
     list: string;
     headingLevel: string;
     blockquote: string;
+    details?: string;
     codeBlock: string;
     codeLanguage: string;
     horizontalRule: string;
@@ -291,6 +302,13 @@ export interface TiptapEditorLabels {
     borderWidthCompact: string;
     unset: string;
   };
+  details?: {
+    label: string;
+    summaryPlaceholder: string;
+    defaultOpen: string;
+    defaultClosed: string;
+    unset: string;
+  };
   codeBlock: {
     copy: string;
     copied: string;
@@ -377,6 +395,7 @@ export interface TiptapEditorState {
   alignment: TiptapTextAlign | null;
   linkHref: string;
   isTableActive: boolean;
+  isDetailsActive: boolean;
   canMergeOrSplitCells: boolean;
   canUndo: boolean;
   canRedo: boolean;

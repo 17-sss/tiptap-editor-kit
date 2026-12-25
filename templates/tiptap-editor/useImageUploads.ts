@@ -2,7 +2,7 @@ import {useCallback, useLayoutEffect, useRef, useState, type ChangeEvent} from '
 import type {Editor, EditorEvents} from '@tiptap/core';
 
 import {fileToDataUrl, getImageUploadValidationError} from './functions';
-import {insertUploadedImage, mapImagePosition} from './imageUploadPositions';
+import {insertUploadedImage, mapImagePosition, resetImageUploadsMeta} from './imageUploadPositions';
 import type {TiptapEditorProps, TiptapImageUploadItem} from './types';
 
 export interface ImageUploadOptions extends Pick<TiptapEditorProps, 'onImageUploadStateChange'> {
@@ -77,9 +77,15 @@ function createUploadQueue(editor: Editor, options: () => UploadOptions, render:
   }
 
   function trackPositions({transaction, appendedTransactions}: EditorEvents['transaction']) {
+    const allTransactions = [transaction, ...appendedTransactions];
+    if (allTransactions.some((tr) => tr.getMeta(resetImageUploadsMeta))) {
+      reset();
+      publish();
+      return;
+    }
     if (!entries.size && typeof picker !== 'number') return;
     let lost = false;
-    for (const tr of [transaction, ...appendedTransactions]) {
+    for (const tr of allTransactions) {
       if (!tr.docChanged) continue;
       if (typeof picker === 'number') picker = mapImagePosition(tr, picker, order + 1);
       for (const entry of entries.values()) {

@@ -76,7 +76,7 @@ The CLI walks upward from the destination to `--cwd` and uses the closest `packa
 
 Open and drop accept `.md`, `.markdown`, `.json`, `.html`, and `.htm`. Moving the selection or focusing another field while a dropped file loads preserves the new selection or focus. Editing the document during the read cancels the insertion. You can undo a drop separately from typing.
 
-Markdown supports common CommonMark syntax plus tables, task lists, bare links, and `~~strikethrough~~`. Callouts (`:::callout`), body math, and Mermaid previews are editor extensions. HTML imports are sanitized and only elements and attributes supported by the editor are retained.
+Markdown supports common CommonMark syntax plus tables, task lists, bare links, and `~~strikethrough~~`. Callouts (`:::callout`), collapsible blocks (`<details>` / `<summary>`), body math, and Mermaid previews are editor extensions. HTML imports are sanitized and only elements and attributes supported by the editor are retained.
 
 Imported heading IDs survive Markdown, JSON and HTML export. Links such as `[Contents](#contents)` scroll to the matching heading in the current editor. When an ID conflicts with a browser property such as `title` or starts with `tiptap-heading-`, the editor prefixes the rendered ID with `tiptap-heading-`. Export updates only links to matching document headings. Reopening the file restores the original ID and link.
 
@@ -149,7 +149,35 @@ return (
 
 For an app-managed save, use the internal `editor` from `onChange`. Check `editor.view.composing` and `saveBlocked` first. Call `editor.commands.closeHistoryGroup()` once when taking the snapshot, before awaiting the response. Undo can then return to the saved version even if typing resumes immediately. External editor instances may have different commands depending on their extensions.
 
-### Formulas and diagrams
+### Programmatic document conversion APIs
+
+The copied entry point exports three helpers that reuse the editor's built-in schema and Markdown extensions:
+
+```ts
+import {
+  importMarkdown,
+  jsonToMarkdown,
+  markdownToDocument,
+} from './components/TiptapEditor';
+
+const doc = markdownToDocument('# Notes\n\n<details open>\n<summary>**Summary**</summary>\n\nBody\n\n</details>');
+const markdown = jsonToMarkdown(doc.toJSON());
+
+// Replace an existing editor's content as a single undoable step.
+importMarkdown(editor, markdown);
+```
+
+| Function | Input | Return value | Error behavior | DOM requirement |
+| --- | --- | --- | --- | --- |
+| `markdownToDocument(source)` | Markdown `string` | Validated ProseMirror document `Node` (`doc`) | Throws `TypeError` for non-strings and throws on schema or parser failures. Always destroys its temporary headless `Editor`. | No mounted UI required, but requires browser DOM globals (`document`, `window`). Throws in DOM-less Node.js runtimes. |
+| `jsonToMarkdown(source)` | Tiptap JSON `string` or `JSONContent` object | Markdown `string` | Throws `TypeError` for invalid input types and throws on invalid JSON, schema errors, or if the generated Markdown fails schema re-parsing and validation (`Node.check()`). Always destroys its temporary headless `Editor`. | No mounted UI required, but requires browser DOM globals (`document`, `window`). Throws in DOM-less Node.js runtimes. |
+| `importMarkdown(editor, source)` | Live `Editor` instance and Markdown `string` | `void` | Throws if `editor` is destroyed, Markdown is disabled, `source` is not a string, or parsing fails. On failure, leaves the current document, undo history, and active image uploads untouched. | Uses the provided `Editor` instance (with its DOM environment). |
+
+`importMarkdown(editor, source)` replaces the document in a single undoable history step while keeping earlier edits in the undo stack. It cancels in-flight image uploads via transaction metadata so late completions cannot insert images into the replaced document.
+
+### Formulas, collapsible blocks, and diagrams
+
+Use the **Collapsible block** toolbar button to insert or unwrap `<details>` blocks with editable `<summary>` headings. While editing, collapsible blocks stay expanded so body content stays reachable by pointer and keyboard, while the block header lets authors toggle the stored `open` attribute (**Open by default** / **Collapsed by default**) or unwrap the block. Read-only modes and exported standalone HTML preserve the stored `open` state and native toggle interaction without JavaScript. JSON, HTML, and Markdown exports preserve summary formatting, nested blocks, and `open`.
 
 Markdown import supports inline math (`$...$` and `\(...\)`) and standalone blocks (`$$...$$` and `\[...\]`). Inline code and fenced code remain literal. Select **Insert formula** in the toolbar to add a formula. Click an existing formula, or select it and press `Enter`, to edit it with a KaTeX preview.
 
@@ -172,8 +200,8 @@ Code blocks preserve text and line breaks. Conversion skips ranges that contain 
 | Change language | Use `locale="ko"` or `locale="en"`. Use `labels` to override selected strings for the active locale. |
 | Change density | Pass a number such as `density={0.9}` to scale everything, or use `{fontScale, spacingScale, componentScale}` to adjust each separately. Missing or invalid values fall back to `1`. |
 | Lock editing | Use `editable={false}` to disable editing. `viewOnly` hides editing controls and the code-language picker. Readers can still switch themes, copy code, and show the Mermaid preview, source, or both. |
-| Mermaid display | In view-only mode the menu lets readers select code, preview, or both. Set `codeBlockOptions={{ mermaid: { preview: true } }}` to show the diagram and copy button without the menu. Editing mode is unaffected. |
-| Code copy button | Example: `codeBlockOptions={{ typescript: { showCopyButton: false } }}`. Set this for any supported language; the button is visible by default. Missing or unrecognized languages use the `plaintext` setting. Hiding the button does not prevent copying selected text. |
+| Mermaid display | By default Mermaid uses `theme: 'default'`, a light preview canvas, and `securityLevel: 'strict'`. In view-only mode the menu lets readers select code, preview, or both; set `codeBlockOptions={{ mermaid: { preview: true } }}` to show the diagram and copy button without the menu. Pass `codeBlockOptions={{ mermaid: { themes: { light, dark } } }}` to customize `theme`, `themeVariables`, `fontFamily`, `flowchart`, `sequence`, or `gantt` per editor theme while keeping `securityLevel: 'strict'`. |
+| Code highlighting & copy button | Explicit code fences highlight any language supported by `lowlight` (`shell` maps to Bash while `shell-session` / `console` remain available), while automatic detection stays bounded to a curated subset. The language dropdown keeps a compact common list and shows the raw language identifier for other or unknown languages without altering their source. Set `codeBlockOptions={{ typescript: { showCopyButton: false } }}` to hide the copy button for a language; missing or unrecognized languages use the `plaintext` setting. |
 | Customize image uploads | Provide `onImageUpload` to integrate storage. Uploads are processed in order, support progress and cancellation, and use a base64 fallback without a handler. |
 
 Each selection accepts up to three images by default. For example, `<TiptapEditor imageUploadLimit={10} onImageUpload={upload} />` allows ten. The editor checks the image type and 5 MiB limit per file, processes valid files in selection order, and reports rejected or excess files individually.
@@ -185,6 +213,47 @@ While uploads are pending or failed, the list shows only those files. The status
 Images follow their original insertion points through edits. In the same document, `viewOnly` and `editable={false}` block new uploads while queued uploads finish and failed items remain available. Unmounting cancels pending uploads and resets the reported counts. Deleting an insertion point cancels its request with an explanation. In edit mode, retry a failed upload in place or exclude the file. Signal a permanent failure with `throw Object.assign(new Error('Unsupported format'), {retryable: false})`. Pass the third argument, an `AbortSignal`, to your transport.
 
 The Mermaid `viewOnlyMode` option was removed. Omit it for the old `interactive` behavior, or replace `preview-with-copy` with `{ preview: true }`. For the old `preview-only` behavior, hide copy only in the viewer with `{ preview: true, showCopyButton: !viewOnly }`.
+
+#### Custom Mermaid themes
+
+When `codeBlockOptions.mermaid.themes` is omitted, the editor keeps Mermaid's default theme on a white canvas. To match your app's light and dark palettes, pass optional per-theme Mermaid settings. Configuration and rendering are serialized internally, so multiple editors on the same page can use different Mermaid themes safely and `securityLevel: 'strict'` is always enforced.
+
+```tsx
+<TiptapEditor
+  codeBlockOptions={{
+    mermaid: {
+      themes: {
+        light: {
+          theme: 'base',
+          fontFamily: 'Inter, system-ui, sans-serif',
+          themeVariables: {
+            background: '#f8fafc',
+            primaryColor: '#e8f0fe',
+            primaryBorderColor: '#1a73e8',
+            primaryTextColor: '#1e293b',
+            lineColor: '#3498db',
+          },
+          flowchart: {curve: 'basis', nodeSpacing: 44},
+        },
+        dark: {
+          theme: 'base',
+          fontFamily: 'Inter, system-ui, sans-serif',
+          themeVariables: {
+            darkMode: true,
+            background: '#1e242c',
+            primaryColor: '#243447',
+            primaryBorderColor: '#64b5f6',
+            primaryTextColor: '#e2e8f0',
+            lineColor: '#60a5fa',
+          },
+        },
+      },
+    },
+  }}
+/>
+```
+
+Note on bundle size: registering the full `lowlight` language pack (`all`) adds roughly 874 kB minified (~276 kB gzip) to a Vite consumer bundle compared with a 12-language subset. Because your app owns the copied source, you can trim `lowlight.ts` to only the languages you need if bundle size is critical.
 
 `TiptapEditor.css` scopes the editor and its base ProseMirror styles under `.tiptap-editor-root`. The internal editor disables Tiptap's automatic CSS injection into `document.head`. Set `injectCSS: false` on external editor instances as well if you want to avoid global injection.
 

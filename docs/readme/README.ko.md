@@ -76,7 +76,7 @@ CLI는 복사 위치에서 `--cwd`까지 거슬러 올라가며 가장 가까운
 
 열기와 드롭은 `.md`, `.markdown`, `.json`, `.html`, `.htm`을 지원합니다. 드롭한 파일을 읽는 동안 커서를 옮기거나 다른 입력란을 선택하면 새 위치를 유지합니다. 그사이 본문을 수정하면 파일 삽입을 취소합니다. 드롭으로 삽입한 내용은 전후에 입력한 글과 별도로 실행 취소할 수 있습니다.
 
-Markdown은 일반적인 CommonMark 문법과 표, 할 일 목록, URL 자동 링크, `~~취소선~~`을 지원합니다. 콜아웃(`:::callout`), 본문 수식, Mermaid 미리보기는 에디터 확장 기능입니다. HTML을 가져올 때는 안전하게 정제한 뒤 에디터가 지원하는 요소와 속성만 유지합니다.
+Markdown은 일반적인 CommonMark 문법과 표, 할 일 목록, URL 자동 링크, `~~취소선~~`을 지원합니다. 콜아웃(`:::callout`), 접기/펼치기 블록(`<details>` / `<summary>`), 본문 수식, Mermaid 미리보기는 에디터 확장 기능입니다. HTML을 가져올 때는 안전하게 정제한 뒤 에디터가 지원하는 요소와 속성만 유지합니다.
 
 가져온 제목의 `id`는 Markdown, JSON, HTML로 저장해도 유지됩니다. `[목차](#contents)`처럼 같은 문서의 제목을 가리키는 링크를 열면 현재 에디터 안에서 해당 제목으로 이동합니다. `title`처럼 브라우저 속성과 겹치거나 `tiptap-heading-`으로 시작하는 ID는 화면에서 `tiptap-heading-` 접두사를 붙입니다. 내보낸 문서에서는 해당 제목으로 연결되는 링크만 함께 바꿉니다. 에디터에서 다시 열면 원래 ID와 링크를 복원합니다.
 
@@ -149,7 +149,35 @@ return (
 
 앱에서 직접 저장할 때는 `onChange`로 받은 내부 에디터의 `editor.view.composing`과 위의 `saveBlocked`를 먼저 확인하세요. 저장할 값을 읽는 시점에 `editor.commands.closeHistoryGroup()`을 호출하면 저장 직후 입력한 글자만 따로 실행 취소할 수 있습니다. 저장 응답을 기다리기 전에 한 번 호출하세요. 외부 에디터는 구성한 확장에 따라 이 명령이 없을 수 있습니다.
 
-### 수식과 다이어그램
+### 문서 변환 API
+
+복사된 진입점(`index.ts`)은 에디터와 같은 스키마 및 Markdown 확장을 재사용하는 세 가지 변환 함수를 제공합니다.
+
+```ts
+import {
+  importMarkdown,
+  jsonToMarkdown,
+  markdownToDocument,
+} from './components/TiptapEditor';
+
+const doc = markdownToDocument('# 메모\n\n<details open>\n<summary>**요약**</summary>\n\n본문\n\n</details>');
+const markdown = jsonToMarkdown(doc.toJSON());
+
+// 현재 에디터 본문을 한 번의 실행 취소 단위로 교체합니다.
+importMarkdown(editor, markdown);
+```
+
+| 함수 | 입력 | 반환값 | 오류 동작 | DOM 필요 여부 |
+| --- | --- | --- | --- | --- |
+| `markdownToDocument(source)` | Markdown 문자열(`string`) | 검증된 ProseMirror 문서 `Node` (`doc`) | 문자열이 아니면 `TypeError`, 스키마나 파싱 실패 시 오류를 던집니다. 임시 헤드리스 `Editor`는 항상 정리합니다. | 화면 마운트는 필요 없지만 브라우저 DOM 전역(`document`, `window`)이 필요합니다. DOM이 없는 Node.js 환경에서는 오류를 던집니다. |
+| `jsonToMarkdown(source)` | Tiptap JSON 문자열(`string`) 또는 `JSONContent` 객체 | Markdown 문자열(`string`) | 잘못된 타입에는 `TypeError`, 잘못된 JSON이나 스키마 오류, 생성된 Markdown의 재파싱 및 스키마 검증(`Node.check()`) 실패 시 오류를 던집니다. 임시 헤드리스 `Editor`는 항상 정리합니다. | 화면 마운트는 필요 없지만 브라우저 DOM 전역(`document`, `window`)이 필요합니다. DOM이 없는 Node.js 환경에서는 오류를 던집니다. |
+| `importMarkdown(editor, source)` | 활성 `Editor` 인스턴스와 Markdown 문자열(`string`) | `void` | 에디터가 파괴되었거나 Markdown이 비활성화된 경우, 문자열이 아니거나 파싱에 실패한 경우 오류를 던집니다. 실패 시 기존 본문, 실행 취소 이력, 진행 중인 업로드를 건드리지 않습니다. | 전달된 `Editor` 인스턴스와 해당 DOM 환경을 사용합니다. |
+
+`importMarkdown(editor, source)`는 문서 교체를 하나의 실행 취소 단계로 기록하며 이전 편집 이력을 유지합니다. 교체 시 트랜잭션 메타데이터로 진행 중인 이미지 업로드를 취소하므로, 늦게 완료되는 업로드가 새 문서에 섞이지 않습니다.
+
+### 수식, 접기 블록, 다이어그램
+
+툴바의 **접기/펼치기** 버튼으로 `<details>`와 `<summary>` 블록을 만들거나 해제할 수 있습니다. 편집 중에는 본문에 언제든 접근할 수 있도록 블록이 펼쳐진 상태를 유지하며, 블록 상단 버튼으로 저장될 열림 상태(**기본 펼침** / **기본 접힘**)를 전환하거나 블록을 해제할 수 있습니다. 읽기 전용 화면과 내보낸 독립 HTML 파일에서는 저장된 `open` 상태와 스크립트 없는 네이티브 토글 동작이 그대로 유지됩니다. JSON, HTML, Markdown으로 저장하고 다시 열 때도 제목 인라인 서식, 중첩 본문, `open` 값이 보존됩니다.
 
 Markdown을 가져올 때 문장 속 수식(`$...$`, `\(...\)`)과 독립된 블록 수식(`$$...$$`, `\[...\]`)을 인식합니다. 인라인 코드와 코드 블록은 그대로 둡니다. 툴바의 **수식 삽입**으로 새 수식을 추가하고, 기존 수식을 클릭하거나 선택한 상태에서 `Enter`를 누르면 KaTeX 미리보기를 보며 수정할 수 있습니다.
 
@@ -172,8 +200,8 @@ KaTeX가 표준 모드에서 렌더링되도록 호스트 페이지에 `<!doctyp
 | 언어 변경 | `locale="ko"` 또는 `locale="en"`을 지정합니다. 일부 문구만 바꾸려면 `labels`를 사용합니다. |
 | 표시 밀도 조절 | `density={0.9}`처럼 숫자 하나를 넘기거나 `{fontScale, spacingScale, componentScale}`로 따로 지정합니다. 생략하거나 유효하지 않은 값은 `1`로 처리합니다. |
 | 편집 잠금 | `editable={false}`로 편집을 막을 수 있습니다. `viewOnly`는 편집 도구와 코드 언어 선택을 숨깁니다. 테마 전환과 코드 복사는 가능하며, Mermaid는 미리보기, 코드, 둘 다 중에서 선택할 수 있습니다. |
-| Mermaid 표시 | View Only에서 기본값은 코드, 미리보기, 둘 다를 선택할 수 있는 메뉴입니다. `codeBlockOptions={{ mermaid: { preview: true } }}`는 메뉴 없이 다이어그램과 복사 버튼을 표시합니다. 편집 화면에는 영향을 주지 않습니다. |
-| 코드 복사 버튼 | 예: `codeBlockOptions={{ typescript: { showCopyButton: false } }}`. 지원 언어 키마다 지정할 수 있고 기본값은 표시입니다. 언어가 없거나 인식되지 않으면 `plaintext` 설정을 사용합니다. 버튼을 숨겨도 선택한 텍스트는 복사할 수 있습니다. |
+| Mermaid 표시와 테마 | 기본값은 Mermaid `default` 테마, 밝은 미리보기 바탕, `securityLevel: 'strict'`입니다. View Only에서는 메뉴로 코드, 미리보기, 둘 다를 전환하며 `codeBlockOptions={{ mermaid: { preview: true } }}`를 주면 메뉴 없이 다이어그램과 복사 버튼만 표시합니다. `codeBlockOptions={{ mermaid: { themes: { light, dark } } }}`로 라이트/다크별 `theme`, `themeVariables`, `fontFamily`, `flowchart`, `sequence`, `gantt`를 선택적으로 지정할 수 있습니다. |
+| 코드 하이라이팅과 복사 버튼 | 명시된 코드 펜스는 `lowlight`가 지원하는 전체 언어를 하이라이팅하며(`shell`은 Bash 별칭으로 처리되고 `shell-session`, `console`도 유지됩니다), 자동 감지는 주요 13개 언어 목록으로 제한합니다. 드롭다운은 주요 언어만 간결하게 표시하되, 확장 언어나 알 수 없는 언어의 식별자와 원문은 그대로 유지합니다. 예: `codeBlockOptions={{ typescript: { showCopyButton: false } }}`. 언어가 없거나 인식되지 않으면 `plaintext` 설정을 사용합니다. |
 | 이미지 업로드 연동 | `onImageUpload`로 저장소를 연결합니다. 업로드는 순차 처리되며 진행 상태와 취소를 지원합니다. 핸들러가 없으면 base64를 사용합니다. |
 
 한 번에 이미지 3장까지 처리합니다. 예를 들어 `<TiptapEditor imageUploadLimit={10} onImageUpload={upload} />`로 10장까지 허용할 수 있습니다. 파일마다 이미지 타입과 5 MiB 제한을 검사하고, 유효한 파일부터 선택 순서대로 처리합니다. 한도 초과나 검증 실패는 파일별로 표시됩니다.
@@ -185,6 +213,47 @@ KaTeX가 표준 모드에서 렌더링되도록 호스트 페이지에 `<!doctyp
 업로드를 시작할 때의 위치를 추적하므로 다른 곳에서 편집해도 이미지가 그 선택을 덮어쓰지 않습니다. 같은 문서에서 `viewOnly`나 `editable={false}`로 전환하면 새 업로드를 막고, 이미 시작한 작업과 실패 내역은 유지합니다. 에디터가 언마운트되면 진행 중인 요청을 취소하고 부모에 알린 수치를 0으로 초기화합니다. 삽입 위치가 지워지면 해당 요청을 취소하고 이유를 표시합니다. 실패한 요청은 편집 모드에서 해당 파일만 다시 시도하거나 제외할 수 있습니다. 영구 오류는 `throw Object.assign(new Error('지원하지 않는 형식'), {retryable: false})`처럼 표시하세요. 업로더는 세 번째 인자로 전달된 `AbortSignal`을 전송에 연결하세요.
 
 기존 Mermaid `viewOnlyMode`는 제거되었습니다. `interactive`는 설정을 생략하고, `preview-with-copy`는 `{ preview: true }`로 바꾸세요. `preview-only`처럼 뷰어에서만 복사를 숨기려면 `{ preview: true, showCopyButton: !viewOnly }`를 사용하세요.
+
+#### Mermaid 사용자 지정 테마
+
+`codeBlockOptions.mermaid.themes`를 생략하면 기존과 동일하게 흰 배경과 Mermaid `default` 테마를 사용합니다. 앱의 라이트/다크 팔레트에 맞추려면 필요한 테마 설정만 선택적으로 전달하세요. 내부에서 전역 초기화와 렌더링을 직렬화하므로 서로 다른 설정의 에디터를 한 페이지에 함께 렌더링해도 설정이 섞이지 않으며, `securityLevel: 'strict'`가 항상 유지됩니다.
+
+```tsx
+<TiptapEditor
+  codeBlockOptions={{
+    mermaid: {
+      themes: {
+        light: {
+          theme: 'base',
+          fontFamily: 'Inter, system-ui, sans-serif',
+          themeVariables: {
+            background: '#f8fafc',
+            primaryColor: '#e8f0fe',
+            primaryBorderColor: '#1a73e8',
+            primaryTextColor: '#1e293b',
+            lineColor: '#3498db',
+          },
+          flowchart: {curve: 'basis', nodeSpacing: 44},
+        },
+        dark: {
+          theme: 'base',
+          fontFamily: 'Inter, system-ui, sans-serif',
+          themeVariables: {
+            darkMode: true,
+            background: '#1e242c',
+            primaryColor: '#243447',
+            primaryBorderColor: '#64b5f6',
+            primaryTextColor: '#e2e8f0',
+            lineColor: '#60a5fa',
+          },
+        },
+      },
+    },
+  }}
+/>
+```
+
+번들 크기 참고: `lowlight`의 전체 언어(`all`)를 등록하면 12개 언어만 수동 등록할 때보다 Vite 소비자 앱 번들이 약 874 kB(gzip 기준 약 276 kB) 커집니다. 복사된 소스를 직접 관리하므로 번들 크기가 중요하다면 `lowlight.ts`에서 필요한 언어만 등록하도록 줄일 수 있습니다.
 
 `TiptapEditor.css`는 에디터와 기본 ProseMirror 스타일을 `.tiptap-editor-root` 아래로 제한합니다. 내부 에디터는 Tiptap이 `document.head`에 CSS를 자동 삽입하지 않도록 설정합니다. 외부 에디터를 넘길 때도 전역 삽입을 막으려면 `injectCSS: false`를 지정하세요.
 

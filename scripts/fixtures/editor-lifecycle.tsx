@@ -1,13 +1,16 @@
 import {useRef, useState} from 'react';
 import {createRoot} from 'react-dom/client';
+import {Node} from '@tiptap/core';
 import {Image} from '@tiptap/extension-image';
 import {useEditor} from '@tiptap/react';
 import {DOMSerializer} from '@tiptap/pm/model';
 import StarterKit from '@tiptap/starter-kit';
 import {
   TiptapEditor,
+  type TiptapCodeBlockOptions,
   type TiptapEditorChangePayload,
   type TiptapEditorProps,
+  type TiptapEditorTheme,
 } from './components/TiptapEditor';
 import './components/TiptapEditor/TiptapEditor.css';
 
@@ -18,11 +21,22 @@ const mermaidContent = [
   '<pre><code class="language-mermaid">flowchart LR\n  A["$$x^2 + 1$$"] --&gt; B[Result]</code></pre>',
 ].join('');
 
+const foreignDetailsNode = Node.create({
+  name: 'details',
+  group: 'block',
+  content: 'block+',
+  parseHTML: () => [{tag: 'details'}],
+  renderHTML: () => ['details', 0],
+});
+
 function ExternalEditor({onChange}: Pick<TiptapEditorProps, 'onChange'>) {
   const [updateCount, setUpdateCount] = useState(0);
   const editor = useEditor({
     immediatelyRender: false,
-    extensions: [query.has('levels') ? StarterKit.configure({heading: {levels: [2, 4]}}) : StarterKit],
+    extensions: [
+      query.has('levels') ? StarterKit.configure({heading: {levels: [2, 4]}}) : StarterKit,
+      ...(query.has('foreign-details') ? [foreignDetailsNode] : []),
+    ],
     content: '<p>External</p>',
     injectCSS: false,
     onUpdate: ({transaction}) => {
@@ -198,8 +212,124 @@ function SnapshotFixture() {
   );
 }
 
+const customMermaidOptions: TiptapCodeBlockOptions = {
+  mermaid: {
+    themes: {
+      light: {
+        theme: 'base',
+        fontFamily: 'Inter, system-ui, sans-serif',
+        themeVariables: {
+          background: '#f8fafc',
+          primaryColor: '#e8f0fe',
+          primaryBorderColor: '#1a73e8',
+          primaryTextColor: '#1e293b',
+          lineColor: '#3498db',
+          secondaryColor: '#f1f5f9',
+          tertiaryColor: '#ffffff',
+        },
+        flowchart: {
+          curve: 'basis',
+          nodeSpacing: 44,
+          rankSpacing: 52,
+        },
+        sequence: {
+          mirrorActors: false,
+        },
+        gantt: {
+          barHeight: 22,
+        },
+      },
+      dark: {
+        theme: 'base',
+        fontFamily: 'Inter, system-ui, sans-serif',
+        themeVariables: {
+          darkMode: true,
+          background: '#1e242c',
+          primaryColor: '#243447',
+          primaryBorderColor: '#64b5f6',
+          primaryTextColor: '#e2e8f0',
+          lineColor: '#60a5fa',
+          secondaryColor: '#28313b',
+          tertiaryColor: '#1a1f26',
+        },
+        flowchart: {
+          curve: 'basis',
+          nodeSpacing: 44,
+          rankSpacing: 52,
+        },
+      },
+    },
+  },
+};
+
+function MermaidThemesFixture() {
+  const [theme, setTheme] = useState<TiptapEditorTheme>('light');
+  const [showHidden, setShowHidden] = useState(false);
+  const [customContent, setCustomContent] = useState(
+    '<pre><code class="language-mermaid">flowchart LR\n  A[Draft] --&gt; B[Verified]</code></pre>' +
+    '<pre><code class="language-mermaid">sequenceDiagram\n  Author-&gt;&gt;Editor: Save</code></pre>',
+  );
+
+  return (
+    <div style={{display: 'grid', gap: 16, padding: 16}}>
+      <div style={{display: 'flex', gap: 8, flexWrap: 'wrap'}}>
+        <button type="button" onClick={() => setTheme((current) => (current === 'light' ? 'dark' : 'light'))}>
+          Toggle shared theme
+        </button>
+        <button type="button" onClick={() => setShowHidden((current) => !current)}>
+          Toggle hidden diagram
+        </button>
+        <button
+          type="button"
+          onClick={() => setCustomContent('<pre><code class="language-mermaid">flowchart LR\n  A --&gt;</code></pre>')}
+        >
+          Break syntax
+        </button>
+        <button
+          type="button"
+          onClick={() =>
+            setCustomContent(
+              '<pre><code class="language-mermaid">flowchart LR\n  A[Recovered] --&gt; B[Clean]</code></pre>',
+            )
+          }
+        >
+          Recover syntax
+        </button>
+      </div>
+      <div data-testid="custom-mermaid-editor">
+        <TiptapEditor
+          documentToolbar
+          locale="en"
+          theme={theme}
+          onThemeChange={setTheme}
+          content={customContent}
+          codeBlockOptions={customMermaidOptions}
+        />
+      </div>
+      <div data-testid="default-mermaid-editor">
+        <TiptapEditor
+          locale="en"
+          theme={theme}
+          onThemeChange={setTheme}
+          content={'<pre><code class="language-mermaid">flowchart LR\n  X[DefaultStart] --&gt; Y[DefaultEnd]</code></pre>'}
+        />
+      </div>
+      <div data-testid="hidden-mermaid-panel" style={{display: showHidden ? 'block' : 'none'}}>
+        <TiptapEditor
+          locale="en"
+          theme={theme}
+          onThemeChange={setTheme}
+          content={'<pre><code class="language-mermaid">flowchart LR\n  H1[HiddenReady] --&gt; H2[VisibleNow]</code></pre>'}
+          codeBlockOptions={customMermaidOptions}
+        />
+      </div>
+    </div>
+  );
+}
+
 createRoot(document.getElementById('root')!).render(
   query.has('swap') ? <SwappingEditors /> :
+  query.has('mermaid-themes') ? <MermaidThemesFixture /> :
   query.has('mermaid') ? <TiptapEditor content={mermaidContent} theme="dark" /> :
     query.has('snapshots') ? <SnapshotFixture /> :
     query.has('uploads') ? <ReadOnlyUploadFixture /> : <EditorChangeFixture />,
