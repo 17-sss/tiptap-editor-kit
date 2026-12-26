@@ -5,7 +5,7 @@ import {spawnSync} from 'node:child_process';
 
 const repoRoot = process.cwd();
 const tmpRoot = path.join(repoRoot, '.tmp', 'smoke-copy');
-const bin = path.join(repoRoot, 'bin', 'tiptap-editor.js');
+const bin = path.join(repoRoot, 'bin', 'tiptap-editor-kit.js');
 const templateRoot = path.join(repoRoot, 'templates', 'tiptap-editor');
 const targetPath = 'src/components/TiptapEditor';
 const requiredDependencies = JSON.parse(
