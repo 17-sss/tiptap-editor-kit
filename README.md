@@ -96,4 +96,4 @@ To try the editor, run `pnpm install` and then `pnpm dev`. Open the URL printed 
 
 ## License
 
-[MIT](LICENSE). Bundled SVG icon notices (Lucide and Radix Icons) and runtime dependency notes are documented in [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md) and copied into your project as `LICENSE` inside the generated editor folder.
+[MIT](LICENSE). Bundled SVG icon notices (Lucide and Radix Icons) are copied into your project as `LICENSE` inside the generated editor folder, and both those notices and consumer runtime dependency notes are documented in [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
