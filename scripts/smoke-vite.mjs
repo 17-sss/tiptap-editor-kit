@@ -10,7 +10,7 @@ const repoRoot = process.cwd();
 const isDemo = process.argv[2] === '--demo';
 const sampleRoot = path.join(repoRoot, '.tmp', isDemo ? 'demo-vite' : 'smoke-vite');
 const smokeArtifactDir = process.env.TIPTAP_EDITOR_SMOKE_ARTIFACT_DIR ?? '';
-const bin = path.join(repoRoot, 'bin', 'tiptap-editor.js');
+const bin = path.join(repoRoot, 'bin', 'tiptap-editor-kit.js');
 const targetPath = 'src/components/TiptapEditor';
 const packageJson = {
   private: true,

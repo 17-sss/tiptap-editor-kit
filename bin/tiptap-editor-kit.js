@@ -20,10 +20,10 @@ const packageDependencyFields = [
 ];
 
 function printHelp() {
-  console.log(`tiptap-editor
+  console.log(`tiptap-editor-kit
 
 Usage:
-  tiptap-editor add [--cwd <path>] [--path <path>] [--package-json <path>] [--dry-run] [--overwrite]
+  tiptap-editor-kit add [--cwd <path>] [--path <path>] [--package-json <path>] [--dry-run] [--overwrite]
 
 Options:
   --cwd <path>       Target project root. Defaults to current working directory.
@@ -35,9 +35,9 @@ Options:
   -h, --help         Show this help.
 
 Examples:
-  npx --package git+ssh://git@github.com:<owner>/tiptap-editor.git tiptap-editor add
-  tiptap-editor add --path src/components/editor/TiptapEditor
-  tiptap-editor add --dry-run --overwrite
+  npx --package git+https://github.com/17-sss/tiptap-editor-kit.git tiptap-editor-kit add
+  tiptap-editor-kit add --path src/components/editor/TiptapEditor
+  tiptap-editor-kit add --dry-run --overwrite
 `);
 }
 
@@ -388,7 +388,7 @@ function main() {
     }
     add(options);
   } catch (error) {
-    console.error(`[tiptap-editor] ${error instanceof Error ? error.message : String(error)}`);
+    console.error(`[tiptap-editor-kit] ${error instanceof Error ? error.message : String(error)}`);
     process.exit(1);
   }
 }
