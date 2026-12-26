@@ -31,6 +31,7 @@ const requiredFiles = [
   'extensions/AlignableTableView.ts',
   'extensions/Callout.tsx',
   'extensions/Details.ts',
+  'LICENSE',
   metadataFile,
 ];
 const forbiddenPatterns = [

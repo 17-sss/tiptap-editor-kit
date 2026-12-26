@@ -17,10 +17,9 @@ This guide covers installation, editor configuration, customization, and documen
 
 **Prerequisites**
 
-- React 19 and a bundler that supports CSS imports (Vite, Next.js, Webpack, etc.)
-- TypeScript with `resolveJsonModule: true` (for `labels.json`)
+- React (tested with React 19) and a bundler that supports CSS imports (Vite, Next.js, Webpack, etc.)
 - Node.js 20+ for the CLI, and Node.js 22.12+ to install and build the generated editor with Mermaid 12
-- A host document with `<!doctype html>` so KaTeX renders in standards mode
+- A host document with `<!doctype html>` so KaTeX renders in standards mode (TypeScript typing for `labels.json` is already covered by the copied `json.d.ts`)
 
 From your React app, run:
 
@@ -28,10 +27,10 @@ From your React app, run:
 npx --package git+https://github.com/17-sss/tiptap-editor-kit.git tiptap-editor-kit add
 ```
 
-To pin a specific release tag for repeatable installs, append `#<tag>` (for example, `#0.3.0`):
+To pin a specific release tag published with `tiptap-editor-kit`, append `#<tag>` (for example, `#0.4.0` once released; tags up to `0.3.0` predate the rename and use `tiptap-editor` as the command name):
 
 ```sh
-npx --package git+https://github.com/17-sss/tiptap-editor-kit.git#0.3.0 tiptap-editor-kit add
+npx --package git+https://github.com/17-sss/tiptap-editor-kit.git#<tag> tiptap-editor-kit add
 ```
 
 Run the install command in the directory reported by the CLI. The following example imports the default destination from a file in `src/`. In Next.js App Router, add `'use client'` at the top of the file rendering `TiptapEditor`:
@@ -68,7 +67,7 @@ Integrate Tiptap Editor Kit (https://github.com/17-sss/tiptap-editor-kit) into t
    npx --package git+https://github.com/17-sss/tiptap-editor-kit.git tiptap-editor-kit add --dry-run
    (pass `--path` and `--package-json` if needed).
 2. Confirm there are no conflicting dependencies, then run the `add` command and install dependencies in the directory printed by the CLI.
-3. Render `TiptapEditor` with `TiptapEditor.css` imported in the requested screen. If this is Next.js App Router, wrap it in a `'use client'` component. Check `resolveJsonModule: true` in `tsconfig.json` and `<!doctype html>` on the host page.
+3. Render `TiptapEditor` with `TiptapEditor.css` imported in the requested screen. If this is Next.js App Router, wrap it in a `'use client'` component, and check `<!doctype html>` on the host page.
 4. Run the project's typecheck and production build to confirm everything succeeds.
 ```
 
@@ -77,7 +76,7 @@ Integrate Tiptap Editor Kit (https://github.com/17-sss/tiptap-editor-kit) into t
 ```text
 Customize the copied TiptapEditor under src/components/TiptapEditor to match this app:
 1. Connect our app's light/dark theme state via `themeOptions` and configure matching `codeBlockOptions.mermaid.themes` palettes.
-2. Wire our existing image upload endpoint to `onImageUpload` (propagating `AbortSignal` and progress) and wire document save to `onSave`.
+2. Wire our existing image upload endpoint to `onImageUpload` (propagating `AbortSignal` and progress) and enable `documentToolbar` alongside `onSave` for document saving (since `documentToolbar` defaults to `false`).
 3. If bundle size matters, trim `src/components/TiptapEditor/lowlight.ts` to only the languages our app uses.
 4. Keep `.tiptap-editor-root` CSS scoping intact and verify with typecheck and build.
 ```
@@ -101,7 +100,7 @@ node ./bin/tiptap-editor-kit.js add \
 | `--dry-run` | Preview file and manifest changes without writing them. |
 | `--overwrite` | Replace existing template files. Review the diff before replacing customized code. |
 
-For backward compatibility with older scripts, `tiptap-editor` is kept as a CLI binary alias of `tiptap-editor-kit`.
+For backward compatibility with older scripts, both the `tiptap-editor` CLI alias and `node ./bin/tiptap-editor.js` forward to `tiptap-editor-kit`.
 
 ### Install into a consumer monorepo
 
@@ -372,7 +371,7 @@ Because your app owns every copied file, edit the template directly when props a
 | Styles, spacing, and visual overrides | `TiptapEditor.css`, `TiptapEditorCodeTheme.css` |
 | Default theme palettes and CSS variables | `palette.ts` |
 | UI copy and locales (`ko`, `en`) | `labels.json`, `labels.ts` |
-| Code syntax highlighting languages and bundle size | `lowlight.ts`, `codeLanguages.ts`, `components/CodeBlockNodeView.tsx` |
+| Code syntax highlighting languages and bundle size | `lowlight.ts`, `constants.ts`, `components/CodeBlockNodeView.tsx` |
 | Mermaid preview rendering and theme defaults | `components/MermaidPreview.tsx`, `documentCode.ts` |
 | SVG toolbar icons | `icons/` |
 
@@ -394,4 +393,4 @@ Use the same viewport to compare screenshots. Tests rebuild `.tmp/smoke-vite`. T
 
 ## License
 
-[MIT](../../LICENSE)
+[MIT](../../LICENSE). Notices for bundled local SVG icon components (Lucide and Radix Icons) are included in [THIRD_PARTY_NOTICES.md](../../THIRD_PARTY_NOTICES.md) and copied into consumer projects as `LICENSE` inside the generated editor folder. Consumer apps that redistribute built bundles should also review transitive dependency licenses (for example, Mermaid 12's transitive `elkjs` dependency under `EPL-2.0 OR GPL-3.0-or-later`).

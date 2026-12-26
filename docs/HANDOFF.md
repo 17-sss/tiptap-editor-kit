@@ -24,7 +24,7 @@
 
 ### Done
 
-- `tiptap-editor-kit add` (alias `tiptap-editor add`) copies 111 source files from `templates/tiptap-editor` into standalone or monorepo React apps and updates only the target `package.json` (27 runtime dependencies).
+- `tiptap-editor-kit add` (alias `tiptap-editor add` and compatibility shim `bin/tiptap-editor.js`) copies 112 files from `templates/tiptap-editor` (including `LICENSE` with bundled Lucide/Radix icon notices) into standalone or monorepo React apps and updates only the target `package.json` (27 runtime dependencies).
 - Dry-run, overwrite protection, nested `package.json` selection, semver conflict checks, and symlink guards are covered by `pnpm smoke:copy`.
 - Editor features in `0.3.0`: formatting, H1-H6 headings, lists, tables, links, ordered/cancellable image uploads, callouts, collapsible `<details>`/`<summary>` blocks, KaTeX inline/block formulas, full `lowlight` syntax highlighting (`shell` -> Bash + `shell-session`/`console` + raw unknown language preservation), customizable light/dark Mermaid themes (`securityLevel: 'strict'`), Markdown/JSON/HTML file open/save/drop, programmatic conversion APIs, `ko`/`en` labels, light/dark/named themes, density scaling, and `.tiptap-editor-root` CSS isolation.
 - Package metadata, CLI (`bin/tiptap-editor-kit.js`), `LICENSE` (MIT), `README.md`, `docs/readme/README.en.md`, and `docs/readme/README.ko.md` are updated for public HTTPS adoption (`17-sss/tiptap-editor-kit`).
@@ -46,7 +46,7 @@
 
 ## Known Issues / Watch List
 
-- Issue: All-or-nothing copy bundles all 111 files (~12.4k LOC) and 27 runtime dependencies.
+- Issue: All-or-nothing copy bundles all 112 files (~12.4k LOC) and 27 runtime dependencies.
   - Risk: Consumers who do not need Mermaid 12 or full `lowlight` still inherit Node.js 22.12+ and ~874 kB minified (~276 kB gzip) bundle overhead unless they manually trim files.
   - Workaround: Documented manual file map and `lowlight.ts` trimming in READMEs; tracked as Future Action 1 below.
 - Issue: Core template files are large (`TiptapEditor.css` ~2,224 LOC, `extensions/Details.ts` ~1,205 LOC, `index.hooks.ts` ~1,000 LOC, `TiptapEditor.tsx` ~840 LOC).
@@ -54,7 +54,7 @@
   - Workaround: Tracked as Future Action 2 below.
 - Issue: Copied consumer source does not auto-update when this template evolves.
   - Risk: Bug fixes and new features require intentional re-copy or manual porting.
-  - Workaround: Recommend version-pinned installs (`#0.3.0`) and `--dry-run` diffs before `--overwrite`.
+  - Workaround: Recommend version-pinned installs (`#<tag>`) and `--dry-run` diffs before `--overwrite`.
 - Issue: Browser smoke shares the Playwright browser cache path by default.
   - Risk: Concurrent Playwright sessions can contend on cache locks.
   - Workaround: Pass an isolated `PLAYWRIGHT_BROWSERS_PATH` when needed.
@@ -63,7 +63,8 @@
 
 ### Key Files
 
-- `bin/tiptap-editor-kit.js` (CLI entrypoint)
+- `bin/tiptap-editor-kit.js` (CLI entrypoint) and `bin/tiptap-editor.js` (compatibility shim)
+- `LICENSE`, `THIRD_PARTY_NOTICES.md`, `templates/tiptap-editor/LICENSE`
 - `templates/tiptap-editor/index.ts`, `TiptapEditor.tsx`, `index.hooks.ts`, `TiptapEditor.css`, `palette.ts`
 - `templates/tiptap-editor/extensions/` (`Details.ts`, `Callout.tsx`, `EditorMath.ts`, `CodeBlockWithCopy.ts`, etc.)
 - `templates/tiptap-editor/components/` (`CodeBlockNodeView.tsx`, `MermaidPreview.tsx`, `DocumentToolbar.tsx`, etc.)

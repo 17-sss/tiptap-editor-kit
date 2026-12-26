@@ -17,10 +17,9 @@ React 앱에 에디터를 설치하고 설정하는 방법, 복사된 소스를 
 
 **사전 요구사항**
 
-- React 19와 CSS import를 지원하는 번들러(Vite, Next.js, Webpack 등)
-- `resolveJsonModule: true`가 켜진 TypeScript 설정(`labels.json` 불러오기용)
+- React(React 19 기준으로 검증)와 CSS import를 지원하는 번들러(Vite, Next.js, Webpack 등)
 - CLI 실행은 Node.js 20 이상, Mermaid 12를 포함한 에디터 설치와 빌드는 Node.js 22.12 이상
-- KaTeX가 표준 모드로 렌더링되도록 호스트 HTML에 `<!doctype html>` 선언
+- KaTeX가 표준 모드로 렌더링되도록 호스트 HTML에 `<!doctype html>` 선언(`labels.json` 타입은 복사되는 `json.d.ts`에서 기본 처리됩니다)
 
 에디터를 사용할 React 프로젝트에서 다음 명령을 실행합니다.
 
@@ -28,10 +27,10 @@ React 앱에 에디터를 설치하고 설정하는 방법, 복사된 소스를 
 npx --package git+https://github.com/17-sss/tiptap-editor-kit.git tiptap-editor-kit add
 ```
 
-특정 릴리스 태그로 버전을 고정해 재현 가능하게 복사하려면 주소 뒤에 `#<태그>`(예: `#0.3.0`)를 붙입니다.
+`tiptap-editor-kit` 이름으로 발행된 특정 릴리스 태그로 버전을 고정하려면 주소 뒤에 `#<태그>`(예: 출시 후 `#0.4.0`)를 붙입니다. 이름 변경 이전 태그(`0.3.0` 이하)는 명령 이름으로 `tiptap-editor`를 사용합니다.
 
 ```sh
-npx --package git+https://github.com/17-sss/tiptap-editor-kit.git#0.3.0 tiptap-editor-kit add
+npx --package git+https://github.com/17-sss/tiptap-editor-kit.git#<태그> tiptap-editor-kit add
 ```
 
 CLI가 출력한 디렉터리에서 안내된 설치 명령을 실행합니다. 다음은 기본 위치에 복사한 에디터를 `src/` 안의 파일에서 불러오는 예입니다. Next.js App Router 환경에서는 파일 상단에 `'use client'`를 추가하세요.
@@ -68,7 +67,7 @@ https://github.com/17-sss/tiptap-editor-kit 저장소의 Tiptap Editor Kit을 �
    npx --package git+https://github.com/17-sss/tiptap-editor-kit.git tiptap-editor-kit add --dry-run
    (필요하면 --path와 --package-json 옵션을 지정해 줘.)
 2. 의존성 충돌이 없으면 실제 add 명령을 실행하고, CLI가 안내한 디렉터리에서 패키지 설치를 진행해 줘.
-3. 요청한 화면에 TiptapEditor와 TiptapEditor.css를 연결해 줘. Next.js App Router라면 'use client' 경계를 두고, tsconfig의 resolveJsonModule: true와 호스트 HTML의 <!doctype html>도 확인해 줘.
+3. 요청한 화면에 TiptapEditor와 TiptapEditor.css를 연결해 줘. Next.js App Router라면 'use client' 경계를 두고, 호스트 HTML에 <!doctype html>이 선언되어 있는지도 확인해 줘.
 4. 프로젝트의 타입 검사와 프로덕션 빌드를 실행해 정상 동작을 검증해 줘.
 ```
 
@@ -77,7 +76,7 @@ https://github.com/17-sss/tiptap-editor-kit 저장소의 Tiptap Editor Kit을 �
 ```text
 src/components/TiptapEditor에 복사된 TiptapEditor를 우리 앱에 맞게 수정해 줘.
 1. 앱의 라이트/다크 테마 상태를 themeOptions에 연결하고, codeBlockOptions.mermaid.themes 팔레트도 앱 색상에 맞춰 줘.
-2. 기존 이미지 업로드 API를 onImageUpload(AbortSignal과 진행률 전달 포함)에 연결하고, 문서 저장을 onSave에 연동해 줘.
+2. 기존 이미지 업로드 API를 onImageUpload(AbortSignal과 진행률 전달 포함)에 연결하고, 문서 저장 버튼이 보이도록 documentToolbar(기본값 false)를 켠 뒤 onSave에 연동해 줘.
 3. 번들 크기를 줄여야 한다면 src/components/TiptapEditor/lowlight.ts에서 실제로 쓰는 코드 언어만 남기도록 정리해 줘.
 4. .tiptap-editor-root CSS 스코프 격리는 유지하고 타입 검사와 빌드로 확인해 줘.
 ```
@@ -101,7 +100,7 @@ node ./bin/tiptap-editor-kit.js add \
 | `--dry-run` | 파일을 쓰지 않고 복사 및 의존성 변경 내용을 미리 확인합니다. |
 | `--overwrite` | 기존 템플릿 파일을 덮어씁니다. 이미 수정한 코드가 있다면 먼저 변경 차이를 확인하세요. |
 
-기존 스크립트와의 호환을 위해 `tiptap-editor` 명령도 `tiptap-editor-kit`의 별칭으로 유지합니다.
+기존 스크립트와의 호환을 위해 `tiptap-editor` CLI 별칭과 `node ./bin/tiptap-editor.js` 진입점 모두 `tiptap-editor-kit`으로 연결해 유지합니다.
 
 ### 사용처가 모노레포인 경우
 
@@ -372,7 +371,7 @@ SSR에서는 편집기 틀을 먼저 렌더링하고 본문 편집기는 브라�
 | 스타일, 여백, 시각적 커스터마이징 | `TiptapEditor.css`, `TiptapEditorCodeTheme.css` |
 | 기본 테마 팔레트와 CSS 변수 토큰 | `palette.ts` |
 | UI 문구와 다국어(`ko`, `en`) | `labels.json`, `labels.ts` |
-| 코드 하이라이팅 언어 목록과 번들 크기 축소 | `lowlight.ts`, `codeLanguages.ts`, `components/CodeBlockNodeView.tsx` |
+| 코드 하이라이팅 언어 목록과 번들 크기 축소 | `lowlight.ts`, `constants.ts`, `components/CodeBlockNodeView.tsx` |
 | Mermaid 미리보기 렌더링과 기본 테마 | `components/MermaidPreview.tsx`, `documentCode.ts` |
 | 툴바 SVG 아이콘 | `icons/` |
 
@@ -394,4 +393,4 @@ TIPTAP_EDITOR_SMOKE_ARTIFACT_DIR="$PWD/.artifacts/visual-regression/tiptap-edito
 
 ## 라이선스
 
-[MIT](../../LICENSE)
+[MIT](../../LICENSE). 템플릿에 포함된 로컬 SVG 아이콘(Lucide, Radix Icons)의 저작권과 라이선스 고지는 [THIRD_PARTY_NOTICES.md](../../THIRD_PARTY_NOTICES.md)에 정리되어 있으며, CLI 복사 시 생성 폴더 안의 `LICENSE` 파일로 함께 복사됩니다. 빌드 번들을 재배포하는 소비자 앱은 런타임 및 전이 의존성의 라이선스(예: Mermaid 12의 전이 의존성 `elkjs`, `EPL-2.0 OR GPL-3.0-or-later`)도 함께 확인하세요.

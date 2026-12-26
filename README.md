@@ -10,9 +10,9 @@ The CLI adds missing runtime dependencies to the target `package.json` and print
 
 ## Quick start
 
-**Requirements:** React 19, a bundler that supports CSS imports (such as Vite, Next.js, or Webpack), TypeScript with `resolveJsonModule: true`, Node.js 20+ for the CLI, and Node.js 22.12+ to install and build the generated editor with Mermaid 12.
+**Requirements:** React (tested with React 19), a bundler that supports CSS imports (such as Vite, Next.js, or Webpack), Node.js 20+ for the CLI, and Node.js 22.12+ to install and build the generated editor with Mermaid 12.
 
-**1. Copy the editor into your React app.** Run this in the target project (use `--dry-run` first to preview file and `package.json` changes, or append `#0.3.0` to pin a release tag):
+**1. Copy the editor into your React app.** Run this in the target project (use `--dry-run` first to preview file and `package.json` changes, or append `#<tag>` to pin a release tag published with `tiptap-editor-kit`; tags up to `0.3.0` use the legacy `tiptap-editor` command name):
 
 ```sh
 npx --package git+https://github.com/17-sss/tiptap-editor-kit.git tiptap-editor-kit add
@@ -47,7 +47,7 @@ Paste this prompt into your coding agent (such as Claude Code, Codex, or Cursor)
 Add Tiptap Editor Kit from https://github.com/17-sss/tiptap-editor-kit to this project:
 1. Run `npx --package git+https://github.com/17-sss/tiptap-editor-kit.git tiptap-editor-kit add --dry-run` first (pass `--path` if this is a monorepo or uses a custom components directory).
 2. Run the actual `add` command, then install dependencies in the directory printed by the CLI.
-3. Import `TiptapEditor` and `TiptapEditor.css` where requested (wrap with `'use client'` if this is Next.js App Router, and verify `resolveJsonModule: true` in tsconfig and `<!doctype html>` on the host page).
+3. Import `TiptapEditor` and `TiptapEditor.css` where requested (wrap with `'use client'` if this is Next.js App Router, and verify `<!doctype html>` on the host page for KaTeX standards mode).
 4. Run the project's typecheck and build to verify the integration.
 ```
 
@@ -96,4 +96,4 @@ To try the editor, run `pnpm install` and then `pnpm dev`. Open the URL printed 
 
 ## License
 
-[MIT](LICENSE)
+[MIT](LICENSE). Bundled SVG icon notices (Lucide and Radix Icons) and runtime dependency notes are documented in [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md) and copied into your project as `LICENSE` inside the generated editor folder.
