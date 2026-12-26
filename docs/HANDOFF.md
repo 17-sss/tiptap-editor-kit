@@ -31,7 +31,7 @@
 
 ### In Progress
 
-- Final `pnpm test` verification on `chore/prepare-public-release` before merging and switching repository visibility to public (visibility switch is owner-controlled after merge).
+- Branch `chore/prepare-public-release` is verified and ready for PR review and merge. Visibility switch from private to public is owner-controlled after merge.
 
 ### Needs Confirmation
 
@@ -83,11 +83,11 @@
 
 - 2026-12-25 (`0.3.0` / PR #3): `pnpm test` passed in Chromium; 4 extension smoke suites (`smokeCodeTheme`, `smokeDetails`, `smokeDocumentConversion`, `smokeMermaidThemes`) passed in Firefox.
 - 2026-12-26 (`15e2de5`): `node bin/tiptap-editor-kit.js --help`, `pnpm check` (111 files, 27 external imports, 27 dependencies), `pnpm smoke:copy`, and `pnpm test:release` (7/7) passed.
-- 2026-12-26 (`1d46cf5`): `check_docs.py` validated 63 local targets across `README.md`, `docs/readme/README.en.md`, `docs/readme/README.ko.md`, and `docs/release-management.md` with 0 warnings and 0 errors.
+- 2026-12-26 (`189b51a`): Full `pnpm test` (`test:release` 7/7, `check` 111 files / 27 imports / 27 dependencies, `smoke:copy`, `smoke:vite` in Chromium), `check_docs.py` (63 local targets, 0 warnings, 0 errors), and `validate_handoff.py --strict` (`Valid`) passed.
 
 ### Not Run Yet
 
-- Full `pnpm test` (`smoke:vite`) on the final commit of `chore/prepare-public-release` (scheduled immediately after updating this handoff).
+- Fresh HTTPS `npx --package` install test against `17-sss/tiptap-editor-kit` (pending repository visibility switch to public).
 - WebKit / Safari interactive verification (blocked on Linux host missing WebKit shared libraries).
 
 ## Next Actions
