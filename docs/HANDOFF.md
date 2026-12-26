@@ -12,7 +12,7 @@
 ## TL;DR
 
 - `tiptap-editor-kit` (`17-sss/tiptap-editor-kit`) is a single-package, batteries-included source-copy CLI and React + Tiptap editor template following shadcn/ui's source-ownership model.
-- Release `0.3.0` (`d207759`) shipped collapsible `<details>`/`<summary>` blocks, full `lowlight` language highlighting, programmatic document conversion APIs (`importMarkdown`, `markdownToDocument`, `jsonToMarkdown`), and per-theme Mermaid customization.
+- Release `0.3.0` (`0f0634d`) shipped collapsible `<details>`/`<summary>` blocks, full `lowlight` language highlighting, programmatic document conversion APIs (`importMarkdown`, `markdownToDocument`, `jsonToMarkdown`), and per-theme Mermaid customization.
 - `chore/prepare-public-release` prepares the repository for public release: package/CLI rename to `tiptap-editor-kit` (keeping `tiptap-editor` as a CLI alias), MIT `LICENSE`, public HTTPS installation docs, copied file map, AI agent prompts, and this refreshed architectural handoff.
 
 ## Current Objective
@@ -40,9 +40,10 @@
 
 ## Recent Changes
 
-- `d207759` (`0.3.0`, PR #3): Added collapsible blocks, full `lowlight` languages, `importMarkdown`/`markdownToDocument`/`jsonToMarkdown`, and `codeBlockOptions.mermaid.themes`, validated in Chromium (`pnpm test`) and Firefox.
-- `15e2de5`: Renamed package and CLI entrypoint to `tiptap-editor-kit` (`bin/tiptap-editor-kit.js`, keeping `tiptap-editor` alias), switched CLI examples to HTTPS, and added root `LICENSE` (MIT).
-- `1d46cf5`: Updated `README.md`, `docs/readme/README.en.md`, and `docs/readme/README.ko.md` with public HTTPS install, React/Next.js/TypeScript prerequisites, copied file map, and AI coding agent prompts.
+- `0f0634d` (`0.3.0`, PR #3): Added collapsible blocks, full `lowlight` languages, `importMarkdown`/`markdownToDocument`/`jsonToMarkdown`, and `codeBlockOptions.mermaid.themes`, validated in Chromium (`pnpm test`) and Firefox.
+- `7b481c9`: Renamed package and CLI entrypoint to `tiptap-editor-kit` (`bin/tiptap-editor-kit.js`, keeping `tiptap-editor` alias), switched CLI examples to HTTPS, and added root `LICENSE` (MIT).
+- `7f74027`: Updated `README.md`, `docs/readme/README.en.md`, and `docs/readme/README.ko.md` with public HTTPS install, React/Next.js/TypeScript prerequisites, copied file map, and AI coding agent prompts.
+- `b2cb3c1` & `8d517f7`: Added `THIRD_PARTY_NOTICES.md` and copied `templates/tiptap-editor/LICENSE` (MIT + Lucide/Feather + Radix Icons), restored `bin/tiptap-editor.js` shim, fixed `#<tag>` version-pinning and `constants.ts` file map, and clarified license copy notes.
 
 ## Known Issues / Watch List
 
@@ -83,8 +84,8 @@
 ### Checks Run
 
 - 2026-12-25 (`0.3.0` / PR #3): `pnpm test` passed in Chromium; 4 extension smoke suites (`smokeCodeTheme`, `smokeDetails`, `smokeDocumentConversion`, `smokeMermaidThemes`) passed in Firefox.
-- 2026-12-26 (`15e2de5`): `node bin/tiptap-editor-kit.js --help`, `pnpm check` (111 files, 27 external imports, 27 dependencies), `pnpm smoke:copy`, and `pnpm test:release` (7/7) passed.
-- 2026-12-26 (`189b51a`): Full `pnpm test` (`test:release` 7/7, `check` 111 files / 27 imports / 27 dependencies, `smoke:copy`, `smoke:vite` in Chromium), `check_docs.py` (63 local targets, 0 warnings, 0 errors), and `validate_handoff.py --strict` (`Valid`) passed.
+- 2026-12-26 (`7b481c9`): `node bin/tiptap-editor-kit.js --help`, `pnpm check`, `pnpm smoke:copy`, and `pnpm test:release` (7/7) passed.
+- 2026-12-26 (`b2cb3c1`): Full `pnpm test` (`test:release` 7/7, `check` 112 files / 27 imports / 27 dependencies, `smoke:copy`, `smoke:vite` in Chromium), `check_docs.py` (68 local targets, 0 warnings, 0 errors), and `validate_handoff.py --strict` (`Valid`) passed.
 
 ### Not Run Yet
 
