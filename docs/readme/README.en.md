@@ -1,35 +1,85 @@
-# Tiptap Editor: Integration Guide
+# Tiptap Editor Kit: Integration Guide
 
 [Project overview](../../README.md) | **English** | [한국어](README.ko.md)
 
-This guide covers installation, editor configuration, and document persistence in a React app. The CLI copies the editor into your repository. Your app owns the copied files, including any later changes.
+This guide covers installation, editor configuration, customization, and document persistence in a React app. The CLI copies the editor template into your repository as batteries-included source. Your app owns the copied files, including any later changes.
 
 - [Quick start](#quick-start)
+- [Adopt with an AI coding agent](#adopt-with-an-ai-coding-agent)
 - [Installation options](#installation-options)
 - [Documents and Markdown](#documents-and-markdown)
 - [Editor configuration](#editor-configuration)
 - [Generated source and dependencies](#generated-source-and-dependencies)
 - [Maintenance](#maintenance)
+- [License](#license)
 
 ## Quick start
 
-Use Node.js 20+ for the CLI. Use Node.js 22.12+ to install and build the generated editor with Mermaid 12.
+**Prerequisites**
 
-From your React app, replace `OWNER` with the GitHub user or organization that owns the private repository:
+- React 19 and a bundler that supports CSS imports (Vite, Next.js, Webpack, etc.)
+- TypeScript with `resolveJsonModule: true` (for `labels.json`)
+- Node.js 20+ for the CLI, and Node.js 22.12+ to install and build the generated editor with Mermaid 12
+- A host document with `<!doctype html>` so KaTeX renders in standards mode
+
+From your React app, run:
 
 ```sh
-npx --package git+ssh://git@github.com/OWNER/tiptap-editor.git tiptap-editor add
+npx --package git+https://github.com/17-sss/tiptap-editor-kit.git tiptap-editor-kit add
 ```
 
-Run the install command in the directory reported by the CLI. The following example imports the default destination from a file in `src/`:
+To pin a specific release tag for repeatable installs, append `#<tag>` (for example, `#0.3.0`):
+
+```sh
+npx --package git+https://github.com/17-sss/tiptap-editor-kit.git#0.3.0 tiptap-editor-kit add
+```
+
+Run the install command in the directory reported by the CLI. The following example imports the default destination from a file in `src/`. In Next.js App Router, add `'use client'` at the top of the file rendering `TiptapEditor`:
 
 ```tsx
+import {useState} from 'react';
 import {TiptapEditor} from './components/TiptapEditor';
 import './components/TiptapEditor/TiptapEditor.css';
 
 export function Example() {
-  return <TiptapEditor content="<p>Hello</p>" />;
+  const [content, setContent] = useState('<p>Hello</p>');
+
+  return (
+    <TiptapEditor
+      locale="en"
+      content={content}
+      onChange={({html}) => setContent(html)}
+    />
+  );
 }
+```
+
+> `EditorMath.ts` imports `katex/dist/katex.min.css` automatically for regular DOM rendering. Load `katex/dist/katex.min.css` manually only when rendering inside a Shadow DOM.
+
+## Adopt with an AI coding agent
+
+If you use a coding agent (such as Claude Code, Codex, or Cursor), you can copy one of the prompts below directly into your target React repository.
+
+### Initial setup prompt
+
+```text
+Integrate Tiptap Editor Kit (https://github.com/17-sss/tiptap-editor-kit) into this project:
+1. Inspect the repository layout (standalone app vs monorepo) and run:
+   npx --package git+https://github.com/17-sss/tiptap-editor-kit.git tiptap-editor-kit add --dry-run
+   (pass `--path` and `--package-json` if needed).
+2. Confirm there are no conflicting dependencies, then run the `add` command and install dependencies in the directory printed by the CLI.
+3. Render `TiptapEditor` with `TiptapEditor.css` imported in the requested screen. If this is Next.js App Router, wrap it in a `'use client'` component. Check `resolveJsonModule: true` in `tsconfig.json` and `<!doctype html>` on the host page.
+4. Run the project's typecheck and production build to confirm everything succeeds.
+```
+
+### Customization prompt
+
+```text
+Customize the copied TiptapEditor under src/components/TiptapEditor to match this app:
+1. Connect our app's light/dark theme state via `themeOptions` and configure matching `codeBlockOptions.mermaid.themes` palettes.
+2. Wire our existing image upload endpoint to `onImageUpload` (propagating `AbortSignal` and progress) and wire document save to `onSave`.
+3. If bundle size matters, trim `src/components/TiptapEditor/lowlight.ts` to only the languages our app uses.
+4. Keep `.tiptap-editor-root` CSS scoping intact and verify with typecheck and build.
 ```
 
 ## Installation options
@@ -38,7 +88,7 @@ To run the CLI from a local checkout of this repository:
 
 ```sh
 pnpm install
-node ./bin/tiptap-editor.js add \
+node ./bin/tiptap-editor-kit.js add \
   --cwd ../consumer-app \
   --path src/components/TiptapEditor
 ```
@@ -51,12 +101,14 @@ node ./bin/tiptap-editor.js add \
 | `--dry-run` | Preview file and manifest changes without writing them. |
 | `--overwrite` | Replace existing template files. Review the diff before replacing customized code. |
 
+For backward compatibility with older scripts, `tiptap-editor` is kept as a CLI binary alias of `tiptap-editor-kit`.
+
 ### Install into a consumer monorepo
 
-This template repository is a single package. Use this example only when the React app receiving the editor is part of a monorepo. Run it from the consumer monorepo root and replace `OWNER` as in the quick start. If `apps/admin/package.json` exists, the CLI updates it rather than the workspace root manifest:
+This template repository is a single package. Use this example only when the React app receiving the editor is part of a monorepo. Run it from the consumer monorepo root. If `apps/admin/package.json` exists, the CLI updates it rather than the workspace root manifest:
 
 ```sh
-npx --package git+ssh://git@github.com/OWNER/tiptap-editor.git tiptap-editor add \
+npx --package git+https://github.com/17-sss/tiptap-editor-kit.git tiptap-editor-kit add \
   --cwd . \
   --path apps/admin/src/components/TiptapEditor
 ```
@@ -308,6 +360,22 @@ The editor applies the base palette, then `tokens[base]`, then the named theme's
 
 The [editor template](../../templates/tiptap-editor) is copied to the destination as React source. Import from its `index.ts` entry point and load `TiptapEditor.css` separately. Components, extensions, local icons, and `labels.json` live in the copied folder.
 
+### Where to customize the copied source
+
+Because your app owns every copied file, edit the template directly when props are not enough:
+
+| What you want to change | Files to edit inside your copied folder |
+| --- | --- |
+| Public exports and types | `index.ts`, `types.ts` |
+| Toolbar layout, button order, or adding/removing controls | `TiptapEditor.tsx`, `components/` |
+| Tiptap extensions, Markdown rules, or editor commands | `index.hooks.ts`, `extensions/`, `markdown.ts` |
+| Styles, spacing, and visual overrides | `TiptapEditor.css`, `TiptapEditorCodeTheme.css` |
+| Default theme palettes and CSS variables | `palette.ts` |
+| UI copy and locales (`ko`, `en`) | `labels.json`, `labels.ts` |
+| Code syntax highlighting languages and bundle size | `lowlight.ts`, `codeLanguages.ts`, `components/CodeBlockNodeView.tsx` |
+| Mermaid preview rendering and theme defaults | `components/MermaidPreview.tsx`, `documentCode.ts` |
+| SVG toolbar icons | `icons/` |
+
 [Template dependency metadata](../../templates/tiptap-editor/dependencies.json) lists the runtime imports the CLI adds to the consumer manifest. It is not copied with the editor. The root [package.json](../../package.json) is for the CLI itself.
 
 The CLI preserves compatible dependency declarations and reports conflicts before copying files or changing the manifest. A required runtime package must be in `dependencies` or, for a library, be a non-optional peer. Dev-only and optional declarations do not satisfy runtime imports. Tiptap ranges must include the release pinned by the template; keep the resolved Tiptap packages on the same release. Other ranges must stay within supported versions, so Mermaid 10 or 11 must be upgraded separately.
@@ -319,7 +387,11 @@ This project is distributed through Git rather than npm or GitHub Packages. The 
 See the [verification commands](../../README.md#local-verification) for what to run during development. Before merging, run `pnpm test` and review visual regression evidence for changed UI.
 
 ```sh
-TIPTAP_EDITOR_SMOKE_ARTIFACT_DIR="$PWD/.artifacts/visual-regression/tiptap-editor" pnpm smoke:vite
+TIPTAP_EDITOR_SMOKE_ARTIFACT_DIR="$PWD/.artifacts/visual-regression/tiptap-editor-kit" pnpm smoke:vite
 ```
 
-Use the same viewport to compare screenshots. Tests rebuild `.tmp/smoke-vite`. To preview all code languages and document features, run `pnpm dev` and select **Load full sample**. That demo uses `.tmp/demo-vite` and does not require a prior test run. See [AGENTS.md](../../AGENTS.md) for repository workflow.
+Use the same viewport to compare screenshots. Tests rebuild `.tmp/smoke-vite`. To preview all code languages and document features, run `pnpm dev` and select **Load full sample**. That demo uses `.tmp/demo-vite` and does not require a prior test run. See [AGENTS.md](../../AGENTS.md) for repository workflow and [HANDOFF.md](../HANDOFF.md) for active architecture notes and future improvement tasks.
+
+## License
+
+[MIT](../../LICENSE)

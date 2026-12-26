@@ -1,35 +1,85 @@
-# Tiptap Editor: 도입 가이드
+# Tiptap Editor Kit: 도입 가이드
 
 [프로젝트 소개](../../README.md) | [English](README.en.md) | **한국어**
 
-React 앱에 에디터를 설치하고 설정하는 방법과 문서를 저장하는 방법을 설명합니다. CLI가 에디터 소스를 프로젝트에 복사하면, 이후 코드는 사용하는 프로젝트에서 직접 수정하고 관리합니다.
+React 앱에 에디터를 설치하고 설정하는 방법, 복사된 소스를 커스터마이징하는 방법, 문서를 저장하는 방법을 설명합니다. CLI가 완성형 에디터 소스를 프로젝트에 복사하면 이후 코드는 사용하는 프로젝트에서 직접 수정하고 관리합니다.
 
 - [빠른 시작](#빠른-시작)
+- [AI 에이전트로 도입하기](#ai-에이전트로-도입하기)
 - [설치 옵션](#설치-옵션)
 - [문서와 마크다운](#문서와-마크다운)
 - [에디터 설정](#에디터-설정)
 - [생성 소스와 의존성](#생성-소스와-의존성)
 - [유지보수](#유지보수)
+- [라이선스](#라이선스)
 
 ## 빠른 시작
 
-CLI는 Node.js 20 이상에서 실행됩니다. Mermaid 12를 포함한 에디터를 설치하고 빌드하려면 Node.js 22.12 이상을 사용하세요.
+**사전 요구사항**
 
-에디터를 사용할 React 프로젝트에서 다음 명령을 실행합니다. `OWNER`에는 비공개 저장소를 소유한 GitHub 사용자나 조직 이름을 넣습니다.
+- React 19와 CSS import를 지원하는 번들러(Vite, Next.js, Webpack 등)
+- `resolveJsonModule: true`가 켜진 TypeScript 설정(`labels.json` 불러오기용)
+- CLI 실행은 Node.js 20 이상, Mermaid 12를 포함한 에디터 설치와 빌드는 Node.js 22.12 이상
+- KaTeX가 표준 모드로 렌더링되도록 호스트 HTML에 `<!doctype html>` 선언
+
+에디터를 사용할 React 프로젝트에서 다음 명령을 실행합니다.
 
 ```sh
-npx --package git+ssh://git@github.com/OWNER/tiptap-editor.git tiptap-editor add
+npx --package git+https://github.com/17-sss/tiptap-editor-kit.git tiptap-editor-kit add
 ```
 
-CLI가 출력한 디렉터리에서 안내된 설치 명령을 실행합니다. 다음은 기본 위치에 복사한 에디터를 `src/` 안의 파일에서 불러오는 예입니다.
+특정 릴리스 태그로 버전을 고정해 재현 가능하게 복사하려면 주소 뒤에 `#<태그>`(예: `#0.3.0`)를 붙입니다.
+
+```sh
+npx --package git+https://github.com/17-sss/tiptap-editor-kit.git#0.3.0 tiptap-editor-kit add
+```
+
+CLI가 출력한 디렉터리에서 안내된 설치 명령을 실행합니다. 다음은 기본 위치에 복사한 에디터를 `src/` 안의 파일에서 불러오는 예입니다. Next.js App Router 환경에서는 파일 상단에 `'use client'`를 추가하세요.
 
 ```tsx
+import {useState} from 'react';
 import {TiptapEditor} from './components/TiptapEditor';
 import './components/TiptapEditor/TiptapEditor.css';
 
 export function Example() {
-  return <TiptapEditor content="<p>안녕하세요</p>" />;
+  const [content, setContent] = useState('<p>안녕하세요</p>');
+
+  return (
+    <TiptapEditor
+      locale="ko"
+      content={content}
+      onChange={({html}) => setContent(html)}
+    />
+  );
 }
+```
+
+> 일반 DOM에서는 `EditorMath.ts`가 `katex/dist/katex.min.css`를 자동으로 불러옵니다. Shadow DOM 내부에 렌더링할 때만 KaTeX CSS를 별도로 불러오세요.
+
+## AI 에이전트로 도입하기
+
+Claude Code, Codex, Cursor 같은 코딩 에이전트를 사용 중이라면 대상 React 프로젝트에서 아래 프롬프트를 그대로 전달해 도입할 수 있습니다.
+
+### 초기 도입 프롬프트
+
+```text
+https://github.com/17-sss/tiptap-editor-kit 저장소의 Tiptap Editor Kit을 이 프로젝트에 도입해 줘.
+1. 먼저 저장소 구조(단독 앱 또는 모노레포)를 확인하고 아래 명령으로 변경 내용을 미리 확인해 줘.
+   npx --package git+https://github.com/17-sss/tiptap-editor-kit.git tiptap-editor-kit add --dry-run
+   (필요하면 --path와 --package-json 옵션을 지정해 줘.)
+2. 의존성 충돌이 없으면 실제 add 명령을 실행하고, CLI가 안내한 디렉터리에서 패키지 설치를 진행해 줘.
+3. 요청한 화면에 TiptapEditor와 TiptapEditor.css를 연결해 줘. Next.js App Router라면 'use client' 경계를 두고, tsconfig의 resolveJsonModule: true와 호스트 HTML의 <!doctype html>도 확인해 줘.
+4. 프로젝트의 타입 검사와 프로덕션 빌드를 실행해 정상 동작을 검증해 줘.
+```
+
+### 앱 맞춤 커스터마이징 프롬프트
+
+```text
+src/components/TiptapEditor에 복사된 TiptapEditor를 우리 앱에 맞게 수정해 줘.
+1. 앱의 라이트/다크 테마 상태를 themeOptions에 연결하고, codeBlockOptions.mermaid.themes 팔레트도 앱 색상에 맞춰 줘.
+2. 기존 이미지 업로드 API를 onImageUpload(AbortSignal과 진행률 전달 포함)에 연결하고, 문서 저장을 onSave에 연동해 줘.
+3. 번들 크기를 줄여야 한다면 src/components/TiptapEditor/lowlight.ts에서 실제로 쓰는 코드 언어만 남기도록 정리해 줘.
+4. .tiptap-editor-root CSS 스코프 격리는 유지하고 타입 검사와 빌드로 확인해 줘.
 ```
 
 ## 설치 옵션
@@ -38,7 +88,7 @@ export function Example() {
 
 ```sh
 pnpm install
-node ./bin/tiptap-editor.js add \
+node ./bin/tiptap-editor-kit.js add \
   --cwd ../consumer-app \
   --path src/components/TiptapEditor
 ```
@@ -51,12 +101,14 @@ node ./bin/tiptap-editor.js add \
 | `--dry-run` | 파일을 쓰지 않고 복사 및 의존성 변경 내용을 미리 확인합니다. |
 | `--overwrite` | 기존 템플릿 파일을 덮어씁니다. 이미 수정한 코드가 있다면 먼저 변경 차이를 확인하세요. |
 
+기존 스크립트와의 호환을 위해 `tiptap-editor` 명령도 `tiptap-editor-kit`의 별칭으로 유지합니다.
+
 ### 사용처가 모노레포인 경우
 
-이 템플릿 저장소 자체는 단일 패키지입니다. 에디터를 복사해 갈 React 앱이 모노레포에 속해 있을 때만 아래 예제를 사용합니다. 사용처의 모노레포 루트에서 빠른 시작과 같은 방식으로 `OWNER`를 바꾼 뒤 실행하세요. `apps/admin/package.json`이 있으면 워크스페이스 루트가 아닌 그 파일을 수정합니다.
+이 템플릿 저장소 자체는 단일 패키지입니다. 에디터를 복사해 갈 React 앱이 모노레포에 속해 있을 때만 아래 예제를 사용합니다. 사용처의 모노레포 루트에서 실행하면 `apps/admin/package.json`이 있을 때 워크스페이스 루트가 아닌 그 파일을 수정합니다.
 
 ```sh
-npx --package git+ssh://git@github.com/OWNER/tiptap-editor.git tiptap-editor add \
+npx --package git+https://github.com/17-sss/tiptap-editor-kit.git tiptap-editor-kit add \
   --cwd . \
   --path apps/admin/src/components/TiptapEditor
 ```
@@ -308,6 +360,22 @@ SSR에서는 편집기 틀을 먼저 렌더링하고 본문 편집기는 브라�
 
 [에디터 템플릿](../../templates/tiptap-editor)은 복사 위치에 React 소스로 들어갑니다. `index.ts` 진입점에서 에디터를 가져오고 `TiptapEditor.css`를 별도로 추가합니다. 컴포넌트, 확장, 로컬 아이콘과 `labels.json`은 복사된 폴더 안에서 관리합니다.
 
+### 복사된 소스 구조와 수정 위치
+
+복사된 파일은 모두 앱에서 소유하므로 props만으로 부족한 커스터마이징은 아래 파일을 직접 수정하세요.
+
+| 바꾸고 싶은 부분 | 복사된 폴더 안의 대상 파일 |
+| --- | --- |
+| 공개 진입점과 타입 | `index.ts`, `types.ts` |
+| 툴바 구성, 버튼 순서, 컨트롤 추가 또는 제거 | `TiptapEditor.tsx`, `components/` |
+| Tiptap 확장, Markdown 규칙, 에디터 명령 | `index.hooks.ts`, `extensions/`, `markdown.ts` |
+| 스타일, 여백, 시각적 커스터마이징 | `TiptapEditor.css`, `TiptapEditorCodeTheme.css` |
+| 기본 테마 팔레트와 CSS 변수 토큰 | `palette.ts` |
+| UI 문구와 다국어(`ko`, `en`) | `labels.json`, `labels.ts` |
+| 코드 하이라이팅 언어 목록과 번들 크기 축소 | `lowlight.ts`, `codeLanguages.ts`, `components/CodeBlockNodeView.tsx` |
+| Mermaid 미리보기 렌더링과 기본 테마 | `components/MermaidPreview.tsx`, `documentCode.ts` |
+| 툴바 SVG 아이콘 | `icons/` |
+
 [템플릿 의존성 메타데이터](../../templates/tiptap-editor/dependencies.json)는 CLI가 소비자 앱의 `package.json`에 추가하는 런타임 의존성 목록입니다. 이 파일 자체는 복사되지 않습니다. 저장소 루트의 [package.json](../../package.json)은 CLI 자체에 쓰입니다.
 
 CLI는 호환되는 기존 의존성 선언을 유지하고, 충돌은 복사하거나 `package.json`을 수정하기 전에 알립니다. 필요한 런타임 패키지는 `dependencies`에 두거나 라이브러리라면 필수 peer 의존성으로 선언합니다. 개발 전용이나 선택 의존성으로만 선언하면 충족되지 않습니다. Tiptap 범위는 템플릿이 고정한 릴리스를 포함해야 하고 실제로 설치된 Tiptap 패키지 버전은 일치해야 합니다. 그 외 패키지도 지원 버전에 맞춰야 하며, 예를 들어 Mermaid 10이나 11을 사용 중이라면 별도로 업그레이드해야 합니다.
@@ -319,7 +387,11 @@ CLI는 호환되는 기존 의존성 선언을 유지하고, 충돌은 복사하
 개발 중에는 [검증 명령](../../README.md#local-verification)에서 변경 범위에 맞는 검사를 선택합니다. 병합 전에는 `pnpm test`를 실행하고 화면에 영향을 주는 변경은 캡처를 비교합니다.
 
 ```sh
-TIPTAP_EDITOR_SMOKE_ARTIFACT_DIR="$PWD/.artifacts/visual-regression/tiptap-editor" pnpm smoke:vite
+TIPTAP_EDITOR_SMOKE_ARTIFACT_DIR="$PWD/.artifacts/visual-regression/tiptap-editor-kit" pnpm smoke:vite
 ```
 
-스크린샷은 같은 뷰포트에서 비교하세요. 테스트는 `.tmp/smoke-vite`를 다시 만듭니다. `pnpm dev`를 실행하고 **Load full sample**을 누르면 문서 기능과 모든 코드 언어를 한 화면에서 확인할 수 있습니다. 데모는 `.tmp/demo-vite`를 사용하므로 테스트를 먼저 실행할 필요가 없습니다. 저장소 작업 규칙은 [AGENTS.md](../../AGENTS.md)에 있습니다.
+스크린샷은 같은 뷰포트에서 비교하세요. 테스트는 `.tmp/smoke-vite`를 다시 만듭니다. `pnpm dev`를 실행하고 **Load full sample**을 누르면 문서 기능과 모든 코드 언어를 한 화면에서 확인할 수 있습니다. 데모는 `.tmp/demo-vite`를 사용하므로 테스트를 먼저 실행할 필요가 없습니다. 저장소 작업 규칙은 [AGENTS.md](../../AGENTS.md)에, 현재 아키텍처 메모와 향후 개선 과제는 [HANDOFF.md](../HANDOFF.md)에 정리되어 있습니다.
+
+## 라이선스
+
+[MIT](../../LICENSE)
